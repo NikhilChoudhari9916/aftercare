@@ -44,6 +44,8 @@ CHIP_COLORS = {
     "NEW": ("#DDF1E9", "#14543F"),
     "CHANGED": ("#FFEBC2", "#7A4A00"),
     "STOPPED": ("#FFE1DC", "#9A2F1F"),
+    "PAUSED": ("#FDE7D3", "#8A3B00"),
+    "NOT_STATED": ("#ECEFF1", "#37474F"),
     "CONTINUED": ("#E1ECF5", "#2F4A63"),
     "AS_NEEDED": ("#ECE6FA", "#4B3F8C"),
     "CALL_911": (DANGER, "#FFFFFF"),

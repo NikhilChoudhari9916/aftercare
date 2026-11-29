@@ -52,8 +52,10 @@ def times_needed(medicine) -> int | None:
 
 
 def is_plannable(medicine) -> bool:
-    """STOPPED and AS NEEDED medicines never get reminder times."""
-    return medicine.status != MedStatus.STOPPED and not is_as_needed(medicine)
+    """STOPPED, PAUSED and AS NEEDED medicines never get reminder times."""
+    return medicine.status not in (MedStatus.STOPPED, MedStatus.PAUSED) and not is_as_needed(
+        medicine
+    )
 
 
 def _check_time(value: str, what: str) -> str:

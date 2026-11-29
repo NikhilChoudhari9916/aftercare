@@ -5,8 +5,8 @@ that really are in the PDF on that `page` (a test checks this), so a key cannot 
 document. Patient names and dates are synthetic.
 
 What the keys mean:
-- `status: null` on a medicine means the document does not say New, Changed or Continued. The
-  extraction has to pick something anyway, so the comparison reports what it picked.
+- `status: null` on a medicine means the document does not say New, Changed or Continued, so
+  the right answer is NOT_STATED. The comparison reports anything else as a guessed status.
 - `end_date: null` means the document gives no exact date. Extraction must leave it empty and
   never work one out from "5 more days".
 - `optional` items are reasonable to extract but are not counted as missed when left out.

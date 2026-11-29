@@ -4,8 +4,6 @@ from app.ingestion.pdf_reader import PdfPage
 from app.llm import LLM
 from app.prompts import load_prompt
 
-EXTRACTION_PROMPT = "extraction_system_prompt_v1.txt"
-
 
 def build_document_text(pages: list[PdfPage]) -> str:
     return "\n\n".join(f"[Page {page.number}]\n{page.text.strip()}" for page in pages)
@@ -20,7 +18,7 @@ def extract_profile(
         user += f"\n\n---\nCorrection needed: {feedback}"
     return llm.extract(
         model=settings.model_main,
-        system=load_prompt(EXTRACTION_PROMPT),
+        system=load_prompt(f"extraction_system_prompt_{settings.extraction_prompt_version}.txt"),
         user=user,
         schema=ExtractedProfile,
         max_tokens=8192,

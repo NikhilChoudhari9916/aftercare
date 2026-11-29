@@ -3,7 +3,7 @@
   "layout": "bullet list, no New/Changed labels",
   "discharge_date": "2026-10-20",
   "notes": [
-    "Only carvedilol is labelled (new). Furosemide and atorvastatin carry no status, so the extraction has to guess.",
+    "Only carvedilol is labelled (new). Furosemide and atorvastatin carry no status, so NOT_STATED is the right status for them.",
     "Lisinopril (Prinivil) appears only in the hospital course, as started and then discontinued. It is not on the discharge list.",
     "No exact date for the cardiology visit: only 'in 1 week'."
   ],

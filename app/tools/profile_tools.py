@@ -34,7 +34,8 @@ GET_CONFIRMED_MEDICINES = Tool(
     name="get_confirmed_medicines",
     description=(
         "List every medicine the patient confirmed from their discharge papers: name, other "
-        "names, dose, how often, timing, status (NEW, CHANGED, STOPPED, CONTINUED, AS_NEEDED), "
+        "names, dose, how often, timing, status (NEW, CHANGED, STOPPED, PAUSED, CONTINUED, "
+        "AS_NEEDED, NOT_STATED), "
         "end date, the exact quote from the papers and its page. Doses and names come only "
         "from here."
     ),

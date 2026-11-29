@@ -27,6 +27,27 @@ class PdfError(Exception):
         return FRIENDLY_MESSAGES[self.code]
 
 
+# PDFs from word processors often join letter pairs into one character ("fl" as U+FB02). The
+# model, the quote check and the search all compare plain letters, so a medicine such as
+# fluoxetine would not match. A fixed list, not full Unicode normalization, so nothing else in
+# the patient's text is changed.
+LIGATURES = str.maketrans(
+    {
+        "ﬀ": "ff",
+        "ﬁ": "fi",
+        "ﬂ": "fl",
+        "ﬃ": "ffi",
+        "ﬄ": "ffl",
+        "ﬅ": "st",
+        "ﬆ": "st",
+    }
+)
+
+
+def unjoin_ligatures(text: str) -> str:
+    return text.translate(LIGATURES)
+
+
 @dataclass(frozen=True)
 class PdfPage:
     number: int  # 1-based, as the patient sees it
@@ -51,7 +72,7 @@ def read_pdf(data: bytes, *, max_pages: int, max_bytes: int | None = None) -> li
         if document.page_count > max_pages:
             raise PdfError("too_many_pages")
         pages = [
-            PdfPage(number=index + 1, text=page.get_text("text", sort=True))
+            PdfPage(number=index + 1, text=unjoin_ligatures(page.get_text("text", sort=True)))
             for index, page in enumerate(document)
         ]
 

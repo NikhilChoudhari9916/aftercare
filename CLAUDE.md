@@ -54,7 +54,7 @@ This is a graduate course project (INFO 7375, Building AI Applications), built b
 - Google sign-in and sign-up, identity scopes only. Every patient record has an owner; every patient endpoint requires sign-in and a **role check** (owner or aide; section 11).
 - Aide access by invitation: the patient invites an aide's Google email and can revoke at any time. An aide can view, ask questions, and log doses and saved questions, and nothing else (ADR-0032).
 - PDF upload with a text check: reject scanned PDFs with no text layer, with a friendly message.
-- AI extraction into a structured profile: medicines (name, other names, dose, frequency, timing, status NEW / CHANGED / STOPPED / CONTINUED / AS NEEDED, end date, source quote, page), follow-ups, warning signs (CALL 911 / CALL CARE TEAM), diet limits, care team contacts.
+- AI extraction into a structured profile: medicines (name, other names, dose, frequency, timing, status NEW / CHANGED / STOPPED / PAUSED / CONTINUED / AS NEEDED / NOT STATED (ADR-0049), end date, source quote, page), follow-ups, warning signs (CALL 911 / CALL CARE TEAM), diet limits, care team contacts.
 - A confirmation screen: the patient confirms, edits, or removes each item, shown next to the original line from the papers. **Nothing unconfirmed is ever used in answers.**
 - Enrichment: RxNorm (names to IDs and aliases) and openFDA labels for confirmed medicines only (**purpose and warnings sections only, never dosage**; ADR-0027), plus MedlinePlus plain-language definitions for medical terms that appear in the patient's own papers.
 - A plain-language summary at about a 6th-grade reading level. Terms like "MI" are explained ("a heart attack") only when the papers use them, with a cited source. The app never says whether the patient has a condition.
@@ -62,7 +62,7 @@ This is a graduate course project (INFO 7375, Building AI Applications), built b
 - A calendar `.ics` export, also plain code:
   - private titles by default ("Evening medicines"),
   - end dates for fixed courses,
-  - no events for STOPPED or AS NEEDED medicines,
+  - no events for STOPPED, PAUSED or AS NEEDED medicines,
   - local time zone,
   - follow-ups as one-time events, and a "call to book" reminder for a visit the patient has not booked yet (ADR-0042),
   - a prompt to re-download when the profile changes.

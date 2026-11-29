@@ -30,8 +30,8 @@ def _medicine_card(index: int, medicine: SummaryMedicine) -> None:
             words = medicine_card_chip(medicine.status, medicine.as_needed)
             if words:
                 chip(*words)
-        stopped = medicine.status == "STOPPED"
-        if not stopped:
+        inactive = medicine.status in ("STOPPED", "PAUSED")  # nothing to take, so no how-to
+        if not inactive:
             facts = [part for part in (medicine.dose, medicine.how_often) if part]
             if facts:
                 ui.label(", ".join(facts)).classes("ac-lead")
@@ -43,7 +43,7 @@ def _medicine_card(index: int, medicine: SummaryMedicine) -> None:
             chip("You confirmed this", "NEUTRAL", icon="check_circle")
             if medicine.source_page:
                 ui.label(f"From your papers, page {medicine.source_page}").classes("ac-small")
-        if not stopped:
+        if not inactive:
             button(
                 "Ask what it's for",
                 kind="soft",

@@ -60,3 +60,9 @@ def test_changing_a_medicine_is_framed_as_a_mismatch_with_the_papers():
 def test_visits_are_confirmed_as_words_and_planned_next():
     assert "words only" in VISIT_CONFIRM_NOTE
     assert "reminders" in CONFIRMED_NEXT or "plan" in CONFIRMED_NEXT
+
+
+def test_a_paused_medicine_without_a_schedule_is_not_flagged_as_a_gap():
+    data = {"dose": "10 mg", "frequency": None, "timing": None, "status": "PAUSED"}
+
+    assert medicine_facts(data)[1] == ("How often", "Paused, no schedule", False)

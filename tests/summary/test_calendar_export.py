@@ -122,3 +122,13 @@ def test_the_sequence_number_follows_the_profile_version_so_new_files_update_old
 def test_every_event_has_a_reminder_alert():
     found, _ = events(confirmed())
     assert all(len(e.walk("VALARM")) == 1 for e in found)
+
+
+def test_a_paused_medicine_makes_no_event_and_one_with_no_stated_status_does():
+    from tests.summary.helpers import with_medicine
+
+    paused, _ = events(with_medicine("once daily in the morning", status=MedStatus.PAUSED))
+    unlabelled, _ = events(with_medicine("once daily in the morning", status=MedStatus.NOT_STATED))
+
+    assert paused == []
+    assert len(unlabelled) == 1

@@ -239,6 +239,9 @@ def test_the_confirmed_line_still_reads_well_without_a_date(missing):
         ("CONTINUED", True, ("Only when needed", "AS_NEEDED")),
         ("STOPPED", False, ("Stopped", "STOPPED")),
         ("STOPPED", True, ("Stopped", "STOPPED")),  # stopped wins over "when needed"
+        ("PAUSED", False, ("Paused", "PAUSED")),
+        ("PAUSED", True, ("Paused", "PAUSED")),  # paused wins over "when needed"
+        ("NOT_STATED", False, ("Not stated", "NOT_STATED")),
         ("SOMETHING_ELSE", False, None),
     ],
 )

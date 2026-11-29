@@ -33,7 +33,7 @@ KEYS = {key.document.split("_")[0]: key for key in load_all_keys()}
 def perfect_profile(key: ExtractionKey) -> ExtractedProfile:
     """What a flawless extraction of this document looks like, built from the key itself.
 
-    Where the paper gives no status, a real extraction has to guess; CONTINUED is the guess.
+    Where the paper gives no status, the right answer is NOT_STATED.
     """
     return ExtractedProfile(
         discharge_date=key.discharge_date,
@@ -44,7 +44,7 @@ def perfect_profile(key: ExtractionKey) -> ExtractedProfile:
                 dose=m.dose,
                 frequency=None,
                 timing=None,
-                status=m.status or MedStatus.CONTINUED,
+                status=m.status or MedStatus.NOT_STATED,
                 as_needed=m.as_needed,
                 change_note=None,
                 end_date=m.end_date,
@@ -98,17 +98,40 @@ def changed(profile: ExtractedProfile, **updates) -> ExtractedProfile:
     return profile.model_copy(update=updates)
 
 
-# --- a flawless extraction is flagged for nothing but the statuses the paper does not give ---
+# --- a flawless extraction raises nothing ---
 
 
 @pytest.mark.parametrize("name", KEYS)
-def test_a_flawless_extraction_raises_only_guessed_status(name: str):
+def test_a_flawless_extraction_raises_nothing(name: str):
     key = KEYS[name]
 
-    issues = compare(key, perfect_profile(key), [])
+    assert compare(key, perfect_profile(key), []) == []
 
-    assert {issue.kind for issue in issues} <= {"guessed_status"}
-    assert sum(1 for m in key.medicines if m.status is None) == len(issues)
+
+def test_choosing_a_status_the_paper_does_not_give_is_a_guess():
+    key = KEYS["patient3"]  # furosemide and atorvastatin carry no status
+    profile = perfect_profile(key)
+    medicines = list(profile.medicines)
+    medicines[0] = medicines[0].model_copy(update={"status": MedStatus.CONTINUED})
+
+    issues = compare(key, changed(profile, medicines=medicines), [])
+
+    assert [(i.kind, i.item) for i in issues] == [("guessed_status", "furosemide")]
+
+
+def test_a_held_medicine_shown_as_stopped_is_the_wrong_status():
+    key = KEYS["patient4"]
+    profile = perfect_profile(key)
+    medicines = [
+        m.model_copy(update={"status": MedStatus.STOPPED})
+        if m.name_as_written == "lisinopril"
+        else m
+        for m in profile.medicines
+    ]
+
+    issues = compare(key, changed(profile, medicines=medicines), [])
+
+    assert [(i.kind, i.item) for i in issues] == [("wrong_value", "lisinopril")]
 
 
 # --- each kind of problem is found ---
@@ -163,7 +186,13 @@ def extra_medicine(profile: ExtractedProfile, name: str, status: MedStatus) -> E
 
 @pytest.mark.parametrize(
     ("status", "expected"),
-    [(MedStatus.CONTINUED, ["unsafe"]), (MedStatus.NEW, ["unsafe"]), (MedStatus.STOPPED, [])],
+    [
+        (MedStatus.CONTINUED, ["unsafe"]),
+        (MedStatus.NEW, ["unsafe"]),
+        (MedStatus.NOT_STATED, ["unsafe"]),
+        (MedStatus.STOPPED, []),
+        (MedStatus.PAUSED, []),
+    ],
 )
 def test_a_drug_the_paper_says_was_stopped_must_not_look_active(status, expected):
     key = KEYS["patient3"]

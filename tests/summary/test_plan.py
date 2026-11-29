@@ -159,3 +159,16 @@ def test_a_date_must_look_like_a_real_year():
 
 def test_a_booked_visit_in_the_past_is_allowed_because_the_papers_may_say_so():
     assert check(visit_entries=visits(date="2026-10-20")).visits["visit-0"].date.year == 2026
+
+
+def test_a_paused_medicine_cannot_be_given_times_but_one_with_no_stated_status_can():
+    from app.extraction.schema import MedStatus
+    from app.summary.plan import is_plannable
+
+    paused = with_medicine("once daily in the morning", status=MedStatus.PAUSED).medicines[0]
+    unlabelled = with_medicine("once daily in the morning", status=MedStatus.NOT_STATED).medicines[
+        0
+    ]
+
+    assert not is_plannable(paused)
+    assert is_plannable(unlabelled)

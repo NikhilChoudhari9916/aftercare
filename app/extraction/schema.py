@@ -10,6 +10,10 @@ class MedStatus(StrEnum):
     STOPPED = "STOPPED"
     CONTINUED = "CONTINUED"
     AS_NEEDED = "AS_NEEDED"
+    # Held for now but may start again (ADR-0049). Not STOPPED, which means finished.
+    PAUSED = "PAUSED"
+    # The paper gives no status. Better than a guess that looks like the paper's own words.
+    NOT_STATED = "NOT_STATED"
 
 
 class Sourced(BaseModel):

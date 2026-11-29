@@ -105,6 +105,16 @@ def show_schedule(schedule: Schedule) -> None:
             for line in schedule.stopped:
                 medicine_row(line, show_status=True)
 
+    if schedule.paused:
+        with ui.column().classes("ac-card"):
+            ui.label("Paused").classes("ac-h2")
+            ui.label(
+                "Your papers say to hold these for now. They are not on your schedule. "
+                "Ask your care team or your pharmacist before you start them again."
+            ).classes("ac-small")
+            for line in schedule.paused:
+                medicine_row(line, show_status=True)
+
     if schedule.follow_ups:
         with ui.column().classes("ac-card"):
             ui.label("Visits and tests").classes("ac-h2")

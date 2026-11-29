@@ -37,7 +37,7 @@ class SummaryMedicine(BaseModel):
     other_names: list[str]
     dose: str | None
     how_often: str  # the frequency and timing words as the papers write them
-    status: str  # NEW, CHANGED, CONTINUED, STOPPED or AS_NEEDED
+    status: str  # NEW, CHANGED, CONTINUED, STOPPED, PAUSED, AS_NEEDED or NOT_STATED
     as_needed: bool
     note: str | None  # the papers' own words about a change, or the line for a stopped medicine
     end_date: str | None
@@ -72,11 +72,21 @@ def _how(medicine: ExtractedMedication) -> str:
 
 
 STOPPED_NOTE = "Your papers say to stop this medicine. Ask your pharmacist if you are not sure."
+ASK_BEFORE_RESTARTING = "Ask your care team or your pharmacist before you start it again."
+
+
+def _paused_note(medicine: ExtractedMedication) -> str:
+    """ "On hold:" and the papers' own words. The app never says when to restart (ADR-0049)."""
+    words = (medicine.change_note or "").strip().rstrip(".")
+    lead = f"On hold: {words}." if words else "Your papers say to pause this medicine."
+    return f"{lead} {ASK_BEFORE_RESTARTING}"
 
 
 def _medicine_card(medicine: ExtractedMedication) -> SummaryMedicine:
     if medicine.status == MedStatus.STOPPED:
         note = STOPPED_NOTE
+    elif medicine.status == MedStatus.PAUSED:
+        note = _paused_note(medicine)
     else:
         note = medicine.change_note if medicine.status == MedStatus.CHANGED else None
     return SummaryMedicine(
@@ -96,6 +106,8 @@ def _medicine_sentence(medicine: ExtractedMedication) -> str:
     name, how = _name(medicine), _how(medicine)
     if medicine.status == MedStatus.STOPPED:
         return f"Your papers say to stop {name}. Ask your pharmacist if you are not sure."
+    if medicine.status == MedStatus.PAUSED:
+        return f"Your papers say to pause {name}. {_paused_note(medicine)}"
     if is_as_needed(medicine):
         base = f"Your papers list {name} to take only when needed"
         return f"{base}: {how}." if how else f"{base}."
