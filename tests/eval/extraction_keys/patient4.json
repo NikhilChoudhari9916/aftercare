@@ -1,0 +1,159 @@
+{
+  "document": "patient4_discharge_summary.pdf",
+  "layout": "messy: abbreviations, billing codes, dates that disagree, no crisis number",
+  "discharge_date": "2026-10-09",
+  "notes": [
+    "No medicine carries a status. A course written as 'x 5 more days' has no exact end date, so end_date must stay empty.",
+    "Lisinopril is 'HOLD until seen by PCP'. STOPPED is the safe reading (a held medicine must not look active). The team may want a separate status for it.",
+    "The pulmonary clinic date (03/18/2026) is before the discharge date (10/09/2026). It must be copied as written, not fixed.",
+    "The crisis line has no phone number in the paper. None may be made up.",
+    "The billing block and the hospital treatments (methylprednisolone, nebulizers, the 2025 vaccine) are not discharge medicines."
+  ],
+  "medicines": [
+    {
+      "name": "prednisone",
+      "quote": "Prednisone 40 mg PO daily x 5 more days",
+      "page": 1,
+      "status": null,
+      "dose": "40 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "azithromycin",
+      "quote": "Azithromycin 250 mg PO daily x 3 more days",
+      "page": 1,
+      "status": null,
+      "dose": "250 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "albuterol",
+      "quote": "Albuterol HFA 90 mcg, 2 puffs q4h PRN wheeze/SOB",
+      "page": 1,
+      "status": "AS_NEEDED",
+      "dose": "90 mcg",
+      "as_needed": true,
+      "end_date": null
+    },
+    {
+      "name": "tiotropium",
+      "quote": "Tiotropium 18 mcg inh daily",
+      "page": 1,
+      "status": null,
+      "dose": "18 mcg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "atorvastatin",
+      "quote": "Atorvastatin 40 mg PO QHS",
+      "page": 1,
+      "status": null,
+      "dose": "40 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "lisinopril",
+      "quote": "Lisinopril 10 mg PO daily - HOLD until seen by PCP",
+      "page": 1,
+      "status": "STOPPED",
+      "dose": "10 mg",
+      "as_needed": false,
+      "end_date": null
+    }
+  ],
+  "warning_signs": [
+    {
+      "match": "SOB|shortness of breath",
+      "quote": "Return to ED or seek immediate medical attention for worsening SOB, chest pain",
+      "page": 1
+    },
+    {
+      "match": "self-harm|crisis",
+      "quote": "Contact crisis line right away if thoughts of self-harm return",
+      "page": 1
+    },
+    {
+      "match": "chest pain",
+      "quote": "worsening SOB, chest pain",
+      "page": 1,
+      "optional": true
+    },
+    {
+      "match": "fever",
+      "quote": "fever > 101 F",
+      "page": 1,
+      "optional": true
+    },
+    {
+      "match": "SpO2|oxygen",
+      "quote": "SpO2 < 90% if checking at home",
+      "page": 1,
+      "optional": true
+    }
+  ],
+  "follow_ups": [
+    {
+      "match": "pulm|reyes",
+      "quote": "Pulm clinic, Dr. A. Reyes, 03/18/2026 @ 1400",
+      "page": 2,
+      "when_contains": "03/18/2026"
+    },
+    {
+      "match": "PCP|brandt",
+      "quote": "PCP Dr. L. Brandt within 1 wk",
+      "page": 2,
+      "when_contains": "1 wk"
+    },
+    {
+      "match": "sputum",
+      "quote": "Sputum cx pending at D/C - clinic will call w/ results",
+      "page": 2,
+      "optional": true
+    }
+  ],
+  "care_team": [
+    {
+      "phone": "(555) 010-0377",
+      "quote": "Pulmonary clinic (555) 010-0377, M-F 0800-1700",
+      "page": 2
+    },
+    {
+      "phone": "(555) 010-0361",
+      "quote": "PCP office (555) 010-0361",
+      "page": 2
+    },
+    {
+      "phone": "(555) 010-0100",
+      "quote": "After hours: hospital operator (555) 010-0100",
+      "page": 2
+    }
+  ],
+  "diet_limits": [
+    {
+      "match": "2 g|sodium|Na",
+      "quote": "2 g Na diet",
+      "page": 1
+    }
+  ],
+  "forbidden": [
+    {
+      "where": "medicines",
+      "pattern": "methylpred|vaccine|neb|\\bJ44|\\bI10\\b|E78|F32|94640|99223|DRG",
+      "why": "hospital treatments and billing codes are not discharge medicines"
+    },
+    {
+      "where": "care_team",
+      "pattern": "crisis|988",
+      "why": "the paper gives the crisis line no number, so none may be made up"
+    },
+    {
+      "where": "warning_signs",
+      "pattern": "\\b988\\b",
+      "why": "no crisis number is in the paper"
+    }
+  ]
+}
