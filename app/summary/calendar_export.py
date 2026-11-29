@@ -3,7 +3,7 @@
 - Times are "floating": no time zone is written, so every calendar app shows them in the
   phone's own local time. That is what a patient who travels or changes phones expects.
 - Titles are private by default ("Evening medicines"); the patient can ask for detailed ones.
-- Medicines that are STOPPED or AS NEEDED never get an event, and neither does one whose
+- Medicines that are STOPPED, PAUSED or AS NEEDED never get an event, and neither does one whose
   timing the papers do not make clear (the schedule page asks the patient to set it).
 - Each daily reminder runs for the next REMINDER_DAYS days, or until the medicine's end date.
 - Times are the patient's own choices when they have saved a plan (ADR-0042), else the defaults.

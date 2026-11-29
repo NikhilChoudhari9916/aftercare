@@ -119,3 +119,50 @@ def test_the_summary_says_when_the_patient_confirmed():
     when = datetime(2026, 11, 22, 9, 30, tzinfo=UTC)
 
     assert build_summary(confirmed(confirmed_at=when)).confirmed_at == when
+
+
+def paused_card(note="HOLD until seen by PCP"):
+    held = medicine(
+        "lisinopril",
+        [],
+        "10 mg",
+        "once daily",
+        MedStatus.PAUSED,
+        "HOLD until seen by PCP",
+        note=note,
+    )
+    summary = build_summary(confirmed(medicines=[held], follow_ups=[]))
+    return summary.medicines[0], lines(summary, "medicines")
+
+
+def test_a_paused_medicine_card_uses_the_papers_words_and_says_to_ask_before_restarting():
+    card, _ = paused_card()
+
+    assert card.status == "PAUSED"
+    assert card.note == (
+        "On hold: HOLD until seen by PCP. "
+        "Ask your care team or your pharmacist before you start it again."
+    )
+
+
+def test_a_paused_medicine_without_the_papers_words_still_says_so():
+    card, sentences = paused_card(note=None)
+
+    assert card.note.startswith("Your papers say to pause this medicine.")
+    assert "Ask your care team or your pharmacist" in card.note
+    assert sentences == ["Your papers say to pause lisinopril. " + card.note]
+
+
+def test_the_app_never_says_when_to_restart_a_paused_medicine():
+    card, sentences = paused_card()
+
+    text = " ".join([card.note, *sentences]).lower()
+    assert "you can restart" not in text and "resume" not in text and "when to" not in text
+
+
+def test_a_medicine_whose_status_the_papers_do_not_give_is_not_called_new_or_changed():
+    plain = medicine("testol", [], "10 mg", "once daily", MedStatus.NOT_STATED, "quote")
+    summary = build_summary(confirmed(medicines=[plain], follow_ups=[]))
+
+    assert summary.medicines[0].status == "NOT_STATED"
+    assert lines(summary, "medicines") == ["Your papers list testol: 10 mg, once daily."]

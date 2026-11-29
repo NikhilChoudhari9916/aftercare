@@ -1,5 +1,6 @@
 from app.extraction.schema import MedStatus
 from app.qa.profile_text import render_profile_text
+from tests.samples import medicine
 from tests.summary.helpers import confirmed, with_medicine
 
 
@@ -51,3 +52,15 @@ def test_a_profile_with_no_medicines_says_so():
 
     assert "(none)" in text
     assert "Follow-up visits" not in text
+
+
+def test_a_paused_medicine_shows_the_papers_words_and_an_unlabelled_one_says_not_stated():
+    paused = medicine(
+        "lisinopril", [], "10 mg", None, MedStatus.PAUSED, "quote", note="HOLD until seen by PCP"
+    )
+    unlabelled = medicine("testol", [], "5 mg", None, MedStatus.NOT_STATED, "quote")
+
+    text = render_profile_text(confirmed(medicines=[paused, unlabelled], follow_ups=[]))
+
+    assert "1. lisinopril 10 mg | PAUSED: HOLD until seen by PCP" in lines(text)
+    assert "2. testol 5 mg | NOT STATED" in lines(text)

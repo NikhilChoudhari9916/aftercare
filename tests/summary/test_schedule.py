@@ -155,3 +155,26 @@ def test_follow_up_line_marks_what_can_go_into_a_calendar():
     )
     assert (vague.date, vague.time, vague.in_calendar) == (None, None, False)
     assert vague.when == "within 7 days of discharge"
+
+
+def test_a_paused_medicine_is_listed_apart_and_never_on_the_daily_schedule():
+    schedule = build_schedule(with_medicine("once daily in the morning", status=MedStatus.PAUSED))
+
+    assert [m.name for m in schedule.paused] == ["testol"]
+    assert (schedule.daily, schedule.needs_timing, schedule.plan_medicines) == ([], [], [])
+    assert schedule.stopped == [] and schedule.as_needed == []
+
+
+def test_a_paused_medicine_that_also_says_as_needed_is_still_paused():
+    schedule = build_schedule(with_medicine("every 6 hours as needed", status=MedStatus.PAUSED))
+
+    assert [m.name for m in schedule.paused] == ["testol"] and schedule.as_needed == []
+
+
+def test_a_medicine_with_no_stated_status_is_scheduled_like_any_other_in_use():
+    schedule = build_schedule(
+        with_medicine("once daily in the morning", status=MedStatus.NOT_STATED)
+    )
+
+    assert [m.name for entry in schedule.daily for m in entry.medicines] == ["testol"]
+    assert schedule.paused == []

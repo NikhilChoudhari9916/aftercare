@@ -149,7 +149,7 @@ async def ask_page(request: Request, about: int | None = None) -> None:
 
         if about is not None and 0 <= about < len(summary.medicines):
             medicine = summary.medicines[about]
-            if medicine.status != "STOPPED":
+            if medicine.status not in ("STOPPED", "PAUSED"):
                 # Sent for the patient who tapped "Ask what it's for" on a medicine card.
                 ui.timer(0.3, lambda: send(ask_about_question(medicine.name)), once=True)
 

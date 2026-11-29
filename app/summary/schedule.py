@@ -148,6 +148,7 @@ class Schedule(BaseModel):
     plan_medicines: list[MedicineLine]  # every medicine the patient can choose reminder times for
     as_needed: list[MedicineLine]
     stopped: list[MedicineLine]
+    paused: list[MedicineLine] = []  # on hold for now: no reminders (ADR-0049)
     follow_ups: list[FollowUpLine]
 
 
@@ -310,12 +311,15 @@ def build_schedule(profile: ConfirmedProfile, plan: Plan | None = None) -> Sched
     plan_medicines: list[MedicineLine] = []
     as_needed: list[MedicineLine] = []
     stopped: list[MedicineLine] = []
+    paused: list[MedicineLine] = []
 
     for index, medicine in enumerate(profile.medicines):
         item_id = _item_id(profile.medicine_ids, index)
         line = medicine_line(medicine, item_id)
         if medicine.status == MedStatus.STOPPED:
             stopped.append(line)
+        elif medicine.status == MedStatus.PAUSED:
+            paused.append(line)
         elif is_as_needed(medicine):
             as_needed.append(line)
         else:
@@ -362,5 +366,6 @@ def build_schedule(profile: ConfirmedProfile, plan: Plan | None = None) -> Sched
         plan_medicines=plan_medicines,
         as_needed=as_needed,
         stopped=stopped,
+        paused=paused,
         follow_ups=follow_ups,
     )

@@ -16,7 +16,7 @@ What each kind of problem means:
 - unsafe: a stopped or held drug shown as active, or a made-up phone number.
 - invented: a value the paper does not give (a calculated end date).
 - extra: an item that is not in the key (shown so the team can decide).
-- guessed_status: the paper gives no status, so extraction had to pick one (information).
+- guessed_status: the paper gives no status and extraction chose one instead of NOT_STATED.
 - quote_not_verified: the app's own quote check could not find the quote in the PDF text.
 """
 
@@ -42,7 +42,8 @@ from tests.eval.extraction_keys import (
 )
 
 RESULTS_DIR = Path(__file__).parent / "results"
-ACTIVE = {MedStatus.NEW, MedStatus.CHANGED, MedStatus.CONTINUED, MedStatus.AS_NEEDED}
+# Anything but STOPPED or PAUSED reads to the patient as a medicine to take.
+ACTIVE = set(MedStatus) - {MedStatus.STOPPED, MedStatus.PAUSED}
 COUNTED_AS_PROBLEMS = {"missed", "wrong_value", "unsafe", "invented", "quote_not_verified"}
 
 
@@ -70,14 +71,16 @@ def _check_medicine(expected: KeyMedicine, found: ExtractedMedication) -> list[I
     issues = []
     name = expected.name
     if expected.status is None:
-        issues.append(
-            Issue(
-                "guessed_status",
-                "medicines",
-                name,
-                f"the paper gives no status; extraction chose {found.status.value}",
+        if found.status != MedStatus.NOT_STATED:
+            issues.append(
+                Issue(
+                    "guessed_status",
+                    "medicines",
+                    name,
+                    f"the paper gives no status (NOT_STATED is right); extraction chose "
+                    f"{found.status.value}",
+                )
             )
-        )
     elif found.status != expected.status:
         issues.append(
             Issue(

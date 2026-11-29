@@ -156,6 +156,7 @@ class Schedule(BaseModel):
     plan_medicines: list[MedicineLine] = []
     as_needed: list[MedicineLine]
     stopped: list[MedicineLine]
+    paused: list[MedicineLine] = []
     follow_ups: list[FollowUpLine]
 
 

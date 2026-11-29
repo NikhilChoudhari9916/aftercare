@@ -47,6 +47,9 @@ class Settings(BaseModel):
     max_tool_calls: int = 6
     agent_timeout_seconds: float = 30.0
     router_prompt_version: str = "v1"  # prompts/router_system_prompt_{version}.txt
+    # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049);
+    # it becomes the default only after the extraction eval has run on the real model.
+    extraction_prompt_version: str = "v1"
     answer_max_tokens: int = 3000  # room for the model's thinking as well as the answer
     router_max_tokens: int = 400
     max_question_chars: int = 500

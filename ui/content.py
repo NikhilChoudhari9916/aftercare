@@ -70,8 +70,10 @@ STATUS_WORDS = {
     "NEW": "New",
     "CHANGED": "Changed",
     "STOPPED": "Stopped",
+    "PAUSED": "Paused",
     "CONTINUED": "Keep taking as before",
     "AS_NEEDED": "Only when needed",
+    "NOT_STATED": "Not stated",
 }
 TIER_WORDS = {"CALL_911": "Call 911", "CALL_CARE_TEAM": "Call your care team"}
 
@@ -349,7 +351,7 @@ def visit_when_text(line) -> str:
 # --- the stricter check of medicines (ADR-0042) ------------------------------------------
 
 MISSING_FACT = "Not found"
-STOPPED_FACT = "Stopped, no schedule"
+NO_SCHEDULE_FACTS = {"STOPPED": "Stopped, no schedule", "PAUSED": "Paused, no schedule"}
 FLAGGED_CHIP = "Check this one"
 CHANGED_CHIP = "You changed this"
 MEDICINE_FIX_TITLE = "This doesn't match my papers"
@@ -368,9 +370,10 @@ def medicine_facts(data: dict) -> list[tuple[str, str, bool]]:
     """(label, value, missing) for the two facts a wrong reading makes dangerous."""
     how_often = " ".join(part for part in (data.get("frequency"), data.get("timing")) if part)
     dose = data.get("dose") or ""
-    if not how_often and data.get("status") == "STOPPED":
-        # A stopped medicine has no schedule, so a blank here is expected, not a gap.
-        return [("Dose", dose or MISSING_FACT, not dose), ("How often", STOPPED_FACT, False)]
+    no_schedule = NO_SCHEDULE_FACTS.get(data.get("status"))
+    if not how_often and no_schedule:
+        # A stopped or paused medicine has no schedule, so a blank here is expected, not a gap.
+        return [("Dose", dose or MISSING_FACT, not dose), ("How often", no_schedule, False)]
     return [
         ("Dose", dose or MISSING_FACT, not dose),
         ("How often", how_often or MISSING_FACT, not how_often),
@@ -399,8 +402,8 @@ def confirmed_note(confirmed_at: str | None) -> str:
 
 
 def medicine_card_chip(status: str, as_needed: bool) -> tuple[str, str] | None:
-    """(words, kind) for a medicine card. A stopped medicine stays "Stopped", not "when needed"."""
-    kind = "AS_NEEDED" if as_needed and status != "STOPPED" else status
+    """(words, kind) for a medicine card. A stopped or paused one keeps its own word."""
+    kind = "AS_NEEDED" if as_needed and status not in ("STOPPED", "PAUSED") else status
     return (STATUS_WORDS[kind], kind) if kind in STATUS_WORDS else None
 
 

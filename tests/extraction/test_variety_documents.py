@@ -7,7 +7,6 @@ script agree. The real extraction run on them is tests/eval/ (by hand, not in CI
 
 import importlib.util
 import re
-import unicodedata
 from pathlib import Path
 
 import pymupdf
@@ -45,13 +44,7 @@ def test_the_pdf_has_a_text_layer_the_app_accepts(key: ExtractionKey):
 
 @pytest.mark.parametrize("key", KEYS, ids=KEY_IDS)
 def test_every_quote_in_the_key_is_on_its_page(key: ExtractionKey):
-    # The PDFs contain ligatures (the single character "ﬂ" for "fl"), as real PDFs from
-    # word processors do. NFKC turns them back into letters, so this only asks "are these words
-    # on that page?". Whether the app copes with them is the test further down.
-    pages = {
-        page.number: normalize_for_matching(unicodedata.normalize("NFKC", page.text))
-        for page in pages_of(key)
-    }
+    pages = {page.number: normalize_for_matching(page.text) for page in pages_of(key)}
 
     missing = [
         (item.page, item.quote)
@@ -122,14 +115,7 @@ def test_the_committed_pdfs_match_what_the_generator_script_builds(tmp_path: Pat
             ], f"{name} is out of date: run python scripts/make_discharge_pdfs.py"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known gap: read_pdf keeps ligature characters, so a correct quote containing 'fl', "
-        "'fi' or 'ff' is reported as not found. Remove this mark when the app handles them."
-    ),
-)
-def test_the_quote_check_sees_through_ligatures():
+def test_the_quote_check_accepts_a_correct_quote_from_a_pdf_with_ligatures():
     key = next(key for key in KEYS if key.document.startswith("patient2_"))
     profile = ExtractedProfile(
         discharge_date=None,

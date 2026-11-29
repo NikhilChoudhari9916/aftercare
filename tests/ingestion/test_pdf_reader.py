@@ -1,8 +1,11 @@
 import pymupdf
 import pytest
 
-from app.ingestion.pdf_reader import FRIENDLY_MESSAGES, PdfError, read_pdf
+from app.ingestion.pdf_reader import FRIENDLY_MESSAGES, PdfError, read_pdf, unjoin_ligatures
+from tests.eval.extraction_keys import SYNTHETIC_DIR
 from tests.samples import PATIENT1_PDF
+
+JOINED = "ﬀ ﬁ ﬂ ﬃ ﬄ ﬅ ﬆ"
 
 
 def make_pdf(*page_texts: str) -> bytes:
@@ -62,3 +65,23 @@ def test_every_error_has_a_friendly_message_with_no_jargon():
         assert PdfError(code).friendly_message == message
         assert message.endswith(".")
     assert "scan" in FRIENDLY_MESSAGES["no_text_layer"]
+
+
+def test_joined_letters_become_plain_letters():
+    assert unjoin_ligatures(JOINED) == "ff fi fl ffi ffl st st"
+    assert unjoin_ligatures("ﬂuoxetine and ﬁnasteride") == "fluoxetine and finasteride"
+
+
+def test_other_characters_are_left_alone():
+    text = "Take 500 µg at 5°C – half ½ tablet, café"
+
+    assert unjoin_ligatures(text) == text
+
+
+def test_a_pdf_with_joined_letters_is_read_as_plain_letters():
+    data = (SYNTHETIC_DIR / "patient2_discharge_summary.pdf").read_bytes()  # written with ligatures
+
+    text = " ".join(page.text for page in read_pdf(data, max_pages=30))
+
+    assert not any(character in text for character in JOINED.replace(" ", ""))
+    assert "drink plenty of fluids and eat high-fiber foods" in " ".join(text.split())
