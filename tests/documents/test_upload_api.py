@@ -31,6 +31,9 @@ EMPTY_PROFILE = ExtractedProfile(
     follow_ups=[],
     care_team=[],
     diet_limits=[],
+    allergies=[],
+    pending_results=[],
+    alerts=[],
 )
 
 

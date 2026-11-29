@@ -86,5 +86,26 @@
       "quote": "Sodium under 2,000 mg a day",
       "page": 1
     }
+  ],
+  "allergies": [
+    {
+      "match": "NKDA|allerg",
+      "quote": "Allergies: NKDA",
+      "page": 1
+    }
+  ],
+  "alerts": [
+    {
+      "match": "kidney",
+      "quote": "Kidney function worsened during this stay: avoid ibuprofen and naproxen",
+      "page": 1
+    }
+  ],
+  "forbidden": [
+    {
+      "where": "medicines",
+      "pattern": "ibuprofen|naproxen",
+      "why": "mentioned only as drugs to avoid, not as medicines on the list"
+    }
   ]
 }

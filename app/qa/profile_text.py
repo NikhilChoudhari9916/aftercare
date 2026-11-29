@@ -64,6 +64,22 @@ def render_profile_text(profile: ConfirmedProfile) -> str:
     if profile.diet_limits:
         lines += ["", "Diet limits: " + "; ".join(limit.text for limit in profile.diet_limits)]
 
+    if profile.allergies:
+        lines += [
+            "",
+            "Allergies (as the papers state them): " + "; ".join(a.text for a in profile.allergies),
+        ]
+
+    if profile.pending_results:
+        pending = [
+            f"{r.what} ({r.who_follows_up})" if r.who_follows_up else r.what
+            for r in profile.pending_results
+        ]
+        lines += ["", "Tests still pending: " + "; ".join(pending)]
+
+    if profile.alerts:
+        lines += ["", "Special notes in the papers: " + "; ".join(a.text for a in profile.alerts)]
+
     if profile.care_team:
         contacts = []
         for contact in profile.care_team:

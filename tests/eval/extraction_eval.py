@@ -192,6 +192,8 @@ def _check_items(section: str, expected: list[KeyItem], extracted: list[Any]) ->
 def _item_texts(section: str, item: Any) -> list[str | None]:
     if section == "follow_ups":
         return [item.what, item.with_whom]
+    if section == "pending_results":
+        return [item.what, item.who_follows_up]
     return [item.text]
 
 
@@ -227,6 +229,9 @@ def compare(
     issues += _check_items("warning_signs", key.warning_signs, profile.warning_signs)
     issues += _check_items("follow_ups", key.follow_ups, profile.follow_ups)
     issues += _check_items("diet_limits", key.diet_limits, profile.diet_limits)
+    issues += _check_items("allergies", key.allergies, profile.allergies)
+    issues += _check_items("pending_results", key.pending_results, profile.pending_results)
+    issues += _check_items("alerts", key.alerts, profile.alerts)
     issues += _check_contacts(key, profile)
     issues += _check_forbidden(key, profile)
     if key.discharge_date != profile.discharge_date:
@@ -380,7 +385,7 @@ def dry_run_report(keys: list[ExtractionKey], runs: int) -> str:
         )
         chars = sum(len(page.text) for page in pages)
         total_chars += chars * runs
-        expected = len(key.medicines) + len(key.warning_signs) + len(key.follow_ups)
+        expected = len(key.quoted_items())
         lines.append(
             f"  {key.document}: {len(pages)} page(s), {chars} characters, "
             f"{expected} key items ({key.layout})"

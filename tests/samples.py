@@ -133,6 +133,11 @@ def patient1_profile() -> ExtractedProfile:
                 source_page=2,
             )
         ],
+        # The PDF has an allergy line, but the many tests that use this profile came first and
+        # expect its sections as they were. The extraction answer keys cover allergies.
+        allergies=[],
+        pending_results=[],
+        alerts=[],
     )
 
 

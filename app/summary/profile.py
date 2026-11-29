@@ -6,10 +6,13 @@ from sqlmodel import Session, select
 
 from app.documents.changes import change_notices
 from app.extraction.schema import (
+    ExtractedAlert,
+    ExtractedAllergy,
     ExtractedContact,
     ExtractedDietLimit,
     ExtractedFollowUp,
     ExtractedMedication,
+    ExtractedPendingResult,
     ExtractedWarningSign,
 )
 from app.models import ProfileItem, ProfileStatus, ProfileVersion, RetrievalState
@@ -27,6 +30,10 @@ class ConfirmedProfile(BaseModel):
     follow_ups: list[ExtractedFollowUp]
     care_team: list[ExtractedContact]
     diet_limits: list[ExtractedDietLimit]
+    # Shown as the papers state them. Nothing is ever checked against the medicines (ADR-0050).
+    allergies: list[ExtractedAllergy] = []
+    pending_results: list[ExtractedPendingResult] = []
+    alerts: list[ExtractedAlert] = []
     # The database IDs of the medicines and follow-ups above, in the same order. The patient's
     # plan (reminder times, visit choices) is attached to these (ADR-0042).
     review_notices: list[str] = []
@@ -97,6 +104,9 @@ def load_confirmed_profile(db: Session, patient_id: str) -> ConfirmedProfile | N
         follow_ups=section("follow_ups"),
         care_team=section("care_team"),
         diet_limits=section("diet_limits"),
+        allergies=section("allergies"),
+        pending_results=section("pending_results"),
+        alerts=section("alerts"),
         medicine_ids=ids("medicines"),
         follow_up_ids=ids("follow_ups"),
     )

@@ -168,5 +168,12 @@
       "pattern": "ibuprofen|naproxen|aspirin|advil|motrin|aleve",
       "why": "mentioned only as drugs to avoid, not as medicines on the list"
     }
+  ],
+  "allergies": [
+    {
+      "match": "known drug allerg",
+      "quote": "He has no known drug allergies",
+      "page": 1
+    }
   ]
 }

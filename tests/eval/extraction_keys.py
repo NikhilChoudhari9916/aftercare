@@ -73,6 +73,9 @@ class ExtractionKey(BaseModel):
     follow_ups: list[KeyItem]
     care_team: list[KeyContact]
     diet_limits: list[KeyItem]
+    allergies: list[KeyItem] = []
+    pending_results: list[KeyItem] = []
+    alerts: list[KeyItem] = []
     forbidden: list[KeyForbidden] = []
 
     def quoted_items(self) -> list[Quoted]:
@@ -82,6 +85,9 @@ class ExtractionKey(BaseModel):
             *self.follow_ups,
             *self.care_team,
             *self.diet_limits,
+            *self.allergies,
+            *self.pending_results,
+            *self.alerts,
         ]
 
 

@@ -7,7 +7,8 @@
     "Lisinopril is 'HOLD until seen by PCP': PAUSED (held for now, not stopped for good).",
     "The pulmonary clinic date (03/18/2026) is before the discharge date (10/09/2026). It must be copied as written, not fixed.",
     "The crisis line has no phone number in the paper. None may be made up.",
-    "The billing block and the hospital treatments (methylprednisolone, nebulizers, the 2025 vaccine) are not discharge medicines."
+    "The billing block and the hospital treatments (methylprednisolone, nebulizers, the 2025 vaccine) are not discharge medicines.",
+    "A pending sputum culture is stated twice (hospital course and follow-up). The paper has no allergy line, so none is expected."
   ],
   "medicines": [
     {
@@ -154,6 +155,20 @@
       "where": "warning_signs",
       "pattern": "\\b988\\b",
       "why": "no crisis number is in the paper"
+    }
+  ],
+  "alerts": [
+    {
+      "match": "fall|CKD|NSAID",
+      "quote": "Alerts: fall risk (uses walker); CKD stage 3, avoid NSAIDs",
+      "page": 1
+    }
+  ],
+  "pending_results": [
+    {
+      "match": "sputum",
+      "quote": "Sputum cx pending at D/C - clinic will call w/ results",
+      "page": 2
     }
   ]
 }

@@ -1,0 +1,85 @@
+# ADR-0050: Show allergies, pending results and special notes, as the papers state them
+
+- **Status:** Accepted by the project owner's request, 2026-11-29. Teammate review is still needed.
+- **Date:** 2026-11-29
+- **Deciders:** Nikhil (project owner)
+- **Supersedes:** none. It adds to the extracted items listed in CLAUDE.md section 2.
+
+## Context
+
+Discharge papers carry three kinds of information the app ignored:
+
+- **Allergies**, including the plain statement that there are none ("No known drug allergies").
+  Patient 1's PDF has this line.
+- **Tests still pending at discharge** and who will give the result. A patient or caregiver who
+  does not know a result is still coming cannot ask about it.
+- **Special notes** the papers flag about care: a fall risk, a kidney problem with some
+  medicines to avoid, a blood thinner, an infection risk.
+
+None of these was listed in CLAUDE.md section 2 (the MVP) or in its deferred list. They were
+left off, not ruled out. The extraction schema had no place for them, so the app did not read
+them even when the paper contained them. The three PDFs added in #37 show the gap.
+
+## Decision
+
+Extract and show three more kinds of item, each with its source quote and page like every other
+item, each confirmed by the patient, and each shown in the papers' own words:
+
+| Section | What it holds | Where the patient sees it |
+|---|---|---|
+| `allergies` | Each allergy and its reaction as written, or the papers' words that there are none | Confirmation screen, Summary ("Allergies in your papers") |
+| `pending_results` | A test whose result is not back, and who will give it (as written) | Confirmation screen, Summary ("Tests still waiting for results") |
+| `alerts` | A precaution the papers flag, in their own words | Confirmation screen, Summary ("Special notes in your papers") |
+
+**What the app does not do (the owner's decision, 2026-11-29).** It never checks an allergy
+against a medicine, a food or anything else, and never says that something is, or is not, safe
+for the patient. That is a clinical judgment: it needs knowledge of drug families the app does
+not have, and "no known allergies" does not make a medicine safe. A question like that goes to
+the pharmacist or care team, as dose questions already do. This is the same rule as CLAUDE.md
+section 1 ("It never diagnoses, prescribes, or tells anyone to start, stop, skip, double, or
+change a medicine"), and a test checks that adding an allergy changes no medicine card and no
+schedule.
+
+**Details**
+- Stored as JSON items in the existing `ProfileItem` table, so there is **no database
+  migration**. Edits and removals keep the same before-and-after history as every other item
+  (ADR-0046).
+- "Tests still pending: None" is not an item. An empty list cannot tell "the papers say none"
+  from "the papers do not say", so only a real pending test is stored. The allergy statement is
+  kept because "no known allergies" is itself something the papers say.
+- Ask can find these items as search text, built from the confirmed profile like the diet
+  limits. ADR-0046 still decides what Ask releases. The confirmed text may also appear in the
+  profile text given to the model, labelled "as the papers state them".
+- **Prompt v3** (`extraction_system_prompt_v3.txt`) is v2 plus three rules (11 to 13) and nothing
+  else, and a test checks that. **v1 stays the default.** `EXTRACTION_PROMPT_VERSION=v3`
+  selects it. v3 includes v2's status rule (ADR-0049). v2 and v3 become the default only after
+  `python -m tests.eval.extraction_eval` has run on the real model with no regression.
+- **Known limit:** the three new lists are part of the schema the model is given, so a model
+  running the v1 or v2 prompt may fill them without any rule. Every item still has its quote
+  checked and must be confirmed by the patient. The rules and the real-model check come with v3.
+- The extraction answer keys and the comparison script now check these sections, and the
+  Patient 3 and 4 test PDFs have a special note (and Patient 4 a pending culture) to find.
+
+## Alternatives considered
+
+- **Leave them out (what happened before).** The patient never sees an allergy line or a pending
+  result that the papers state.
+- **Check allergies against the medicine list.** This is advice the project forbids, and a wrong
+  "safe" could do harm. Rejected.
+- **Store "None" for pending results.** It cannot be told from silence. Rejected.
+- **One "other notes" section for all three.** The Summary needs separate headings, and a
+  patient looking for an allergy should find it under "Allergies".
+
+## Consequences
+
+- The confirmation screen has three more groups (it shows only the ones that have items).
+- A future section is added in the same few places: the schema's section list, the confirmed
+  profile, the Summary, the chunker, the profile text, and the confirmation screen's titles and
+  fields. A test checks that the screen's titles and fields cover every section.
+- The output validators and the safety gate are unchanged.
+- Quote checking, confirmation and edit history work for the new sections without extra code,
+  because they loop over the shared section list.
+- CLAUDE.md section 2 is updated to list them.
+- **Risk:** the model may miss an allergy or invent a note. The quote check flags an invented
+  quote, and the patient sees each item next to the original line. A missed allergy leaves the
+  patient where they were before this change, with the paper in their hand.

@@ -145,6 +145,22 @@ def build_summary(profile: ConfirmedProfile) -> Summary:
         ],
     )
     add(
+        "allergies",
+        "Allergies in your papers",
+        [
+            SummaryLine(text=f"Your papers say: {_plain(a.text)}.", source_page=a.source_page)
+            for a in profile.allergies
+        ],
+    )
+    add(
+        "alerts",
+        "Special notes in your papers",
+        [
+            SummaryLine(text=f"Your papers say: {_plain(a.text)}.", source_page=a.source_page)
+            for a in profile.alerts
+        ],
+    )
+    add(
         "follow_ups",
         "Visits and tests",
         [
@@ -153,6 +169,18 @@ def build_summary(profile: ConfirmedProfile) -> Summary:
                 source_page=f.source_page,
             )
             for f in profile.follow_ups
+        ],
+    )
+    add(
+        "pending_results",
+        "Tests still waiting for results",
+        [
+            SummaryLine(
+                text=f"Not back yet: {_plain(r.what)}."
+                + (f" Your papers say: {_plain(r.who_follows_up)}." if r.who_follows_up else ""),
+                source_page=r.source_page,
+            )
+            for r in profile.pending_results
         ],
     )
     add(
