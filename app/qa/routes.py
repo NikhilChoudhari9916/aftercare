@@ -158,7 +158,16 @@ def ask(
     retriever: Annotated[Retriever, Depends(get_retriever)],
     memory: Annotated[SessionMemory, Depends(get_session_memory)],
 ) -> AskOut:
-    profile = load_confirmed_profile(db, patient_id)
+    profile_unreadable = False
+    try:
+        profile = load_confirmed_profile(db, patient_id)
+    except Exception:
+        # A profile that cannot be read must not stop the emergency check below (security
+        # review F3). IDs only in the log: never patient text.
+        logger.exception("Could not load the confirmed profile for patient %s", patient_id)
+        db.rollback()
+        profile = None
+        profile_unreadable = True
     # A possible emergency gets the fixed 911 words before any refusal below (an unconfirmed
     # profile, a long question). Without a profile only the shared red-flag list can apply.
     begun = time.monotonic()
@@ -173,6 +182,14 @@ def ask(
             citations=[],
             tier=emergency.tier,
             outcome=emergency.outcome,
+        )
+    if profile_unreadable:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AfterCare could not read your papers just now. If this might be an emergency, "
+                "call 911. Otherwise please try again, or ask your care team or your pharmacist."
+            ),
         )
     if profile is None:
         raise HTTPException(status_code=404, detail="The papers have not been confirmed yet")

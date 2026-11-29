@@ -7,7 +7,7 @@ not claim that the older security findings have all been resolved or that these 
 
 **Scope and method.** I read everything on your list and ran the relevant tests: 203 passed, and `ruff` is clean. I made no edits and called no model. Some findings come from reading the code and were not run end to end; I mark where I did run something.
 
-**Last checked against commit `4482838`.** Since the report was first written, the code fixes for F3, F4, F8, F9 (logout only) and F11 have landed, and F10 is partly fixed. F2, F5, F6 and F7 remain open. F1 was regression-tested and fixed on 2026-11-21; the other finding statuses were not re-audited in that update. Every line number below was re-read from the current code. Each status names the test or lines it rests on.
+**Last checked against commit `4482838`.** Since the report was first written, the code fixes for F3, F4, F7, F8, F9 (logout only) and F11 have landed, and F10 is partly fixed. F2, F5 and F6 remain open. F1 was regression-tested and fixed on 2026-11-21; the other finding statuses were not re-audited in that update. Every line number below was re-read from the current code. Each status names the test or lines it rests on.
 
 ## Executive summary
 
@@ -23,11 +23,11 @@ I found **1 high, 5 medium, 5 low and 3 info** items. The high one is a rule fro
 |---|---|---|---|
 | F1 | **High** | Fixed, 2026-11-21 | Removed or edited paperwork stays searchable and citable |
 | F2 | Medium | Still open | An injected document line is flagged but still indexed, and the validators pass it |
-| F3 | Medium | Fixed in this PR (one part open) | Some paths reach a patient with no gate: unconfirmed papers, over 500 characters, pre-graph errors |
+| F3 | Medium | Fixed (a deployment-error part open) | Some paths reach a patient with no gate: unconfirmed papers, over 500 characters, pre-graph errors |
 | F4 | Medium | Fixed in this PR | Tier 2 failures end in the pharmacist fallback, not the care-team line |
 | F5 | Medium | Still open | Follow-up buttons bypass the validators |
 | F6 | Medium | Still open | No rate limit; thread, cost and timeout exposure |
-| F7 | Low | Still open | `lookup_rxnorm` can send arbitrary text to an outside service |
+| F7 | Low | Fixed | `lookup_rxnorm` could send arbitrary text to an outside service |
 | F8 | Low | Fixed in this PR | Tag defanging is incomplete (`<rules>`, `<inputs>` and others) |
 | F9 | Low | Fixed in this PR for logout only | Session memory is never cleared at logout or revoke |
 | F10 | Low | Partly fixed | The rewritten question is not re-gated, and a Tier 3 symptom can route to a fixed reply |
@@ -83,7 +83,8 @@ No prompt or model was changed. These checks do not establish live model quality
 - **Status:** Fixed in this PR, with one part still open.
   - **Fixed:** `ask` (`app/qa/routes.py:165-175`) runs `apply_rules` on the full text, with an empty `PatientSafetyContext` when there is no profile, and returns the fixed 911 text before the 404 (line 176), the empty check (179) and the length check (181). The not-confirmed page now says "If this might be an emergency, call 911 now." (`ui/layout.py:63`).
   - **Proven by:** `test_an_emergency_gets_the_911_words_even_when_the_papers_are_not_confirmed`, `test_a_long_emergency_gets_the_911_words_not_a_length_refusal`, `test_a_long_emergency_before_confirming_also_gets_the_911_words` and `test_an_ordinary_question_before_confirming_is_still_refused_with_404` (all `tests/qa/test_ask_api.py`).
-  - **Still open:** an error while loading the profile or the prompts after the emergency check is still a 500 with no 911 text. Nothing tests it.
+  - **Fixed since:** an error while loading the confirmed profile no longer stops the emergency check. `ask` logs it (patient ID only), runs the keyword rules with an empty context and returns the fixed 911 text for a possible emergency. Any other question gets a plain 503 that points to 911, the care team and the pharmacist. Proven by `test_an_emergency_gets_the_911_words_even_when_the_profile_cannot_be_read` and `test_an_ordinary_question_gets_a_plain_503_not_a_500_when_the_profile_cannot_be_read` (`tests/qa/test_ask_api.py`).
+  - **Still open (small):** an error building the prompts or rendering the profile text, which happens just after the keyword check, is still a 500. A keyword emergency is already answered by then. Only a question the model classifier alone would call an emergency is affected, and only when a prompt file is missing or broken, which is a deployment fault.
 - **Where (original):** `app/qa/routes.py`, the start of `ask`.
 - **What:** Before the graph runs, the route returns 404 if the papers are not confirmed, and 422 if the question is over 500 characters. Errors in prompt or profile loading there become a 500. In all three cases the gate has not run.
 - **Impact:** Someone describing chest pain at length, or asking before confirming, gets no 911 text. The not-confirmed page (`ui/layout.py:58`) has no 911 banner either.
@@ -117,7 +118,7 @@ No prompt or model was changed. These checks do not establish live model quality
 - **User-visible:** Only for abusers.
 
 **F7, Low. `lookup_rxnorm` is unrestricted.**
-- **Status:** Still open. `NameInput` (`label_tools.py:54`) and `_lookup_rxnorm` (line 60) still send any name of up to 80 characters to `context.rxnorm.lookup` (`app/enrichment/rxnorm.py:24`).
+- **Status:** Fixed. `_lookup_rxnorm` (`label_tools.py`) now refuses any name that is not one of the confirmed medicines' names or other names, before anything goes to `context.rxnorm.lookup`, and the tool description says so. Proven by `test_rxnorm_refuses_a_name_that_is_not_a_confirmed_medicine_without_asking_the_service` and `test_rxnorm_accepts_the_papers_other_names_in_any_case` (`tests/tools/test_label_tools.py`). The text below describes the code before the fix.
 - **Where:** `app/tools/label_tools.py:54-77`, `app/enrichment/rxnorm.py:24`.
 - **What:** The model chooses `name` (up to 80 characters), which is sent to the NLM service. `search_fda_label` is limited to confirmed medicines; this tool is not. An injected instruction could use up to 6 calls to leak a few hundred characters.
 - **Fix:** Allow only confirmed names, or names that appear in the question.
@@ -202,10 +203,9 @@ No prompt or model was changed. These checks do not establish live model quality
 
 ## What I'd do first
 
-Fixed since this report was written: F3, F4, F8, F11, and F9 for logout. F10 is partly fixed.
+Fixed since this report was written: F3, F4, F7, F8, F11, and F9 for logout. F10 is partly fixed.
 
 1. F1 is now fixed; preserve its regression tests and the conservative legacy-index rebuild.
 2. F6: it protects cost and availability.
 3. F2 and F5: they need a team decision about what the validators may trust.
-4. The open parts of earlier fixes: the F3 500 after the emergency check, F9 on revoke and patient delete (when those routes exist), and F10 (Tier 3 messages routed to a fixed reply).
-5. F7 can wait; it is one allow-list.
+4. The open parts of earlier fixes: the small F3 prompt-file case, F9 on revoke and patient delete (when those routes exist), and F10 (Tier 3 messages routed to a fixed reply).

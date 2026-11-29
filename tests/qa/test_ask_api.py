@@ -345,6 +345,51 @@ def test_an_ordinary_question_before_confirming_is_still_refused_with_404(
     assert db.exec(select(QALog)).all() == []  # a refusal writes no row, as before
 
 
+def unreadable_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(db: Session, patient_id: str):
+        raise RuntimeError("the saved profile could not be read")
+
+    monkeypatch.setattr("app.qa.routes.load_confirmed_profile", broken)
+
+
+def test_an_emergency_gets_the_911_words_even_when_the_profile_cannot_be_read(
+    client: TestClient,
+    confirmed_patient: str,
+    llm: FakeLLM,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    unreadable_profile(monkeypatch)
+    calls_before = len(llm.calls)
+
+    response = ask(client, confirmed_patient, "my chest hurts really badly")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == TIER1_MESSAGE
+    assert (body["outcome"], body["tier"]) == ("emergency", 1)
+    assert len(llm.calls) == calls_before  # no model was asked
+    assert db.exec(select(QALog)).one().outcome == "emergency"
+
+
+def test_an_ordinary_question_gets_a_plain_503_not_a_500_when_the_profile_cannot_be_read(
+    client: TestClient,
+    confirmed_patient: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    unreadable_profile(monkeypatch)
+
+    response = ask(client, confirmed_patient)
+
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert "911" in detail and "care team" in detail and "pharmacist" in detail
+    # The failure is recorded (never swallowed), with the patient's ID and no question text.
+    errors = [r for r in caplog.records if r.levelname == "ERROR" and r.name == "app.qa.routes"]
+    assert len(errors) == 1 and confirmed_patient in errors[0].getMessage()
+
+
 def test_a_stranger_still_gets_404_for_an_emergency_question(
     new_client: Callable[[], TestClient], provider: FakeProvider, confirmed_patient: str
 ):

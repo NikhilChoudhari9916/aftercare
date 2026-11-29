@@ -60,6 +60,16 @@ class NameInput(BaseModel):
 def _lookup_rxnorm(context: ToolContext, arguments: NameInput) -> RxNormResult:
     if context.rxnorm is None:
         raise ToolError("The medicine name service is not available.")
+    # The model picks `name`, so without this check an injected instruction could send any text
+    # to an outside service (security review F7). Only names from the confirmed papers go out.
+    asked = arguments.name.strip().casefold()
+    confirmed_names = {
+        name.casefold()
+        for medicine in confirmed_profile(context).medicines
+        for name in (medicine.name_as_written, *medicine.other_names)
+    }
+    if asked not in confirmed_names:
+        raise ToolError("That is not one of the patient's confirmed medicines.")
     try:
         return context.rxnorm.lookup(arguments.name)
     except ExternalError as error:
@@ -69,9 +79,9 @@ def _lookup_rxnorm(context: ToolContext, arguments: NameInput) -> RxNormResult:
 LOOKUP_RXNORM = Tool(
     name="lookup_rxnorm",
     description=(
-        "Find the generic name and the brand names for a medicine name (for example Lasix and "
-        "furosemide). Use it to match a name in a question with a name in the papers. It never "
-        "suggests a product to buy."
+        "Find the generic name and the brand names for one of the patient's confirmed medicines "
+        "(for example Lasix and furosemide), using a name as the papers write it. Any other name "
+        "is refused. It never suggests a product to buy."
     ),
     input_model=NameInput,
     handler=_lookup_rxnorm,
