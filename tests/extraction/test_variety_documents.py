@@ -60,7 +60,17 @@ def test_every_pattern_in_the_key_is_a_valid_regex(key: ExtractionKey):
     patterns = [
         *(medicine.name for medicine in key.medicines),
         *key.must_be_stopped_if_present,
-        *(item.match for item in [*key.warning_signs, *key.follow_ups, *key.diet_limits]),
+        *(
+            item.match
+            for item in [
+                *key.warning_signs,
+                *key.follow_ups,
+                *key.diet_limits,
+                *key.allergies,
+                *key.pending_results,
+                *key.alerts,
+            ]
+        ),
         *(rule.pattern for rule in key.forbidden),
     ]
 
@@ -130,6 +140,9 @@ def test_the_quote_check_accepts_a_correct_quote_from_a_pdf_with_ligatures():
                 source_page=1,
             )
         ],
+        allergies=[],
+        pending_results=[],
+        alerts=[],
     )
 
     findings = check_quotes(profile, pages_of(key))

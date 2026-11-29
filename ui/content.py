@@ -58,13 +58,25 @@ def sign_out_form(backend_url: str) -> str:
     )
 
 
-SECTION_ORDER = ("medicines", "warning_signs", "follow_ups", "care_team", "diet_limits")
+SECTION_ORDER = (
+    "medicines",
+    "allergies",
+    "warning_signs",
+    "follow_ups",
+    "pending_results",
+    "care_team",
+    "diet_limits",
+    "alerts",
+)
 SECTION_TITLES = {
     "medicines": "Your medicines",
     "warning_signs": "Warning signs",
     "follow_ups": "Follow-up visits",
     "care_team": "Who to call",
     "diet_limits": "Food and drink limits",
+    "allergies": "Allergies",
+    "pending_results": "Tests still waiting for results",
+    "alerts": "Special notes",
 }
 STATUS_WORDS = {
     "NEW": "New",
@@ -91,8 +103,20 @@ EDIT_FIELDS: dict[str, list[tuple[str, str]]] = {
     "follow_ups": [("what", "What"), ("when", "When"), ("with_whom", "With")],
     "care_team": [("name", "Name"), ("phone", "Phone"), ("hours", "Hours")],
     "diet_limits": [("text", "Limit")],
+    "allergies": [("text", "Allergy")],
+    "pending_results": [("what", "Test"), ("who_follows_up", "Who will tell you")],
+    "alerts": [("text", "Note")],
 }
-OPTIONAL_FIELDS = {"dose", "frequency", "timing", "change_note", "end_date", "with_whom", "hours"}
+OPTIONAL_FIELDS = {
+    "dose",
+    "frequency",
+    "timing",
+    "change_note",
+    "end_date",
+    "with_whom",
+    "hours",
+    "who_follows_up",
+}
 SELECT_FIELDS: dict[str, tuple[str, dict[str, str]]] = {
     "medicines": ("status", STATUS_WORDS),
     "warning_signs": ("tier", TIER_WORDS),
@@ -129,6 +153,8 @@ def item_headline(section: str, data: dict) -> str:
         return data.get("what", "")
     if section == "care_team":
         return data.get("name", "")
+    if section == "pending_results":
+        return data.get("what", "")
     return data.get("text", "")
 
 
@@ -143,6 +169,8 @@ def item_lines(section: str, data: dict) -> list[str]:
         lines += [data.get("when"), data.get("with_whom")]
     elif section == "care_team":
         lines += [data.get("phone"), data.get("hours")]
+    elif section == "pending_results":
+        lines += [data.get("who_follows_up")]
     return [line for line in lines if line]
 
 

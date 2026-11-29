@@ -56,6 +56,23 @@ class ExtractedDietLimit(Sourced):
     text: str
 
 
+class ExtractedAllergy(Sourced):
+    text: str = Field(
+        description="An allergy and its reaction as written, or the document's words for none"
+    )
+
+
+class ExtractedPendingResult(Sourced):
+    what: str = Field(description="A test whose result was not back at discharge, as written")
+    who_follows_up: str | None = Field(
+        description="Who gives the result or how the patient will hear, as written"
+    )
+
+
+class ExtractedAlert(Sourced):
+    text: str = Field(description="A special precaution the document flags, in its own words")
+
+
 class ExtractedProfile(BaseModel):
     discharge_date: str | None = Field(description="YYYY-MM-DD if the document states it")
     medicines: list[ExtractedMedication]
@@ -63,6 +80,9 @@ class ExtractedProfile(BaseModel):
     follow_ups: list[ExtractedFollowUp]
     care_team: list[ExtractedContact]
     diet_limits: list[ExtractedDietLimit]
+    allergies: list[ExtractedAllergy]
+    pending_results: list[ExtractedPendingResult]
+    alerts: list[ExtractedAlert]
 
 
 SECTION_MODELS: dict[str, type[Sourced]] = {
@@ -71,5 +91,8 @@ SECTION_MODELS: dict[str, type[Sourced]] = {
     "follow_ups": ExtractedFollowUp,
     "care_team": ExtractedContact,
     "diet_limits": ExtractedDietLimit,
+    "allergies": ExtractedAllergy,
+    "pending_results": ExtractedPendingResult,
+    "alerts": ExtractedAlert,
 }
 SOURCED_SECTIONS = tuple(SECTION_MODELS)

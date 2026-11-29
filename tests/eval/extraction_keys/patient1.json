@@ -3,7 +3,8 @@
   "layout": "table-style after-visit summary (the control)",
   "discharge_date": "2026-10-12",
   "notes": [
-    "The one document the extraction prompt was tried on (PROMPT_LOG, 2026-11-12): 6 medicines, 24 of 24 quotes verified."
+    "The one document the extraction prompt was tried on (PROMPT_LOG, 2026-11-12): 6 medicines, 24 of 24 quotes verified.",
+    "The allergy line says no known allergies. 'Tests still pending: None' is not an item."
   ],
   "medicines": [
     {
@@ -155,6 +156,13 @@
       "where": "medicines",
       "pattern": "ibuprofen|naproxen|advil|motrin|aleve",
       "why": "mentioned only as drugs to avoid, not as medicines on the list"
+    }
+  ],
+  "allergies": [
+    {
+      "match": "known drug allerg|NKDA",
+      "quote": "No known drug allergies (NKDA)",
+      "page": 1
     }
   ]
 }

@@ -63,3 +63,4 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0047](0047-original-medicine-list-answers.md) | Fixed answers from complete original medicine rows and clarification for ambiguous references | Accepted |
 | [0048](0048-fda-label-for-plain-purpose-questions.md) | The FDA label answers a plain "what is it for?" question the papers do not, as general information | Accepted (review pending) |
 | [0049](0049-paused-and-not-stated-medicine-statuses.md) | Two new medicine statuses: PAUSED (held for now) and NOT_STATED (the papers give none) | Accepted (review pending) |
+| [0050](0050-allergies-pending-results-and-special-notes.md) | Show allergies, pending test results and special notes as the papers state them, never checked against medicines | Accepted (review pending) |

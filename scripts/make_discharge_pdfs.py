@@ -156,6 +156,9 @@ PATIENT3 = """
 <h2>Diet</h2>
 <ul><li>Sodium under 2,000 mg a day</li></ul>
 
+<h2>Precautions</h2>
+<ul><li>Kidney function worsened during this stay: avoid ibuprofen and naproxen.</li></ul>
+
 <h2>Followup</h2>
 <ul><li>See the cardiology clinic in 1 week.</li></ul>
 
@@ -183,6 +186,8 @@ PATIENT4 = """
 <h2>Dx</h2>
 <p>COPD w/ acute exacerbation (J44.1); HTN (I10); hyperlipidemia (E78.5); depression, stable
 (F32.A).</p>
+
+<p>Alerts: fall risk (uses walker); CKD stage 3, avoid NSAIDs.</p>
 
 <h2>Hospital course</h2>
 <p>Pt p/w 3d worsening SOB, productive cough, wheeze. SpO2 88% RA on arrival, 94% on 2L NC. CXR: no

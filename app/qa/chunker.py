@@ -95,6 +95,15 @@ def build_chunks(
         )
     for limit in profile.diet_limits:
         chunks.append(RawChunk(limit.source_page, "Food and drink", limit.text))
+    for allergy in profile.allergies:
+        chunks.append(RawChunk(allergy.source_page, "Allergies in your papers", allergy.text))
+    for result in profile.pending_results:
+        who = f". {result.who_follows_up}" if result.who_follows_up else ""
+        chunks.append(
+            RawChunk(result.source_page, "Tests still waiting for results", f"{result.what}{who}")
+        )
+    for alert in profile.alerts:
+        chunks.append(RawChunk(alert.source_page, "Special notes in your papers", alert.text))
     return chunks
 
 

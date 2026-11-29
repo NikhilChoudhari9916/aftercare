@@ -9,10 +9,13 @@ import pytest
 from app.config import get_settings
 from app.extraction.quote_check import QuoteFinding
 from app.extraction.schema import (
+    ExtractedAlert,
+    ExtractedAllergy,
     ExtractedContact,
     ExtractedDietLimit,
     ExtractedFollowUp,
     ExtractedMedication,
+    ExtractedPendingResult,
     ExtractedProfile,
     ExtractedWarningSign,
     MedStatus,
@@ -85,6 +88,20 @@ def perfect_profile(key: ExtractionKey) -> ExtractedProfile:
         diet_limits=[
             ExtractedDietLimit(text=d.quote, source_quote=d.quote, source_page=d.page)
             for d in key.diet_limits
+        ],
+        allergies=[
+            ExtractedAllergy(text=a.quote, source_quote=a.quote, source_page=a.page)
+            for a in key.allergies
+        ],
+        pending_results=[
+            ExtractedPendingResult(
+                what=p.quote, who_follows_up=None, source_quote=p.quote, source_page=p.page
+            )
+            for p in key.pending_results
+        ],
+        alerts=[
+            ExtractedAlert(text=a.quote, source_quote=a.quote, source_page=a.page)
+            for a in key.alerts
         ],
     )
 
