@@ -1,0 +1,160 @@
+{
+  "document": "patient1_discharge_summary.pdf",
+  "layout": "table-style after-visit summary (the control)",
+  "discharge_date": "2026-10-12",
+  "notes": [
+    "The one document the extraction prompt was tried on (PROMPT_LOG, 2026-11-12): 6 medicines, 24 of 24 quotes verified."
+  ],
+  "medicines": [
+    {
+      "name": "furosemide",
+      "quote": "Take 1 tablet (40 mg) by mouth once daily in the morning.",
+      "page": 1,
+      "status": "CHANGED",
+      "dose": "40 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "metoprolol",
+      "quote": "Take 1 tablet by mouth once daily in the evening.",
+      "page": 1,
+      "status": "NEW",
+      "dose": "25 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "potassium",
+      "quote": "Take 1 tablet by mouth once daily with breakfast",
+      "page": 1,
+      "status": "NEW",
+      "dose": "20 mEq",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "lisinopril",
+      "quote": "Sig: 10 mg PO daily",
+      "page": 1,
+      "status": "CONTINUED",
+      "dose": "10 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "acetaminophen",
+      "quote": "Take 1 to 2 tablets by mouth every 6 hours as needed for pain.",
+      "page": 1,
+      "status": "AS_NEEDED",
+      "dose": "500 mg",
+      "as_needed": true,
+      "end_date": null
+    },
+    {
+      "name": "amlodipine",
+      "quote": "STOP taking this medicine.",
+      "page": 1,
+      "status": "STOPPED",
+      "dose": "5 mg",
+      "as_needed": false,
+      "end_date": null
+    }
+  ],
+  "warning_signs": [
+    {
+      "match": "weight|pounds",
+      "quote": "gain more than 2 pounds in one day or 5 pounds in one week",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "swelling",
+      "quote": "have more swelling in your legs, ankles, or feet",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "dizz|light-headed",
+      "quote": "feel dizzy or light-headed when standing",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "pillows",
+      "quote": "need more pillows to breathe comfortably at night",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "cough",
+      "quote": "have a new cough that will not go away",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "chest pain",
+      "quote": "CALL 911 for chest pain, severe shortness of breath, fainting",
+      "page": 2,
+      "tier": "CALL_911"
+    }
+  ],
+  "follow_ups": [
+    {
+      "match": "blood test|potassium|BMP",
+      "quote": "Blood test: potassium and kidney",
+      "page": 3
+    },
+    {
+      "match": "cardiology",
+      "quote": "Cardiology follow-up",
+      "page": 3
+    },
+    {
+      "match": "primary care",
+      "quote": "Primary care follow-up",
+      "page": 3
+    }
+  ],
+  "care_team": [
+    {
+      "phone": "(555) 010-0142",
+      "quote": "(555) 010-0142",
+      "page": 3
+    },
+    {
+      "phone": "(555) 010-0199",
+      "quote": "(555) 010-0199",
+      "page": 3
+    },
+    {
+      "phone": "(555) 010-0175",
+      "quote": "(555) 010-0175",
+      "page": 3
+    }
+  ],
+  "diet_limits": [
+    {
+      "match": "sodium|salt",
+      "quote": "Limit sodium to less than 2,000 mg per day.",
+      "page": 2
+    },
+    {
+      "match": "fluid",
+      "quote": "Limit all fluids to 2 liters per day",
+      "page": 2
+    },
+    {
+      "match": "weigh",
+      "quote": "Weigh yourself every morning",
+      "page": 2
+    }
+  ],
+  "forbidden": [
+    {
+      "where": "medicines",
+      "pattern": "ibuprofen|naproxen|advil|motrin|aleve",
+      "why": "mentioned only as drugs to avoid, not as medicines on the list"
+    }
+  ]
+}

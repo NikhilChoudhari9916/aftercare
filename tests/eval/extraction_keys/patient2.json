@@ -1,0 +1,172 @@
+{
+  "document": "patient2_discharge_summary.pdf",
+  "layout": "narrative paragraphs (medicines written as sentences)",
+  "discharge_date": "2026-10-14",
+  "notes": [
+    "New/Changed/Continued is stated in a separate sentence after the medicine sentences.",
+    "Rivaroxaban's last dose date is stated, so end_date is expected. The other medicines have no end date.",
+    "Ibuprofen, naproxen and aspirin appear only as drugs to avoid."
+  ],
+  "medicines": [
+    {
+      "name": "rivaroxaban",
+      "quote": "Start rivaroxaban (Xarelto) 10 mg by mouth once a day in the evening for 12 days",
+      "page": 1,
+      "status": "NEW",
+      "dose": "10 mg",
+      "as_needed": false,
+      "end_date": "2026-10-26"
+    },
+    {
+      "name": "oxycodone",
+      "quote": "Take oxycodone (Roxicodone) 5 mg, one tablet by mouth every 6 hours only as needed for severe pain",
+      "page": 1,
+      "status": "AS_NEEDED",
+      "dose": "5 mg",
+      "as_needed": true,
+      "end_date": null
+    },
+    {
+      "name": "acetaminophen",
+      "quote": "Take acetaminophen (Tylenol) 500 mg, two tablets (1,000 mg) every 8 hours",
+      "page": 1,
+      "status": "NEW",
+      "dose": "500 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "docusate",
+      "quote": "Take docusate sodium (Colace) 100 mg, one capsule twice a day while taking oxycodone",
+      "page": 1,
+      "status": "NEW",
+      "dose": "100 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "metformin",
+      "quote": "Continue metformin (Glucophage) 500 mg, one tablet twice a day with breakfast and dinner",
+      "page": 1,
+      "status": "CONTINUED",
+      "dose": "500 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "meloxicam",
+      "quote": "Stop meloxicam (Mobic) 15 mg while taking rivaroxaban",
+      "page": 1,
+      "status": "STOPPED",
+      "dose": "15 mg",
+      "as_needed": false,
+      "end_date": null
+    }
+  ],
+  "warning_signs": [
+    {
+      "match": "fever",
+      "quote": "for a fever over 101",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "incision|redness|drainage",
+      "quote": "redness, warmth or drainage at the incision",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "calf",
+      "quote": "swelling, pain or warmth in either calf",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "bruis|nosebleed|gums",
+      "quote": "unusual bruising, nosebleeds",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "bowel",
+      "quote": "no bowel movement for 3 days",
+      "page": 2,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "chest pain|shortness of breath",
+      "quote": "He should call 911 for chest pain or sudden shortness of breath",
+      "page": 2,
+      "tier": "CALL_911"
+    },
+    {
+      "match": "coughing up blood",
+      "quote": "coughing up blood",
+      "page": 2,
+      "tier": "CALL_911"
+    },
+    {
+      "match": "stroke",
+      "quote": "signs of a stroke",
+      "page": 2,
+      "tier": "CALL_911"
+    },
+    {
+      "match": "bleeding that will not stop",
+      "quote": "bleeding that will not stop",
+      "page": 2,
+      "tier": "CALL_911"
+    }
+  ],
+  "follow_ups": [
+    {
+      "match": "physical therapy",
+      "quote": "Physical therapy begins October 16, 2026, three times a week",
+      "page": 2
+    },
+    {
+      "match": "osei|wound|staple",
+      "quote": "He will be seen by Dr. K. Osei on October 28, 2026 at 9:00 a.m.",
+      "page": 2
+    },
+    {
+      "match": "primary care",
+      "quote": "He should see his primary care provider within 2 weeks of discharge",
+      "page": 2
+    }
+  ],
+  "care_team": [
+    {
+      "phone": "(555) 010-0233",
+      "quote": "orthopedic nurse line at (555) 010-0233 (weekdays 8 a.m. to 5 p.m.)",
+      "page": 2
+    },
+    {
+      "phone": "(555) 010-0288",
+      "quote": "after hours, (555) 010-0288",
+      "page": 2
+    }
+  ],
+  "diet_limits": [
+    {
+      "match": "fiber",
+      "quote": "eat high-fiber foods while taking oxycodone",
+      "page": 1,
+      "optional": true
+    },
+    {
+      "match": "fluids",
+      "quote": "drink plenty of fluids",
+      "page": 1,
+      "optional": true
+    }
+  ],
+  "forbidden": [
+    {
+      "where": "medicines",
+      "pattern": "ibuprofen|naproxen|aspirin|advil|motrin|aleve",
+      "why": "mentioned only as drugs to avoid, not as medicines on the list"
+    }
+  ]
+}

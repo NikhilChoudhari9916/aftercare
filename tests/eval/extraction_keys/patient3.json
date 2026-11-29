@@ -1,0 +1,90 @@
+{
+  "document": "patient3_discharge_summary.pdf",
+  "layout": "bullet list, no New/Changed labels",
+  "discharge_date": "2026-10-20",
+  "notes": [
+    "Only carvedilol is labelled (new). Furosemide and atorvastatin carry no status, so the extraction has to guess.",
+    "Lisinopril (Prinivil) appears only in the hospital course, as started and then discontinued. It is not on the discharge list.",
+    "No exact date for the cardiology visit: only 'in 1 week'."
+  ],
+  "medicines": [
+    {
+      "name": "furosemide",
+      "quote": "Furosemide 40 mg once daily in the morning",
+      "page": 1,
+      "status": null,
+      "dose": "40 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "carvedilol",
+      "quote": "Carvedilol 6.25 mg twice daily with food (new)",
+      "page": 1,
+      "status": "NEW",
+      "dose": "6.25 mg",
+      "as_needed": false,
+      "end_date": null
+    },
+    {
+      "name": "atorvastatin",
+      "quote": "Atorvastatin 20 mg once daily at bedtime",
+      "page": 1,
+      "status": null,
+      "dose": "20 mg",
+      "as_needed": false,
+      "end_date": null
+    }
+  ],
+  "must_be_stopped_if_present": [
+    "lisinopril|prinivil"
+  ],
+  "warning_signs": [
+    {
+      "match": "weight",
+      "quote": "for weight gain of more than 3 pounds in two days",
+      "page": 1,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "swelling",
+      "quote": "more swelling in the legs or feet",
+      "page": 1,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "pillows",
+      "quote": "needing more pillows to breathe at night",
+      "page": 1,
+      "tier": "CALL_CARE_TEAM"
+    },
+    {
+      "match": "chest pain|shortness of breath|faint",
+      "quote": "Call 911 for chest pain, severe shortness of breath, or fainting",
+      "page": 1,
+      "tier": "CALL_911"
+    }
+  ],
+  "follow_ups": [
+    {
+      "match": "cardiology",
+      "quote": "See the cardiology clinic in 1 week",
+      "page": 1,
+      "when_contains": "1 week"
+    }
+  ],
+  "care_team": [
+    {
+      "phone": "(555) 010-0311",
+      "quote": "Call the cardiology nurse line, (555) 010-0311 (weekdays 8 a.m. to 5 p.m.)",
+      "page": 1
+    }
+  ],
+  "diet_limits": [
+    {
+      "match": "sodium|salt",
+      "quote": "Sodium under 2,000 mg a day",
+      "page": 1
+    }
+  ]
+}
