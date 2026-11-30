@@ -340,3 +340,43 @@ def test_a_missing_session_or_a_down_backend_is_handled_for_the_new_pages():
         asyncio.run(
             client_with(lambda r: httpx.Response(200, json={"x": 1})).get_summary(TOKEN, "p1")
         )
+
+
+FLAGGED = [{"page": 1, "excerpt": "Take zolpidem 5 mg at night."}]
+
+
+def test_the_draft_carries_the_flagged_lines_and_an_older_one_has_none():
+    flagged = {**DRAFT, "possible_missed_lines": FLAGGED}
+
+    draft = run(client_with(lambda r: httpx.Response(200, json=flagged)).get_draft(TOKEN, "p1"))
+    older = run(client_with(lambda r: httpx.Response(200, json=DRAFT)).get_draft(TOKEN, "p1"))
+
+    assert [(line.page, line.excerpt) for line in draft.possible_missed_lines] == [
+        (1, "Take zolpidem 5 mg at night.")
+    ]
+    assert older.possible_missed_lines == []
+
+
+def test_the_summary_carries_the_flagged_lines_and_an_older_one_has_none():
+    flagged = {**SUMMARY, "possible_missed_lines": FLAGGED}
+
+    summary = run(client_with(lambda r: httpx.Response(200, json=flagged)).get_summary(TOKEN, "p1"))
+    older = run(client_with(lambda r: httpx.Response(200, json=SUMMARY)).get_summary(TOKEN, "p1"))
+
+    assert summary.possible_missed_lines[0].excerpt == "Take zolpidem 5 mg at night."
+    assert older.possible_missed_lines == []
+
+
+def test_confirming_says_whether_the_patient_looked_at_the_flagged_lines():
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.read().replace(b" ", b""))
+        return httpx.Response(200, json={**DRAFT, "status": "CONFIRMED"})
+
+    client = client_with(handler)
+    run(client.confirm_profile(TOKEN, "p1", "v1", []))
+    run(client.confirm_profile(TOKEN, "p1", "v1", [], acknowledged_missed_lines=True))
+
+    assert b'"acknowledged_missed_lines":false' in bodies[0]
+    assert b'"acknowledged_missed_lines":true' in bodies[1]

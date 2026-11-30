@@ -9,6 +9,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.extraction.missed_lines import MissedLine
 from app.extraction.schema import ExtractedMedication, MedStatus
 from app.summary.profile import ConfirmedProfile
 from app.summary.schedule import is_as_needed
@@ -50,6 +51,7 @@ class Summary(BaseModel):
     sections: list[SummarySection]
     medicines: list[SummaryMedicine] = []
     confirmed_at: datetime | None = None  # when the patient confirmed this profile
+    possible_missed_lines: list[MissedLine] = []  # lines with a dose that were not extracted
 
 
 def _plain(text: str) -> str:
@@ -232,4 +234,5 @@ def build_summary(profile: ConfirmedProfile) -> Summary:
         sections=sections,
         medicines=[_medicine_card(m) for m in profile.medicines],
         confirmed_at=profile.confirmed_at,
+        possible_missed_lines=profile.possible_missed_lines,
     )

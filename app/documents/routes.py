@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, check_access, require_access
 from app.documents.changes import change_notices
 from app.documents.deps import get_job_runner, get_llm_or_503
+from app.extraction.missed_lines import MissedLine
 from app.extraction.schema import SECTION_MODELS
 from app.ingestion.pdf_reader import PdfError, read_pdf
 from app.jobs.extraction import run_extraction_job
@@ -20,6 +21,7 @@ from app.models import (
     Job,
     JobType,
     PatientAccess,
+    PossibleMissedLine,
     ProfileChange,
     ProfileItem,
     ProfileStatus,
@@ -77,6 +79,7 @@ class ExtractionOut(BaseModel):
     injection_flags: list[FlagOut]
     items: list[ItemOut]
     review_notices: list[str] = []
+    possible_missed_lines: list[MissedLine] = []
 
 
 class ItemDecision(BaseModel):
@@ -88,6 +91,26 @@ class ItemDecision(BaseModel):
 class ProfileDecision(BaseModel):
     version_id: str
     items: list[ItemDecision]
+    # The patient says they looked at the lines flagged as possibly missed (ADR-0051).
+    acknowledged_missed_lines: bool = False
+
+
+MISSED_LINES_REQUIRED = (
+    "Please look at the lines we flagged in your papers, then tick the box to say you did."
+)
+
+
+def _missed_lines(db: Session, version: ProfileVersion) -> list[PossibleMissedLine]:
+    return list(
+        db.exec(
+            select(PossibleMissedLine)
+            .where(
+                PossibleMissedLine.patient_id == version.patient_id,
+                PossibleMissedLine.profile_version_id == version.id,
+            )
+            .order_by(PossibleMissedLine.page)
+        ).all()
+    )
 
 
 def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
@@ -103,6 +126,9 @@ def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
         status=version.status,
         discharge_date=version.discharge_date,
         injection_flags=[FlagOut(**flag) for flag in json.loads(version.injection_flags)],
+        possible_missed_lines=[
+            MissedLine(page=line.page, excerpt=line.excerpt) for line in _missed_lines(db, version)
+        ],
         items=[
             ItemOut(
                 id=item.id,
@@ -214,6 +240,9 @@ def confirm_profile(
     decided = [entry.id for entry in decision.items]
     if len(set(decided)) != len(decided) or set(decided) != set(items):
         raise HTTPException(status_code=422, detail="Please decide on every item exactly once")
+    flagged = _missed_lines(db, version)
+    if flagged and not decision.acknowledged_missed_lines:
+        raise HTTPException(status_code=422, detail=MISSED_LINES_REQUIRED)
 
     # Validate the entire request before changing any row or recording history.
     prepared: dict[str, str | None] = {}
@@ -264,6 +293,9 @@ def confirm_profile(
             include_document_text=not changed,
         )
     )
+    for line in flagged:
+        line.acknowledged = True
+        db.add(line)
     version.status = ProfileStatus.CONFIRMED
     version.confirmed_at = utc_now()
     db.add(version)

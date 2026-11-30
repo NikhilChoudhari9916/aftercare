@@ -186,6 +186,21 @@ class ProfileItem(SQLModel, table=True):
     confirmed: bool = False
 
 
+class PossibleMissedLine(SQLModel, table=True):
+    """A line of the papers that mentions a dose but is not in the extracted list (ADR-0051).
+
+    Contains patient text, like ProfileItem. Never log it. It is a warning only: the patient is
+    asked to look at it before confirming, and it stays on the Summary afterwards.
+    """
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    patient_id: str = Field(index=True)
+    profile_version_id: str = Field(foreign_key="profileversion.id", index=True)
+    page: int
+    excerpt: str
+    acknowledged: bool = False
+
+
 class ProfileChange(SQLModel, table=True):
     """Confirmation edits, kept separately from immutable original DocumentPage text.
 

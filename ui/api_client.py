@@ -64,8 +64,14 @@ class InjectionFlag(BaseModel):
     kind: str
 
 
+class MissedLine(BaseModel):
+    page: int
+    excerpt: str
+
+
 class Draft(BaseModel):
     review_notices: list[str] = []
+    possible_missed_lines: list[MissedLine] = []
     version_id: str
     status: str
     discharge_date: str | None
@@ -107,6 +113,7 @@ class Summary(BaseModel):
     sections: list[SummarySection]
     medicines: list[SummaryMedicine] = []
     confirmed_at: str | None = None
+    possible_missed_lines: list[MissedLine] = []
 
 
 class MedicineLine(BaseModel):
@@ -292,12 +299,17 @@ class BackendClient:
         patient_id: str,
         version_id: str,
         decisions: list[dict[str, Any]],
+        acknowledged_missed_lines: bool = False,
     ) -> Draft:
         response = await self._send(
             "PUT",
             f"/patients/{patient_id}/profile",
             session_token,
-            json={"version_id": version_id, "items": decisions},
+            json={
+                "version_id": version_id,
+                "items": decisions,
+                "acknowledged_missed_lines": acknowledged_missed_lines,
+            },
         )
         if response.status_code in (404, 409, 422):
             raise Rejected(_rejection_message(response))

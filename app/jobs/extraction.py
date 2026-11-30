@@ -12,6 +12,7 @@ from app.models import (
     DocumentPage,
     Job,
     JobStatus,
+    PossibleMissedLine,
     ProfileItem,
     ProfileVersion,
     utc_now,
@@ -122,4 +123,13 @@ def _store(db: Session, job: Job, final: dict) -> None:
                     quote_status=status,
                 )
             )
+    for line in final.get("missed_lines", []):
+        db.add(
+            PossibleMissedLine(
+                patient_id=patient_id,
+                profile_version_id=version.id,
+                page=line.page,
+                excerpt=line.excerpt,
+            )
+        )
     db.commit()

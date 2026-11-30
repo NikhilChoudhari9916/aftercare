@@ -64,3 +64,4 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0048](0048-fda-label-for-plain-purpose-questions.md) | The FDA label answers a plain "what is it for?" question the papers do not, as general information | Accepted (review pending) |
 | [0049](0049-paused-and-not-stated-medicine-statuses.md) | Two new medicine statuses: PAUSED (held for now) and NOT_STATED (the papers give none) | Accepted (review pending) |
 | [0050](0050-allergies-pending-results-and-special-notes.md) | Show allergies, pending test results and special notes as the papers state them, never checked against medicines | Accepted (review pending) |
+| [0051](0051-warn-about-lines-with-a-dose-that-were-not-extracted.md) | Warn the patient about lines with a dose that no extracted item covers, and require a tick before confirming | Accepted (review pending) |

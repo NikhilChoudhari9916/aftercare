@@ -3,6 +3,8 @@ import pytest
 from ui.api_client import Me, PatientRef, UserInfo
 from ui.content import (
     GENERIC_SIGN_IN_ERROR,
+    MISSED_INTRO,
+    MISSED_SUMMARY_INTRO,
     also_called,
     apply_edits,
     ask_about_question,
@@ -19,6 +21,7 @@ from ui.content import (
     item_lines,
     medicine_card_chip,
     medicine_title,
+    missed_line_label,
     quote_note,
     sign_in_url,
     sign_out_form,
@@ -251,3 +254,15 @@ def test_a_medicine_card_chip_says_what_the_papers_say(status, as_needed, expect
 
 def test_the_ask_button_asks_what_that_medicine_is_for():
     assert ask_about_question("furosemide") == "What is furosemide for?"
+
+
+def test_a_flagged_line_is_shown_with_its_page_and_the_papers_words():
+    assert missed_line_label(2, "Take zolpidem 5 mg at night.") == (
+        "Page 2: “Take zolpidem 5 mg at night.”"
+    )
+
+
+def test_the_flagged_line_wording_says_may_and_sends_the_patient_to_a_person():
+    for text in (MISSED_INTRO, MISSED_SUMMARY_INTRO):
+        assert "pharmacist or your care team" in text
+    assert "tick the box" in MISSED_INTRO
