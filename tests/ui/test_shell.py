@@ -20,6 +20,7 @@ def test_a_patient_gets_every_page():
         "Review",
         "Summary",
         "Schedule",
+        "Recommendations",
         "Ask",
     ]
     assert [target for _, target in _links(person("OWNER"))] == [
@@ -28,6 +29,7 @@ def test_a_patient_gets_every_page():
         "/confirm",
         "/summary",
         "/schedule",
+        "/recommendations",
         "/ask",
     ]
 
@@ -37,6 +39,7 @@ def test_an_aide_sees_only_the_pages_an_aide_may_read():
         ("Home", "/"),
         ("Summary", "/summary"),
         ("Schedule", "/schedule"),
+        ("Recommendations", "/recommendations"),
         ("Ask", "/ask"),
     ]
 

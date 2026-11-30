@@ -16,7 +16,6 @@ from ui.content import (
     EDIT_FIELDS,
     FLAGGED_CHIP,
     GROUP_INTRO,
-    GROUP_OK,
     MEDICINE_FIX_TITLE,
     MEDICINE_FIX_WARNING,
     MISSED_INTRO,
@@ -32,10 +31,12 @@ from ui.content import (
     also_called,
     apply_edits,
     build_steps,
+    group_ok_label,
     injection_notice,
     item_chip,
     item_headline,
     item_lines,
+    keep_label,
     medicine_facts,
     missed_line_label,
     needs_close_look,
@@ -322,9 +323,7 @@ def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
         course_note = alert(
             COURSE_ENDED_CONFIRM if item.course == "ended" else NEEDS_LAST_DAY_CONFIRM
         )
-    with ui.column().classes("ac-quote gap-1"):
-        ui.label(f"From your papers, page {data.get('source_page', '?')}").classes("ac-quote-label")
-        ui.label(f"“{data.get('source_quote', '')}”")
+    ui.label(f"From your papers, page {data.get('source_page', '?')}").classes("ac-small")
     note = quote_note(item.quote_status)
     if note:
         alert(note)
@@ -375,7 +374,10 @@ def item_card(item: DraftItem, choices: dict, editors: dict, decide) -> None:
         changed_chip, course_note = item_details(item)
         if item.section == "follow_ups":
             ui.label(VISIT_CONFIRM_NOTE).classes("ac-small")
-        choices[item.id] = Decision(lambda value, i=item.id, c=card: decide(i, c, value))
+        choices[item.id] = Decision(
+            lambda value, i=item.id, c=card: decide(i, c, value),
+            keep_label=keep_label(item.section),
+        )
         ui.label(REMOVE_NOTE).classes("ac-small")
         fix_panel(
             item,
@@ -402,4 +404,4 @@ def group_card(step, by_id: dict, editors: dict, decisions: dict, toggle_remove,
                     remove.on_click(lambda i=item_id, r=row, b=remove: toggle_remove(i, r, b))
                 fix_panel(item, editors, changed_chip)
         ui.label(REMOVE_NOTE).classes("ac-small")
-        button(GROUP_OK, on_click=on_ok, arrow=False)
+        button(group_ok_label(step.section), on_click=on_ok, arrow=False)

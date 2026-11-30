@@ -6,6 +6,7 @@ only measures, so the limits can be set from real numbers.
 """
 
 import logging
+import threading
 from typing import Any, TypeVar
 
 from pydantic import BaseModel
@@ -17,6 +18,10 @@ from app.llm import LLM, LLMResponse, OnUsage, Usage
 from app.models import LLMUsage
 
 logger = logging.getLogger(__name__)
+
+# The safety classifier's three calls finish on three threads at about the same time. One write at
+# a time keeps SQLite from refusing one of them (a refused write is dropped, not retried).
+_WRITE_LOCK = threading.Lock()
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -66,7 +71,7 @@ class UsageRecorder:
             duration_ms=usage.duration_ms,
         )
         try:
-            with Session(self._engine) as db:
+            with _WRITE_LOCK, Session(self._engine) as db:
                 db.add(row)
                 db.commit()
         except Exception as error:  # noqa: BLE001  (bookkeeping must never fail an answer)

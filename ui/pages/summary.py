@@ -10,6 +10,7 @@ from ui.content import (
     MISSED_SUMMARY_INTRO,
     MISSED_SUMMARY_TITLE,
     NEEDS_LAST_DAY_NOTE,
+    SUMMARY_FOOD_LINK,
     confirmed_note,
     ended_note,
     medicine_card_chip,
@@ -105,6 +106,8 @@ async def summary_page(request: Request) -> None:
         for index, section in enumerate(summary.sections):
             if section.key == "medicines" and summary.medicines:
                 continue  # shown above, one card for each
+            if section.key == "diet":
+                continue  # on the Recommendations page; a link follows below
             with (
                 ui.column()
                 .classes("ac-card fade-up")
@@ -123,5 +126,9 @@ async def summary_page(request: Request) -> None:
                                 "ac-small"
                             )
 
+        if any(section.key == "diet" for section in summary.sections):
+            with ui.column().classes("ac-card fade-up"):
+                ui.label(SUMMARY_FOOD_LINK)
+                button("Open Recommendations", kind="soft", href="/recommendations")
         button("See your schedule", href="/schedule")
         button("Home", kind="ghost", href="/")

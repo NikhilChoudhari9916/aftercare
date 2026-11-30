@@ -9,13 +9,15 @@ REMOVE = "remove"
 class Decision:
     """Two big buttons: "Looks right" or "Remove". Nothing is chosen until the patient taps one."""
 
-    def __init__(self, on_change: Callable[[str | None], None]) -> None:
+    def __init__(
+        self, on_change: Callable[[str | None], None], keep_label: str = "Looks right"
+    ) -> None:
         self.value: str | None = None
         self._on_change = on_change
         with ui.row().classes("ac-choice-row"):
             self._keep = (
                 ui.button(
-                    "Looks right", icon="check", color=None, on_click=lambda: self.set_value(KEEP)
+                    keep_label, icon="check", color=None, on_click=lambda: self.set_value(KEEP)
                 )
                 .props("unelevated no-caps")
                 .classes("ac-choice")
