@@ -3,6 +3,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
+from app.extraction.schema import ExtractedProfile, ExtractionResult, from_profile
 from app.llm import LLMResponse
 
 T = TypeVar("T", bound=BaseModel)
@@ -54,6 +55,8 @@ class FakeLLM:
         item = self._extractions.pop(0)
         if isinstance(item, Exception):
             raise item
+        if schema is ExtractionResult and isinstance(item, ExtractedProfile):
+            return from_profile(item)  # tests write the profile they want; the model fills this
         return item
 
     def complete(

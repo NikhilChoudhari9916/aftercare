@@ -1,7 +1,7 @@
 # ADR-0051: Warn about lines with a dose that were not extracted
 
-- **Status:** Accepted by the project owner's request, 2026-11-30. Teammate review is still needed.
-- **Date:** 2026-11-30
+- **Status:** Accepted by the project owner's request, 2026-11-29. Teammate review is still needed.
+- **Date:** 2026-11-29
 - **Deciders:** Nikhil (project owner)
 - **Supersedes:** none. It adds a step to the upload pipeline in CLAUDE.md section 4.
 
@@ -66,6 +66,8 @@ goes on with no warning, because a warning must never fail an upload.
   extracted quote covers only one line of its row.
 
 ## Consequences
+
+- **First real-model run (2026-11-29, four test PDFs, 12 extractions):** the warning flagged no line in any run, so it raised no false alarm on a real, correct extraction. The model also left out no medicine, so the warning's catching of a real omission has been shown only by the leave-one-out tests.
 
 - A medicine the model skipped is now visible to the patient, and to the caregiver, in most cases.
 - **Limits, measured on four test papers only:**

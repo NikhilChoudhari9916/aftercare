@@ -17,6 +17,7 @@ What each kind of problem means:
 - invented: a value the paper does not give (a calculated end date).
 - extra: an item that is not in the key (shown so the team can decide).
 - guessed_status: the paper gives no status and extraction chose one instead of NOT_STATED.
+- flagged_line: a line the missed-medicine warning flagged (information; see ADR-0051).
 - quote_not_verified: the app's own quote check could not find the quote in the PDF text.
 """
 
@@ -306,28 +307,36 @@ def run_one(llm: LLM, settings: Settings, key: ExtractionKey, run: int) -> RunRe
     if state.get("error"):
         return RunResult(key.document, run, counter.calls, seconds, state["error"], [])
     issues = compare(key, state["profile"], state.get("findings", []))
+    # Lines the missed-medicine warning flagged (ADR-0051). Every key medicine should have been
+    # extracted, so a flagged line here is a false alarm unless a medicine was really missed.
+    issues += [
+        Issue("flagged_line", "missed_lines", line.excerpt, f"page {line.page}")
+        for line in state.get("missed_lines", [])
+    ]
     return RunResult(key.document, run, counter.calls, seconds, None, issues)
 
 
 def summarize(results: list[RunResult]) -> str:
     lines = [
-        "| Document | Run | Calls | Seconds | Problems | Guessed status | Extra | Detail |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Document | Run | Calls | Seconds | Problems | Guessed status | Extra | Flagged lines "
+        "| Detail |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for result in results:
         if result.error:
             lines.append(
                 f"| {result.document} | {result.run} | {result.calls} | {result.seconds:.0f} | "
-                f"upload failed: {result.error} | | | |"
+                f"upload failed: {result.error} | | | | |"
             )
             continue
         problems = [i for i in result.issues if i.kind in COUNTED_AS_PROBLEMS]
         guessed = sum(i.kind == "guessed_status" for i in result.issues)
         extra = sum(i.kind == "extra" for i in result.issues)
+        flagged = sum(i.kind == "flagged_line" for i in result.issues)
         detail = "; ".join(f"{i.kind}: {i.item} ({i.detail})" for i in problems) or "none"
         lines.append(
             f"| {result.document} | {result.run} | {result.calls} | {result.seconds:.0f} | "
-            f"{len(problems)} | {guessed} | {extra} | {detail} |"
+            f"{len(problems)} | {guessed} | {extra} | {flagged} | {detail} |"
         )
     return "\n".join(lines)
 

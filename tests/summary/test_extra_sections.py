@@ -196,9 +196,9 @@ def test_v3_is_v2_with_three_rules_added_and_nothing_else_changed():
     assert [line for line in v3 if line in v2] == v2
     assert len(added) == 3
     assert [line.split(":")[0] for line in added] == [
-        "11. allergies",
-        "12. pending_results",
-        "13. alerts",
+        "11. notes, kind ALLERGY",
+        "12. notes, kind PENDING_RESULT",
+        "13. notes, kind ALERT",
     ]
     assert "never decide whether a medicine suits the patient" in added[2]
 
