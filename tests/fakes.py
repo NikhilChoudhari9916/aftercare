@@ -30,7 +30,16 @@ class FakeLLM:
         self._replies.append(item)
 
     def extract(
-        self, *, model, system, user, schema: type[T], max_tokens=8192, effort=None, on_usage=None
+        self,
+        *,
+        model,
+        system,
+        user,
+        schema: type[T],
+        max_tokens=8192,
+        effort=None,
+        on_usage=None,
+        timeout_s=None,
     ) -> T:
         self._report(on_usage)
         self.calls.append(
@@ -68,7 +77,16 @@ class FakeLLM:
         return item
 
     def complete(
-        self, *, model, system, messages, tools=None, max_tokens=4096, effort=None, on_usage=None
+        self,
+        *,
+        model,
+        system,
+        messages,
+        tools=None,
+        max_tokens=4096,
+        effort=None,
+        on_usage=None,
+        timeout_s=None,
     ) -> LLMResponse:
         self._report(on_usage)
         self.calls.append(

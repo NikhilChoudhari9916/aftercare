@@ -25,6 +25,7 @@ from app.agents.question_graph import (
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
 from app.auth.session import COOKIE_NAME, hash_token
 from app.config import Settings
+from app.deadline import DeadlineLLM
 from app.enrichment.openfda import OpenFdaClient
 from app.enrichment.rxnorm import RxNormClient
 from app.llm import LLM, LLMResponse, get_llm
@@ -196,8 +197,10 @@ def ask(
     retriever: Annotated[Retriever, Depends(get_retriever)],
     memory: Annotated[SessionMemory, Depends(get_session_memory)],
 ) -> AskOut:
-    # Every model call for this question, including the safety classifier, is counted (ADR-0055).
-    llm = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
+    # Every model call for this question, including the safety classifier, is counted (ADR-0055)
+    # and must end by the question's deadline (ADR-0058).
+    metered = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
+    llm = DeadlineLLM(metered, time.monotonic() + settings.question_deadline_seconds)
     profile_unreadable = False
     try:
         profile = load_confirmed_profile(db, patient_id)

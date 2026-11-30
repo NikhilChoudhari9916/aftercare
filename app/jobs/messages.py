@@ -12,6 +12,7 @@ JOB_ERROR_MESSAGES = {
         "AfterCare couldn't read this document reliably. "
         "Please try again, or upload a clearer digital copy."
     ),
+    "busy": "AfterCare is busy reading other papers. Please try again in a few minutes.",
     "interrupted": "The upload was interrupted. Please try again.",
     "internal_error": "Something went wrong on our side. Please try again.",
 }

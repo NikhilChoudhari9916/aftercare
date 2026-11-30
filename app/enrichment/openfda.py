@@ -1,3 +1,6 @@
+import time
+from collections.abc import Callable
+
 import httpx
 from pydantic import BaseModel
 
@@ -41,12 +44,23 @@ class OpenFdaClient:
     """
 
     def __init__(
-        self, http: httpx.Client, base_url: str, cache: TtlCache, max_chars: int = 1500
+        self,
+        http: httpx.Client,
+        base_url: str,
+        cache: TtlCache,
+        max_chars: int = 1500,
+        request_seconds: float | None = None,
+        total_seconds: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._http = http
         self._base_url = base_url.rstrip("/")
         self._cache = cache
         self._max_chars = max_chars
+        # One lookup may try several names and fields, so it also gets a limit for the whole.
+        self._request_seconds = request_seconds
+        self._total_seconds = total_seconds
+        self._clock = clock
 
     def get_label(self, names: list[str]) -> LabelText:
         """Try each name (generic first, then brand) until a label is found."""
@@ -58,19 +72,23 @@ class OpenFdaClient:
         if cached is not None:
             return cached
         result = LabelText(found=False, medicine=names[0])
+        deadline = self._clock() + self._total_seconds if self._total_seconds else None
         for name in names:
-            label = self._find(name)
+            label = self._find(name, deadline)
             if label is not None:
                 result = self._read(name, label)
                 break
         self._cache.set(key, result)
         return result
 
-    def _find(self, name: str) -> dict | None:
+    def _find(self, name: str, deadline: float | None = None) -> dict | None:
         for field in ("generic_name", "brand_name"):
             params = {"search": f'openfda.{field}:"{name}"', "limit": str(CANDIDATES)}
+            timeout = self._timeout_before(deadline)
             try:
-                response = self._http.get(f"{self._base_url}/drug/label.json", params=params)
+                response = self._http.get(
+                    f"{self._base_url}/drug/label.json", params=params, **timeout
+                )
                 if response.status_code == 404:  # openFDA's way of saying "no match"
                     continue
                 response.raise_for_status()
@@ -80,6 +98,17 @@ class OpenFdaClient:
             if results:
                 return _single_ingredient(results, name)
         return None
+
+    def _timeout_before(self, deadline: float | None) -> dict:
+        """The limit for the next request: its usual one, or less if the whole lookup is nearly out
+        of time. Raises when there is none left, so the lookup ends instead of trying again."""
+        if deadline is None:
+            return {}
+        remaining = deadline - self._clock()
+        if remaining <= 0:
+            raise ExternalError("The drug label service is taking too long right now.")
+        limit = min(remaining, self._request_seconds) if self._request_seconds else remaining
+        return {"timeout": limit}
 
     def _read(self, name: str, label: dict) -> LabelText:
         set_id = label.get("set_id")
