@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from functools import partial
 from typing import Annotated, Any, Literal
 
@@ -10,7 +11,7 @@ from app.auth.dependencies import AppSettings, CurrentUser, DbSession, check_acc
 from app.documents.changes import change_notices
 from app.documents.deps import get_job_runner, get_llm_or_503
 from app.extraction.missed_lines import MissedLine
-from app.extraction.schema import SECTION_MODELS
+from app.extraction.schema import SECTION_MODELS, ExtractedMedication
 from app.ingestion.pdf_reader import PdfError, read_pdf
 from app.jobs.extraction import run_extraction_job
 from app.jobs.messages import friendly_error
@@ -33,6 +34,7 @@ from app.models import (
 from app.qa.factory import warm_patient_index
 from app.qa.index import index_patient
 from app.storage import save_pdf
+from app.summary.courses import CourseState, course_state
 
 router = APIRouter()
 
@@ -63,6 +65,8 @@ class ItemOut(BaseModel):
     data: dict[str, Any]
     quote_status: str
     confirmed: bool
+    # For a medicine: its last day has passed, or its papers give a length but no last day.
+    course: CourseState | None = None
 
 
 class FlagOut(BaseModel):
@@ -113,6 +117,15 @@ def _missed_lines(db: Session, version: ProfileVersion) -> list[PossibleMissedLi
     )
 
 
+def _course(item: ProfileItem, data: dict[str, Any]) -> CourseState | None:
+    if item.section != "medicines":
+        return None
+    try:
+        return course_state(ExtractedMedication.model_validate(data), date.today())
+    except ValidationError:
+        return None
+
+
 def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
     items = db.exec(
         select(ProfileItem)
@@ -137,6 +150,7 @@ def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
                 data=json.loads(item.data),
                 quote_status=item.quote_status,
                 confirmed=item.confirmed,
+                course=_course(item, json.loads(item.data)),
             )
             for item in items
         ],

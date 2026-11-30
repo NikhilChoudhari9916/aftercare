@@ -5,12 +5,13 @@ show a "From your papers, page N" tag. Nothing here says whether the patient has
 and nothing tells anyone to start, stop, skip or change a medicine: it repeats the papers.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
 from app.extraction.missed_lines import MissedLine
 from app.extraction.schema import ExtractedMedication, MedStatus
+from app.summary.courses import CourseState, course_state, parse_last_day
 from app.summary.profile import ConfirmedProfile
 from app.summary.schedule import is_as_needed
 
@@ -42,6 +43,8 @@ class SummaryMedicine(BaseModel):
     as_needed: bool
     note: str | None  # the papers' own words about a change, or the line for a stopped medicine
     end_date: str | None
+    # "ended" (the last day has passed) or "needs_last_day" (a length but no last day), else None
+    course: CourseState | None = None
     source_page: int | None
 
 
@@ -84,7 +87,7 @@ def _paused_note(medicine: ExtractedMedication) -> str:
     return f"{lead} {ASK_BEFORE_RESTARTING}"
 
 
-def _medicine_card(medicine: ExtractedMedication) -> SummaryMedicine:
+def _medicine_card(medicine: ExtractedMedication, today: date | None) -> SummaryMedicine:
     if medicine.status == MedStatus.STOPPED:
         note = STOPPED_NOTE
     elif medicine.status == MedStatus.PAUSED:
@@ -100,6 +103,7 @@ def _medicine_card(medicine: ExtractedMedication) -> SummaryMedicine:
         as_needed=is_as_needed(medicine),
         note=note,
         end_date=medicine.end_date,
+        course=course_state(medicine, today) if today else None,
         source_page=medicine.source_page,
     )
 
@@ -126,7 +130,19 @@ def _medicine_sentence(medicine: ExtractedMedication) -> str:
     return f"{text}, {how}." if how else f"{text}."
 
 
-def build_summary(profile: ConfirmedProfile) -> Summary:
+def _with_course(sentence: str, medicine: ExtractedMedication, today: date | None) -> str:
+    """Add what code knows about the course: it is over, or its last day is missing."""
+    state = course_state(medicine, today) if today else None
+    if state == "ended":
+        last_day = parse_last_day(medicine.end_date)
+        shown = f"{last_day:%B} {last_day.day}, {last_day.year}" if last_day else "an earlier day"
+        return f"{sentence} Your papers give {shown} as the last day, and that day has passed."
+    if state == "needs_last_day":
+        return f"{sentence} Your papers give a length of time but no last day."
+    return sentence
+
+
+def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summary:
     sections: list[SummarySection] = []
 
     def add(key: str, title: str, lines: list[SummaryLine]) -> None:
@@ -142,7 +158,9 @@ def build_summary(profile: ConfirmedProfile) -> Summary:
         "medicines",
         "Your medicines",
         [
-            SummaryLine(text=_medicine_sentence(m), source_page=m.source_page)
+            SummaryLine(
+                text=_with_course(_medicine_sentence(m), m, today), source_page=m.source_page
+            )
             for m in profile.medicines
         ],
     )
@@ -232,7 +250,7 @@ def build_summary(profile: ConfirmedProfile) -> Summary:
         version=profile.version,
         intro=INTRO,
         sections=sections,
-        medicines=[_medicine_card(m) for m in profile.medicines],
+        medicines=[_medicine_card(m, today) for m in profile.medicines],
         confirmed_at=profile.confirmed_at,
         possible_missed_lines=profile.possible_missed_lines,
     )

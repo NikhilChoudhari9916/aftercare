@@ -277,6 +277,27 @@ def end_date_note(end_date: str | None) -> str | None:
     return f"Until {day.strftime('%b')} {day.day}, {day.year}"
 
 
+def ended_note(end_date: str | None) -> str | None:
+    """ "Ended on Nov 22, 2026" for a course whose last day has passed."""
+    note = end_date_note(end_date)
+    return note.replace("Until", "Ended on", 1) if note else None
+
+
+COURSE_ENDED_CONFIRM = (
+    "The last day in your papers has already passed. After you confirm, this shows as finished "
+    "and has no reminders."
+)
+NEEDS_LAST_DAY_CONFIRM = (
+    "Your papers say how long to take this, but not the last day. Add the last day under "
+    "“Fix it”. Until you do, it stays out of your calendar."
+)
+FINISHED_NOTE = "The last day in your papers has passed. These are not on your schedule."
+NEEDS_LAST_DAY_NOTE = (
+    "Your papers give a length of time but no last day, so these have no calendar reminders. "
+    "Ask your care team or your pharmacist for the last day."
+)
+
+
 def visit_when(when: str, with_whom: str | None) -> str:
     return f"{when}, with {with_whom}" if with_whom else when
 

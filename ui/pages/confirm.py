@@ -12,6 +12,7 @@ from ui.components.shell import app_shell
 from ui.content import (
     CHANGED_CHIP,
     CONFIRMED_NEXT,
+    COURSE_ENDED_CONFIRM,
     EDIT_FIELDS,
     FLAGGED_CHIP,
     GROUP_INTRO,
@@ -21,6 +22,7 @@ from ui.content import (
     MISSED_INTRO,
     MISSED_TICK,
     MISSED_TITLE,
+    NEEDS_LAST_DAY_CONFIRM,
     REMOVE_NOTE,
     REVIEW_LEAD,
     REVIEW_TITLE,
@@ -291,8 +293,10 @@ def fact_tiles(data: dict) -> None:
                 ui.label(value).classes("ac-fact-value")
 
 
-def item_details(item: DraftItem) -> ui.element:
-    """The headline, chips, details and the papers' words. Returns the "you changed this" chip."""
+def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
+    """The headline, chips, details and the papers' words.
+
+    Returns the "you changed this" chip and the course notice (if any), which Fix it can hide."""
     data = item.data
     is_medicine = item.section == "medicines"
     flagged = item.quote_status == "not_found"
@@ -313,16 +317,27 @@ def item_details(item: DraftItem) -> ui.element:
         fact_tiles(data)
     for line in item_lines(item.section, data):
         ui.label(line)
+    course_note = None
+    if item.course:
+        course_note = alert(
+            COURSE_ENDED_CONFIRM if item.course == "ended" else NEEDS_LAST_DAY_CONFIRM
+        )
     with ui.column().classes("ac-quote gap-1"):
         ui.label(f"From your papers, page {data.get('source_page', '?')}").classes("ac-quote-label")
         ui.label(f"“{data.get('source_quote', '')}”")
     note = quote_note(item.quote_status)
     if note:
         alert(note)
-    return changed_chip
+    return changed_chip, course_note
 
 
-def fix_panel(item: DraftItem, editors: dict, changed_chip: ui.element, on_save=None) -> None:
+def fix_panel(
+    item: DraftItem,
+    editors: dict,
+    changed_chip: ui.element,
+    on_save=None,
+    course_note: ui.element | None = None,
+) -> None:
     """The "Fix it" fields for one item. `on_save` adds a "Save and next" button."""
     data = item.data
     is_medicine = item.section == "medicines"
@@ -330,6 +345,8 @@ def fix_panel(item: DraftItem, editors: dict, changed_chip: ui.element, on_save=
     def refresh_changed() -> None:
         edits = {key: widget.value for key, widget in editors[item.id].items()}
         changed_chip.set_visibility(apply_edits(data, edits) is not None)
+        if course_note is not None:  # a typed last day settles the notice
+            course_note.set_visibility(not (edits.get("end_date") or "").strip())
 
     editors[item.id] = {}
     title = MEDICINE_FIX_TITLE if is_medicine else "Fix it"
@@ -355,12 +372,18 @@ def item_card(item: DraftItem, choices: dict, editors: dict, decide) -> None:
     """One step for one item: its details, "Looks right" or "Remove", and "Fix it"."""
     flagged = item.quote_status == "not_found"
     with ui.column().classes("ac-card fade-up" + (" is-flagged" if flagged else "")) as card:
-        changed_chip = item_details(item)
+        changed_chip, course_note = item_details(item)
         if item.section == "follow_ups":
             ui.label(VISIT_CONFIRM_NOTE).classes("ac-small")
         choices[item.id] = Decision(lambda value, i=item.id, c=card: decide(i, c, value))
         ui.label(REMOVE_NOTE).classes("ac-small")
-        fix_panel(item, editors, changed_chip, on_save=lambda i=item.id: choices[i].set_value(KEEP))
+        fix_panel(
+            item,
+            editors,
+            changed_chip,
+            on_save=lambda i=item.id: choices[i].set_value(KEEP),
+            course_note=course_note,
+        )
 
 
 def group_card(step, by_id: dict, editors: dict, decisions: dict, toggle_remove, on_ok) -> None:
@@ -373,7 +396,7 @@ def group_card(step, by_id: dict, editors: dict, decisions: dict, toggle_remove,
         for item_id in step.item_ids:
             item = by_id[item_id]
             with ui.column().classes("ac-group-row") as row:
-                changed_chip = item_details(item)
+                changed_chip, _ = item_details(item)
                 with ui.row().classes("ac-row-actions items-center gap-2"):
                     remove = ui.button("Remove", icon="close").props("flat no-caps")
                     remove.on_click(lambda i=item_id, r=row, b=remove: toggle_remove(i, r, b))

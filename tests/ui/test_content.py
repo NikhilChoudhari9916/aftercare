@@ -14,6 +14,7 @@ from ui.content import (
     describe_role,
     dev_sign_in_form,
     end_date_note,
+    ended_note,
     error_message,
     injection_notice,
     item_chip,
@@ -284,3 +285,9 @@ def test_the_flagged_line_wording_says_may_and_sends_the_patient_to_a_person():
     for text in (MISSED_INTRO, MISSED_SUMMARY_INTRO):
         assert "pharmacist or your care team" in text
     assert "tick the box" in MISSED_INTRO
+
+
+def test_a_finished_course_reads_ended_on_its_last_day():
+    assert ended_note("2026-11-21") == "Ended on Nov 21, 2026"
+    assert ended_note(None) is None
+    assert ended_note("soon") is None

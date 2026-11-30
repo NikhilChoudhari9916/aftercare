@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,12 +55,16 @@ class ScheduleAnswer(BaseModel):
     needs_timing: list[MedicineLine]
     as_needed: list[MedicineLine]
     stopped: list[MedicineLine]
+    finished: list[MedicineLine]
+    needs_last_day: list[MedicineLine]
     follow_ups: list[FollowUpLine]
 
 
 def _get_schedule(context: ToolContext, _arguments: NoInput) -> ScheduleAnswer:
     profile = confirmed_profile(context)
-    schedule = build_schedule(profile, load_plan(context.db, context.patient_id, profile))
+    schedule = build_schedule(
+        profile, load_plan(context.db, context.patient_id, profile), date.today()
+    )
     # `chosen` marks a time the patient picked themselves, as opposed to the papers' words.
     return ScheduleAnswer(**schedule.model_dump(include=set(ScheduleAnswer.model_fields)))
 

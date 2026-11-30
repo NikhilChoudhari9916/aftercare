@@ -67,3 +67,4 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0051](0051-warn-about-lines-with-a-dose-that-were-not-extracted.md) | Warn the patient about lines with a dose that no extracted item covers, and require a tick before confirming | Accepted (review pending) |
 | [0052](0052-confirm-one-step-at-a-time.md) | The confirmation screen shows one step at a time, with warning signs, phone numbers, diet limits and notes checked together | Accepted (review pending) |
 | [0053](0053-leave-instruction-lines-out-of-search-and-extraction.md) | Lines that talk to an AI are left out of search, the model's sources and the extracted list | Accepted (review pending) |
+| [0054](0054-finished-courses-and-courses-with-no-last-day.md) | A course whose last day has passed is shown as finished, and a length with no last day is never guessed | Accepted (review pending) |
