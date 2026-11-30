@@ -12,6 +12,18 @@ LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 RED_FLAGS_FILE = PROJECT_ROOT / "data" / "red_flags.yaml"
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
 
+# What the model service charges, in US dollars per million tokens: (input, output). From
+# https://platform.claude.com/docs/en/about-claude/pricing, checked 2026-11-30. The token counts
+# are the record; a dollar figure is only an estimate from this table (ADR-0055). Prompt caching
+# is not used, so its prices are left out. Haiku 5.5 costs more for a prompt over 100,000 tokens.
+MODEL_PRICES: dict[str, tuple[float, float]] = {
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-opus-5-5": (4.0, 20.0),
+}
+LONG_PROMPT_PRICES: dict[str, tuple[float, float]] = {"claude-haiku-5-5": (0.50, 2.50)}
+LONG_PROMPT_TOKENS = 100_000
+
 
 class Settings(BaseModel):
     """All configuration lives here. Each field reads the env variable named like it, uppercased."""

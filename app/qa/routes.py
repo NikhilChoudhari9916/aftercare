@@ -42,6 +42,7 @@ from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier, apply_rules
 from app.summary.profile import load_confirmed_profile
 from app.tools import ToolContext, default_registry
+from app.usage import MeteredLLM, UsageRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +196,8 @@ def ask(
     retriever: Annotated[Retriever, Depends(get_retriever)],
     memory: Annotated[SessionMemory, Depends(get_session_memory)],
 ) -> AskOut:
+    # Every model call for this question, including the safety classifier, is counted (ADR-0055).
+    llm = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
     profile_unreadable = False
     try:
         profile = load_confirmed_profile(db, patient_id)
