@@ -282,6 +282,11 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
 .ac-fact.is-missing { background: var(--danger-soft); }
 .ac-fact.is-missing .ac-fact-label, .ac-fact.is-missing .ac-fact-value { color: var(--danger-ink); }
 .ac-card.is-flagged { box-shadow: 0 0 0 3px var(--coral); }
+/* One step that holds several items (warning signs, phone numbers, diet limits) */
+.ac-group-row { width: 100%; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.ac-card .ac-group-row:first-of-type { border-top: 0; padding-top: 4px; }
+.ac-group-row.is-removed > :not(.ac-row-actions) { opacity: 0.45; }
+.ac-row-actions .q-btn { color: var(--ink); }
 @media (max-width: 420px) { .ac-facts { grid-template-columns: 1fr; } }
 
 /* "Looks right" / "Remove" on each item */

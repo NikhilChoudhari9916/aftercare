@@ -1,6 +1,9 @@
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
+from typing import Literal
 
 from ui.api_client import Me
 
@@ -158,6 +161,14 @@ def item_headline(section: str, data: dict) -> str:
     return data.get("text", "")
 
 
+# The papers' "with" field holds the place, the doctor, or both ("A. Rivera, MD, Heart Center").
+WHERE_LABEL = "Where or with whom"
+
+
+def _labelled(label: str, value: str | None) -> str | None:
+    return f"{label}: {value}" if value else None
+
+
 def item_lines(section: str, data: dict) -> list[str]:
     """The details under an item's headline, in plain words."""
     lines: list[str] = []
@@ -166,7 +177,10 @@ def item_lines(section: str, data: dict) -> list[str]:
         if data.get("end_date"):
             lines.append(f"Last day: {data['end_date']}")
     elif section == "follow_ups":
-        lines += [data.get("when"), data.get("with_whom")]
+        lines += [
+            _labelled("When", data.get("when")),
+            _labelled(WHERE_LABEL, data.get("with_whom")),
+        ]
     elif section == "care_team":
         lines += [data.get("phone"), data.get("hours")]
     elif section == "pending_results":
@@ -415,6 +429,66 @@ def needs_close_look(quote_statuses: list[str]) -> str | None:
         return None
     noun = "item needs" if count == 1 else "items need"
     return f"{count} {noun} a close look. We could not find the exact words in your papers."
+
+
+# --- the confirmation screen, one step at a time (ADR-0052) ---
+
+# Where one wrong value is dangerous, each item is its own step. The rest are checked together:
+# each item still shows its quote and can be fixed or removed on its own.
+PER_ITEM_SECTIONS = ("medicines", "allergies", "follow_ups", "pending_results")
+STEP_NAMES = {
+    "medicines": "Medicine",
+    "allergies": "Allergy",
+    "follow_ups": "Visit or test",
+    "pending_results": "Test waiting for results",
+}
+GROUP_OK = "These match my papers"
+GROUP_INTRO = {
+    "warning_signs": "Check each sign, and whether it says 911 or care team, against your papers.",
+    "care_team": "Check each phone number against your papers.",
+    "diet_limits": "Check each limit against your papers.",
+    "alerts": "Check each note against your papers.",
+}
+REMOVE_NOTE = (
+    "Remove only takes this out of AfterCare. Your papers stay as they are. Anything you remove "
+    "or fix is listed on your Summary under “Changes need checking”."
+)
+REVIEW_TITLE = "Almost done"
+REVIEW_LEAD = "Here is what you decided. You can go back to change any of it."
+
+
+@dataclass(frozen=True)
+class Step:
+    kind: Literal["item", "group"]
+    section: str
+    label: str
+    item_ids: tuple[str, ...]
+
+
+def build_steps(items: Sequence) -> list[Step]:
+    """The steps the patient moves through, in the order of SECTION_ORDER."""
+    steps: list[Step] = []
+    for section in SECTION_ORDER:
+        ids = tuple(item.id for item in items if item.section == section)
+        if not ids:
+            continue
+        if section in PER_ITEM_SECTIONS:
+            steps += [Step("item", section, STEP_NAMES[section], (item_id,)) for item_id in ids]
+        else:
+            steps.append(Step("group", section, SECTION_TITLES[section], ids))
+    return steps
+
+
+def step_heading(number: int, total: int, label: str) -> str:
+    return f"Step {number} of {total} · {label}"
+
+
+def review_counts(decisions: dict[str, str | None], fixed: set[str]) -> tuple[int, int, int]:
+    """(looks right, fixed, removed). A fixed item is one the patient kept after changing it."""
+    removed = sum(1 for value in decisions.values() if value == "remove")
+    kept_and_fixed = sum(1 for key, value in decisions.items() if value == "keep" and key in fixed)
+    kept = sum(1 for value in decisions.values() if value == "keep") - kept_and_fixed
+    return kept, kept_and_fixed, removed
 
 
 # --- lines with a dose that were not extracted (ADR-0051) ---

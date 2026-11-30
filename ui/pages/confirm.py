@@ -14,17 +14,22 @@ from ui.content import (
     CONFIRMED_NEXT,
     EDIT_FIELDS,
     FLAGGED_CHIP,
+    GROUP_INTRO,
+    GROUP_OK,
     MEDICINE_FIX_TITLE,
     MEDICINE_FIX_WARNING,
     MISSED_INTRO,
     MISSED_TICK,
     MISSED_TITLE,
-    SECTION_ORDER,
-    SECTION_TITLES,
+    REMOVE_NOTE,
+    REVIEW_LEAD,
+    REVIEW_TITLE,
     SELECT_FIELDS,
     VISIT_CONFIRM_NOTE,
+    Step,
     also_called,
     apply_edits,
+    build_steps,
     injection_warning,
     item_chip,
     item_headline,
@@ -33,6 +38,8 @@ from ui.content import (
     missed_line_label,
     needs_close_look,
     quote_note,
+    review_counts,
+    step_heading,
 )
 from ui.layout import show_server_down, signed_in_owner
 
@@ -84,35 +91,76 @@ def show_confirmed(me: Me, draft: Draft) -> None:
 
 
 def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> None:
-    total = len(draft.items)
+    """The confirmation screen, one step at a time (ADR-0052)."""
+    steps = build_steps(draft.items)
+    by_id = {item.id: item for item in draft.items}
     decisions: dict[str, str | None] = {item.id: None for item in draft.items}
-    choices: dict[str, Decision] = {}
     editors: dict[str, dict[str, Any]] = {}
+    choices: dict[str, Decision] = {}
+    panes: list[ui.element] = []
+    position: dict[str, Any] = {"step": 0, "from_review": False}
     # With flagged lines, the patient must say they looked at them before confirming (ADR-0051).
     looked = {"value": not draft.possible_missed_lines}
+    last = len(steps)  # the review comes after the last step
 
-    def tick(value: bool) -> None:
-        looked["value"] = value
-        refresh()
+    def fixed_ids() -> set[str]:
+        return {
+            item_id
+            for item_id, fields in editors.items()
+            if apply_edits(by_id[item_id].data, {k: w.value for k, w in fields.items()}) is not None
+        }
 
-    def refresh() -> None:
-        done = sum(1 for value in decisions.values() if value is not None)
-        count.set_text(f"{done} of {total} checked")
-        ring.set_value(done)
-        confirm.set_enabled(done == total and looked["value"])
+    def show(index: int, from_review: bool = False) -> None:
+        """Go to a step. `from_review` means the patient came to change one thing: when they
+        decide, they go straight back to the review instead of through every step again."""
+        position["step"] = index
+        position["from_review"] = from_review and index < last
+        for number, pane in enumerate(panes):
+            pane.set_visibility(number == index)
+        intro.set_visibility(index == 0)
+        back.set_visibility(index > 0)
+        heading.set_text(
+            step_heading(index + 1, last, steps[index].label) if index < last else "Review"
+        )
+        progress.set_value(index / last if last else 1)
+        if index == last:
+            refresh_review()
+        ui.run_javascript("window.scrollTo({top: 0, behavior: 'smooth'})")
+
+    def next_step() -> None:
+        show(last if position["from_review"] else position["step"] + 1)
+
+    def go_back() -> None:
+        show(last if position["from_review"] else position["step"] - 1)
 
     def decide(item_id: str, card: ui.element, value: str | None) -> None:
+        """A choice on a single-item step: remember it and move on."""
         decisions[item_id] = value
         if value == REMOVE:
             card.classes(add="is-removed")
         else:
             card.classes(remove="is-removed")
-        refresh()
+        if value is not None:
+            next_step()
 
-    def mark_all_right() -> None:
-        for item_id, choice in choices.items():
+    def group_ok(step: Step) -> None:
+        for item_id in step.item_ids:
             if decisions[item_id] is None:
-                choice.set_value(KEEP)
+                decisions[item_id] = KEEP
+        next_step()
+
+    def toggle_remove(item_id: str, row: ui.element, button_widget: ui.button) -> None:
+        removed = decisions[item_id] != REMOVE
+        decisions[item_id] = REMOVE if removed else None
+        if removed:
+            row.classes(add="is-removed")
+        else:
+            row.classes(remove="is-removed")
+        button_widget.set_text("Undo remove" if removed else "Remove")
+
+    def tick(value: bool) -> None:
+        looked["value"] = value
+        confirm.set_enabled(value)
 
     async def submit() -> None:
         confirm.set_enabled(False)
@@ -138,72 +186,97 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
         except Rejected as error:
             message.set_text(str(error))
             message.set_visibility(True)
-            confirm.set_enabled(True)
+            confirm.set_enabled(looked["value"])
         except NotSignedIn:
             ui.navigate.to("/")
         except BackendUnavailable:
             message.set_text("AfterCare can't reach its server right now. Please try again.")
             message.set_visibility(True)
-            confirm.set_enabled(True)
+            confirm.set_enabled(looked["value"])
         else:
             ui.navigate.to("/confirm")
 
-    # The sticky bar must be created outside the page column, directly in the page.
-    with ui.footer(fixed=True).classes("ac-bar"):
-        with ui.element("div").classes("ac-bar-inner"):
-            ring = ui.circular_progress(
-                value=0, min=0, max=total, size="44px", show_value=False, color="primary"
-            ).props('track-color="grey-3" thickness=0.22')
-            count = ui.label().classes("ac-bar-count").props('role="status"')
-            confirm = button("Confirm", on_click=submit).style("flex:1")
+    def refresh_review() -> None:
+        kept, fixed, removed = review_counts(decisions, fixed_ids())
+        review_body.clear()
+        with review_body:
+            with ui.row().classes("w-full gap-2 no-wrap"):
+                for label, count in (("Looks right", kept), ("Fixed", fixed), ("Removed", removed)):
+                    with ui.element("div").classes("ac-fact").style("flex:1"):
+                        ui.label(label).classes("ac-fact-label")
+                        ui.label(str(count)).classes("ac-fact-value")
+            fixed_now = fixed_ids()
+            changed_steps = [
+                (number, by_id[item_id])
+                for number, step in enumerate(steps)
+                for item_id in step.item_ids
+                if decisions[item_id] == REMOVE or item_id in fixed_now
+            ]
+            for number, item in changed_steps:
+                with ui.row().classes("w-full items-center justify-between no-wrap gap-2"):
+                    ui.label(item_headline(item.section, item.data)).classes("font-bold")
+                    chip("Removed" if decisions[item.id] == REMOVE else "Fixed", "CHANGED")
+                    ui.button("Change", on_click=lambda n=number: show(n, from_review=True)).props(
+                        "flat no-caps"
+                    )
+            if changed_steps:
+                ui.label(REMOVE_NOTE).classes("ac-small")
 
-    with app_shell(me, bar=True, active="/confirm"):
-        with ui.column().classes("gap-2 fade-up"):
-            ui.label("Check what we found").classes("ac-title")
-            ui.label(
-                "Here is what AfterCare read, next to the exact words from your papers. "
-                "Nothing is used until you confirm it."
-            ).classes("ac-lead")
-        tip(
-            "For each item, tap “Looks right” or “Remove”. "
-            "For medicines, check the dose and how often against the words from your papers."
+    # ---- the page ----
+    with app_shell(me, active="/confirm"):
+        with ui.column().classes("w-full gap-2") as intro:
+            with ui.column().classes("gap-2 fade-up"):
+                ui.label("Check what we found").classes("ac-title")
+                ui.label(
+                    "AfterCare read your papers. We show you one thing at a time, next to the "
+                    "exact words from your papers. Nothing is used until you confirm it."
+                ).classes("ac-lead")
+            close_look = needs_close_look([item.quote_status for item in draft.items])
+            if close_look:
+                alert(close_look)
+            warning = injection_warning([flag.page for flag in draft.injection_flags])
+            if warning:
+                alert(warning)
+            if draft.discharge_date:
+                ui.label(f"Discharge date: {draft.discharge_date}").classes("ac-small")
+
+        with ui.row().classes("w-full items-center justify-between no-wrap"):
+            heading = ui.label().classes("font-bold").props('role="status"')
+            back = ui.button("Back", icon="arrow_back", on_click=go_back)
+            back.props("flat no-caps color=white")
+        progress = ui.linear_progress(value=0, show_value=False, size="8px").props(
+            'rounded color="teal-3" track-color="white"'
         )
-        close_look = needs_close_look([item.quote_status for item in draft.items])
-        if close_look:
-            alert(close_look)
-        warning = injection_warning([flag.page for flag in draft.injection_flags])
-        if warning:
-            alert(warning)
-        if draft.possible_missed_lines:
-            with ui.column().classes("ac-card w-full"):
-                ui.label(MISSED_TITLE).classes("ac-h2")
-                ui.label(MISSED_INTRO)
-                for line in draft.possible_missed_lines:
-                    ui.label(missed_line_label(line.page, line.excerpt)).classes("ac-small")
-                ui.checkbox(MISSED_TICK, on_change=lambda event: tick(event.value))
-        if draft.discharge_date:
-            ui.label(f"Discharge date: {draft.discharge_date}").classes("ac-small")
 
-        for section in SECTION_ORDER:
-            items = [item for item in draft.items if item.section == section]
-            if not items:
-                continue
-            with ui.row().classes("items-center gap-2 mt-2"):
-                ui.label(SECTION_TITLES[section]).classes("ac-h2")
-                chip(str(len(items)), "NEUTRAL")
-            for index, item in enumerate(items):
-                item_card(item, index, choices, editors, decide)
+        for step in steps:
+            with ui.column().classes("w-full gap-3") as pane:
+                if step.kind == "item":
+                    item_card(by_id[step.item_ids[0]], choices, editors, decide)
+                else:
+                    group_card(
+                        step, by_id, editors, decisions, toggle_remove, lambda s=step: group_ok(s)
+                    )
+            panes.append(pane)
 
-        button(
-            "Mark everything left as “Looks right”",
-            kind="soft",
-            icon="done_all",
-            on_click=mark_all_right,
-        )
-        message = alert("")
-        message.set_visibility(False)
-        button("Upload different papers", kind="ghost", href="/upload")
-    refresh()
+        with ui.column().classes("w-full gap-3") as review:
+            with ui.column().classes("ac-card"):
+                ui.label(REVIEW_TITLE).classes("ac-title")
+                ui.label(REVIEW_LEAD).classes("ac-lead")
+                review_body = ui.column().classes("w-full gap-2")
+                if draft.possible_missed_lines:
+                    with ui.column().classes("ac-quote gap-1"):
+                        ui.label(MISSED_TITLE).classes("ac-quote-label")
+                        ui.label(MISSED_INTRO)
+                        for line in draft.possible_missed_lines:
+                            ui.label(missed_line_label(line.page, line.excerpt)).classes("ac-small")
+                        ui.checkbox(MISSED_TICK, on_change=lambda event: tick(event.value))
+                message = alert("")
+                message.set_visibility(False)
+                confirm = button("Confirm", on_click=submit)
+                confirm.set_enabled(looked["value"])
+            button("Upload different papers", kind="ghost", href="/upload")
+        panes.append(review)
+    show(0)
 
 
 def fact_tiles(data: dict) -> None:
@@ -215,62 +288,92 @@ def fact_tiles(data: dict) -> None:
                 ui.label(value).classes("ac-fact-value")
 
 
-def item_card(item: DraftItem, index: int, choices: dict, editors: dict, decide) -> None:
+def item_details(item: DraftItem) -> ui.element:
+    """The headline, chips, details and the papers' words. Returns the "you changed this" chip."""
     data = item.data
     is_medicine = item.section == "medicines"
     flagged = item.quote_status == "not_found"
-    with (
-        ui.column()
-        .classes("ac-card fade-up" + (" is-flagged" if flagged else ""))
-        .style(f"animation-delay:{min(index, 6) * 60}ms") as card
-    ):
-        with ui.row().classes("w-full items-start justify-between no-wrap gap-3"):
-            with ui.column().classes("gap-0 min-w-0"):
-                ui.label(item_headline(item.section, data)).classes("font-bold text-xl break-words")
-                if is_medicine and (names := also_called(data.get("other_names") or [])):
-                    ui.label(names).classes("ac-small")
-            with ui.column().classes("gap-1 items-end"):
-                status = item_chip(item.section, data)
-                if status:
-                    chip(status[0], status[1])
-                if flagged:
-                    chip(FLAGGED_CHIP, "CHANGED", icon="visibility")
-                changed_chip = chip(CHANGED_CHIP, "CHANGED", icon="edit")
-                changed_chip.set_visibility(False)
+    with ui.row().classes("w-full items-start justify-between no-wrap gap-3"):
+        with ui.column().classes("gap-0 min-w-0"):
+            ui.label(item_headline(item.section, data)).classes("font-bold text-xl break-words")
+            if is_medicine and (names := also_called(data.get("other_names") or [])):
+                ui.label(names).classes("ac-small")
+        with ui.column().classes("gap-1 items-end"):
+            status = item_chip(item.section, data)
+            if status:
+                chip(status[0], status[1])
+            if flagged:
+                chip(FLAGGED_CHIP, "CHANGED", icon="visibility")
+            changed_chip = chip(CHANGED_CHIP, "CHANGED", icon="edit")
+            changed_chip.set_visibility(False)
+    if is_medicine:
+        fact_tiles(data)
+    for line in item_lines(item.section, data):
+        ui.label(line)
+    with ui.column().classes("ac-quote gap-1"):
+        ui.label(f"From your papers, page {data.get('source_page', '?')}").classes("ac-quote-label")
+        ui.label(f"“{data.get('source_quote', '')}”")
+    note = quote_note(item.quote_status)
+    if note:
+        alert(note)
+    return changed_chip
+
+
+def fix_panel(item: DraftItem, editors: dict, changed_chip: ui.element, on_save=None) -> None:
+    """The "Fix it" fields for one item. `on_save` adds a "Save and next" button."""
+    data = item.data
+    is_medicine = item.section == "medicines"
+
+    def refresh_changed() -> None:
+        edits = {key: widget.value for key, widget in editors[item.id].items()}
+        changed_chip.set_visibility(apply_edits(data, edits) is not None)
+
+    editors[item.id] = {}
+    title = MEDICINE_FIX_TITLE if is_medicine else "Fix it"
+    with ui.expansion(title, icon="edit").classes("ac-fix w-full"):
         if is_medicine:
-            fact_tiles(data)
-        for line in item_lines(item.section, data):
-            ui.label(line)
-        with ui.column().classes("ac-quote gap-1"):
-            ui.label(f"From your papers, page {data.get('source_page', '?')}").classes(
-                "ac-quote-label"
-            )
-            ui.label(f"“{data.get('source_quote', '')}”")
-        note = quote_note(item.quote_status)
-        if note:
-            alert(note)
+            ui.label(MEDICINE_FIX_WARNING).classes("ac-small")
+        select = SELECT_FIELDS.get(item.section)
+        if select:
+            key, options = select
+            label = "Status" if key == "status" else "What to do"
+            editors[item.id][key] = ui.select(
+                options, value=data.get(key), label=label, on_change=refresh_changed
+            ).classes("w-full")
+        for key, label in EDIT_FIELDS[item.section]:
+            editors[item.id][key] = ui.input(
+                label, value=data.get(key) or "", on_change=refresh_changed
+            ).classes("w-full")
+        if on_save:
+            button("Save and next", kind="soft", arrow=False, on_click=on_save)
+
+
+def item_card(item: DraftItem, choices: dict, editors: dict, decide) -> None:
+    """One step for one item: its details, "Looks right" or "Remove", and "Fix it"."""
+    flagged = item.quote_status == "not_found"
+    with ui.column().classes("ac-card fade-up" + (" is-flagged" if flagged else "")) as card:
+        changed_chip = item_details(item)
         if item.section == "follow_ups":
             ui.label(VISIT_CONFIRM_NOTE).classes("ac-small")
-
         choices[item.id] = Decision(lambda value, i=item.id, c=card: decide(i, c, value))
+        ui.label(REMOVE_NOTE).classes("ac-small")
+        fix_panel(item, editors, changed_chip, on_save=lambda i=item.id: choices[i].set_value(KEEP))
 
-        def refresh_changed() -> None:
-            edits = {key: widget.value for key, widget in editors[item.id].items()}
-            changed_chip.set_visibility(apply_edits(data, edits) is not None)
 
-        editors[item.id] = {}
-        title = MEDICINE_FIX_TITLE if is_medicine else "Fix it"
-        with ui.expansion(title, icon="edit").classes("ac-fix w-full"):
-            if is_medicine:
-                ui.label(MEDICINE_FIX_WARNING).classes("ac-small")
-            select = SELECT_FIELDS.get(item.section)
-            if select:
-                key, options = select
-                label = "Status" if key == "status" else "What to do"
-                editors[item.id][key] = ui.select(
-                    options, value=data.get(key), label=label, on_change=refresh_changed
-                ).classes("w-full")
-            for key, label in EDIT_FIELDS[item.section]:
-                editors[item.id][key] = ui.input(
-                    label, value=data.get(key) or "", on_change=refresh_changed
-                ).classes("w-full")
+def group_card(step, by_id: dict, editors: dict, decisions: dict, toggle_remove, on_ok) -> None:
+    """One step for a whole group: every item still shows its words and can be fixed or removed."""
+    with ui.column().classes("ac-card fade-up"):
+        with ui.row().classes("items-center gap-2"):
+            ui.label(step.label).classes("ac-h2")
+            chip(str(len(step.item_ids)), "NEUTRAL")
+        ui.label(GROUP_INTRO.get(step.section, "")).classes("ac-small")
+        for item_id in step.item_ids:
+            item = by_id[item_id]
+            with ui.column().classes("ac-group-row") as row:
+                changed_chip = item_details(item)
+                with ui.row().classes("ac-row-actions items-center gap-2"):
+                    remove = ui.button("Remove", icon="close").props("flat no-caps")
+                    remove.on_click(lambda i=item_id, r=row, b=remove: toggle_remove(i, r, b))
+                fix_panel(item, editors, changed_chip)
+        ui.label(REMOVE_NOTE).classes("ac-small")
+        button(GROUP_OK, on_click=on_ok, arrow=False)

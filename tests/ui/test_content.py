@@ -129,7 +129,7 @@ def test_other_sections_read_in_plain_words():
     assert item_headline("care_team", {"name": "Nurse Line"}) == "Nurse Line"
     assert item_headline("diet_limits", {"text": "Limit salt"}) == "Limit salt"
     assert item_lines("warning_signs", {"text": "x", "tier": "CALL_911"}) == []
-    assert item_lines("follow_ups", {"when": "Tuesday", "with_whom": None}) == ["Tuesday"]
+    assert item_lines("follow_ups", {"when": "Tuesday", "with_whom": None}) == ["When: Tuesday"]
     assert item_lines("care_team", {"phone": "555", "hours": "9 to 5"}) == ["555", "9 to 5"]
     assert item_lines("diet_limits", {"text": "Limit salt"}) == []
 
