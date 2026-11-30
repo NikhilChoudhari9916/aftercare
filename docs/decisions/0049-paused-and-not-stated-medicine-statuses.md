@@ -46,7 +46,8 @@ Both came from the synthetic Patient 3 and Patient 4 PDFs added in #37.
 **The extraction prompt.** `extraction_system_prompt_v2.txt` differs from v1 in one line, the
 status rule: PAUSED for a hold, NEW, CHANGED or CONTINUED only when the paper says so about
 that medicine (in a table label or a sentence), NOT_STATED otherwise, and never from the order
-of the list or general knowledge. **v1 stays the default.** A new setting,
+of the list or general knowledge. **(Update 2026-11-29: v3, which includes this rule, became the
+default; see ADR-0050.)** A new setting,
 `EXTRACTION_PROMPT_VERSION`, selects the file. v2 becomes the default only after
 `python -m tests.eval.extraction_eval` has run on the real model and shows no regression on
 Patient 1. Until then the model never produces the two new statuses; the patient can still set

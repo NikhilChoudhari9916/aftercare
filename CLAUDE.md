@@ -162,7 +162,7 @@ Implementation:
 - Tier 2 answers include the care team contact.
 - On failure: regenerate once with the reason given. On a second failure: the safe fallback ("I can't answer that safely. Please call your pharmacist at …").
 
-## 7. The prompts (answer prompt current: v11; extraction prompt current: v1)
+## 7. The prompts (answer prompt current: v11; extraction prompt current: v3)
 
 **The answer prompt** (what writes Ask's answers). The default is `prompts/answer_agent_system_prompt_v11.txt` (ADR-0045, ADR-0046). The behaviors below were chosen when testing v1 to v7 with the team; v7 is `prompts/answer_agent_system_prompt_v7.txt`. Where v11 differs, v11 and ADR-0046 win: it cites only `[D#]` and never `[L#]`, `[T#]` or an outside source. Like v7, it's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
 - A hidden 5-step workflow inside `<analysis>` tags: safety check → split into parts → find sources → draft → self-check. **Strip `<analysis>` before display and do not store it** (it can contain patient text); keep it only behind the developer flag in ADR-0031.
@@ -178,7 +178,7 @@ In the agentic build, this prompt becomes the **medication agent's** prompt. The
 
 **Term definitions (superseded).** CLAUDE.md used to plan a v9 answer prompt with a `[T#]` tag ("From MedlinePlus") so MedlinePlus definitions could be cited (ADR-0023). It was never written, and ADR-0046 now says MedlinePlus is not evidence, so v11 forbids `[T#]`. Do not build it unless the team decides to change ADR-0046 (section 18). v8 is an unadopted draft of the unclear-paperwork rules, see `prompts/PROMPT_LOG.md`.
 
-**The extraction prompt** (what reads the uploaded PDF into medicines, warnings and so on; `extraction_prompt_version`). **v1 is the default.** v2 adds the PAUSED and NOT_STATED statuses (ADR-0049) and v3 adds allergies, pending results and special notes (ADR-0050). Neither v2 nor v3 becomes the default until `python -m tests.eval.extraction_eval` has run on the real model with no regression. The other prompts (router, safety classifier, paper support, claims check) are v1 each.
+**The extraction prompt** (what reads the uploaded PDF into medicines, warnings and so on; `extraction_prompt_version`). **v3 is the default** (since 2026-11-29, after three real-model runs on the four test PDFs). v2 added the PAUSED and NOT_STATED statuses (ADR-0049) and v3 adds allergies, pending results and special notes (ADR-0050); v1 is the original. Re-run `python -m tests.eval.extraction_eval` on the real model after any change to the extraction prompt or schema, because the model service refuses a schema that is too large (ADR-0050). The other prompts (router, safety classifier, paper support, claims check) are v1 each.
 
 ## 8. Evaluation (keep it permanent)
 

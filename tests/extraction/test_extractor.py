@@ -26,7 +26,7 @@ def test_the_extractor_asks_the_main_model_for_the_profile_shape():
     assert call["kind"] == "extract"
     assert call["model"] == settings.model_main
     assert call["schema"] is ExtractionResult  # what the model fills; code makes the profile
-    assert call["system"] == load_prompt("extraction_system_prompt_v1.txt")
+    assert call["system"] == load_prompt("extraction_system_prompt_v3.txt")  # the default
     assert call["user"].startswith("[Page 1]")
     assert "Correction needed" not in call["user"]
 
@@ -45,8 +45,9 @@ def test_the_extraction_prompt_treats_the_document_as_data(version):
     assert "Never calculate a date" in prompt
 
 
-def test_v1_stays_the_default_until_v2_has_been_run_on_the_real_model():
-    assert Settings().extraction_prompt_version == "v1"
+def test_v3_is_the_default_and_the_older_versions_can_still_be_chosen():
+    assert Settings().extraction_prompt_version == "v3"
+    assert Settings(extraction_prompt_version="v1").extraction_prompt_version == "v1"
 
 
 def test_the_prompt_version_setting_picks_the_file():
