@@ -34,7 +34,7 @@ from app.extraction.schema import ExtractedContact
 from app.llm import LLM, LLMError, LLMResponse
 from app.memory.session import Recall
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
-from app.qa.excerpts import release_excerpts
+from app.qa.excerpts import Evidence, release_answer, release_excerpts
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_FOLLOWUPS, check_paper_support
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
 from app.qa.medicine_answers import answer_medicine_list, medicine_question
@@ -111,6 +111,9 @@ class QuestionResult(BaseModel):
     fallback_detail: str | None = None
     # What the safety gate decided (no patient text). The alert policy reads it (ADR-0060).
     gate: GateResult | None = None
+    # Original passages shown under a model-written answer (ADR-0059). Empty in excerpt mode,
+    # where the excerpts are the answer itself.
+    evidence: list[Evidence] = []
 
 
 class QuestionState(TypedDict, total=False):
@@ -136,6 +139,7 @@ class QuestionState(TypedDict, total=False):
     reply: str
     followups: list[str]
     cited: list[str]
+    evidence: list[Evidence]
 
 
 @dataclass(frozen=True)
@@ -561,8 +565,9 @@ def build_question_graph(deps: QuestionDeps):
         known = state["sources"].texts
         cited = [cid for cid in dict.fromkeys(cited_ids(parsed.visible)) if cid in known]
         said_911 = plain_text(parsed.visible) == TIER1_MESSAGE
+        release = release_answer if settings.answer_release == "model" else release_excerpts
         excerpt = (
-            release_excerpts(
+            release(
                 state["last_reply"].text,
                 question=state["agent_question"],
                 sources=state["sources"],
@@ -579,6 +584,7 @@ def build_question_graph(deps: QuestionDeps):
             if said_911
             else [q for q in parsed.followups if q in SAFE_FOLLOWUPS][:3],
             "cited": cited if said_911 else excerpt.cited,
+            "evidence": [] if said_911 else excerpt.evidence,
             "failed_checks": [
                 *state["failed_checks"],
                 *([Check.UNSUPPORTED_CLAIM.value] if excerpt and excerpt.blocked else []),
@@ -699,6 +705,7 @@ def _result(deps: QuestionDeps, state: QuestionState, started: float) -> Questio
         tool_names=state.get("tool_names", []),
         failed_checks=state.get("failed_checks", []),
         gate=gate,
+        evidence=state.get("evidence", []),
         attempts=state.get("attempts", 0),
         retrieval_mode=_retrieval_mode(deps),
         fallback_reason=state.get("fallback_reason"),

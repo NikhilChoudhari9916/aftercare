@@ -72,4 +72,5 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0056](0056-recommendations-page-read-and-understand-and-no-quote-box.md) | A Recommendations page, "I have read and understand", and no quote box on the confirmation card | Accepted (review pending) |
 | [0057](0057-reminder-times-as-questions-with-a-model-that-only-reads-words.md) | Reminder times are asked as one question per part of the day; a model may read a time from the patient's own words, and code and the patient decide | Accepted (review pending) |
 | [0058](0058-deadlines-and-a-bounded-upload-queue.md) | One deadline for a question's model calls, one for a drug-label lookup, and a bounded upload line | Accepted (review pending) |
+| [0059](0059-ask-answers-are-written-by-the-model-again.md) | Ask's answers are written by the model again, behind the checks, with the original wording shown beneath | Accepted (review pending, live evaluation not yet run) |
 | [0060](0060-aide-invites-and-emergency-alerts.md) | Aide invites by email, and emergency alerts to an aide the patient chooses | Accepted (review pending; invites built, alerts not yet) |

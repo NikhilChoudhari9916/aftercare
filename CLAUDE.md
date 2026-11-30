@@ -1,17 +1,23 @@
 # AfterCare: project context for Claude Code
 
-**Current answer-source policy (ADR-0046, user-directed 2026-11-21):** Ask displays only
-server-verified original document excerpts or fixed nonclinical responses. Model-authored medical
-interpretations are never released, including after an affirmative support-review verdict.
-Retrieval verifies the current patient, document version, page and actual original text; a D ID
-or synthesized profile passage is not proof. FDA, RxNorm, MedlinePlus, general model knowledge
+**Current answer policy (ADR-0059, user-directed 2026-11-30; it replaces the release rule of ADR-0046):**
+Ask shows the model's own answer once the checks pass, with the original wording of the passages it
+cites shown beneath it (`evidence`). The last gate is code: every cited source must be a verified
+original passage of this patient's papers, a purpose question needs a passage that states the purpose
+outright, and the answer may not use a condition or symptom word that the cited passages do not use.
+Anything else becomes a fixed "could not verify" reply. `ANSWER_RELEASE=excerpts` switches back to
+ADR-0046's original excerpts only. **The live evaluation of this mode has not been run.** Still from
+ADR-0046: retrieval verifies the current patient, document version, page and actual original text; a
+D ID or synthesized profile passage is not proof. FDA, RxNorm, MedlinePlus, general model knowledge
 and conversation answers are not evidence. Memory may identify a medicine reference only.
 Confirmation edits/removals retain separate before/after history and visible original-page,
 originally-extracted and user-edited comparisons. Disputed values are withheld from clinical
 instructions; Ask and calendar export stop for review. Missing historical metadata is disclosed,
-never invented. Fixed emergency handling still runs first. Answer prompt v11 is unchanged;
-its full live benchmark remains pending under the user's maximum $2 spending limit. Every model call is counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage` table; `python -m app.usage_report` shows it (ADR-0055). Nothing is limited yet. ADR-0046
-supersedes older source and edit-handling descriptions below.
+never invented. Fixed emergency handling still runs first. Answer prompt v11 is unchanged; its full
+live benchmark remains pending under the user's maximum $2 spending limit. Every model call is
+counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage` table;
+`python -m app.usage_report` shows it (ADR-0055). Nothing is limited yet. ADR-0046 and ADR-0059
+supersede older source and edit-handling descriptions below.
 
 **FDA label exception (ADR-0048):** a plain "what does X do / what is X for" question about one
 confirmed medicine is answered by code. The papers win when they state a purpose; otherwise the

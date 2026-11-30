@@ -182,7 +182,8 @@ def test_a_symptom_goes_to_the_agent_whatever_the_router_said():
         replies=[use_tool(), say(GOOD_TIER2)],
     )
 
-    result = run_question(make_deps(llm, tier=Tier.CARE_TEAM), "my ankles are swollen")
+    deps = make_deps(llm, tier=Tier.CARE_TEAM, answer_release="excerpts")
+    result = run_question(deps, "my ankles are swollen")
 
     assert result.task == "MEDICINE"
     assert result.outcome == "answered"
@@ -240,7 +241,9 @@ def test_a_focus_the_router_invents_is_not_trusted():
 def test_the_agent_uses_a_tool_then_answers_with_a_citation():
     llm = scripted(routes=[route()], replies=[use_tool(), say(GOOD)])
 
-    result = run_question(make_deps(llm), "What dose of furosemide is listed?")
+    result = run_question(
+        make_deps(llm, answer_release="excerpts"), "What dose of furosemide is listed?"
+    )
 
     assert result.outcome == "answered"
     assert result.tool_names == ["search_patient_document"]
@@ -498,7 +501,7 @@ def test_a_known_citation_does_not_let_an_unsupported_purpose_reach_the_patient(
         )
     )
 
-    result = run_question(make_deps(llm), "What is furosemide for?")
+    result = run_question(make_deps(llm, answer_release="excerpts"), "What is furosemide for?")
 
     assert result.outcome == "answered"
     assert result.reply == "I couldn't verify a medicine purpose in the retrieved original text."
@@ -533,7 +536,9 @@ def test_external_tools_are_blocked_even_if_a_caller_supplies_a_broader_registry
     llm = scripted(
         routes=[route()], replies=[use_tool("search_fda_label"), use_tool(), say(NOT_STATED)]
     )
-    deps = replace(make_deps(llm), registry=ToolRegistry([SEARCH, outside]))
+    deps = replace(
+        make_deps(llm, answer_release="excerpts"), registry=ToolRegistry([SEARCH, outside])
+    )
 
     result = run_question(deps, "What is furosemide for?")
 
