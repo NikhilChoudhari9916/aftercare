@@ -83,3 +83,23 @@ schedule.
 - **Risk:** the model may miss an allergy or invent a note. The quote check flags an invented
   quote, and the patient sees each item next to the original line. A missed allergy leaves the
   patient where they were before this change, with the paper in their hand.
+
+## Update (2026-11-29): the model fills one `notes` list
+
+The first real-model run after this ADR was merged failed on **every document**: the model service
+refused the request with "The compiled grammar is too large". The unit tests could not see it,
+because they use a fake model. Tiny test calls found the cause: the three new lists (allergies,
+pending results, alerts) pushed the schema over the service's size limit. The two new statuses were
+fine, and a single list for all three kinds was accepted.
+
+So the model now fills **one `notes` list** (`ExtractionResult`, each note has a `kind`: ALLERGY,
+PENDING_RESULT or ALERT), and code splits it into the three lists (`to_profile`). Everything after
+extraction is unchanged: the profile still has separate allergies, pending results and alerts, with
+the same sections, quote checks, confirmation and Summary. A test now keeps the schema the model
+fills small (at most 8 object and enum types; 7 is known good, 10 was refused) and proves the
+conversion loses nothing. Prompt v3 was edited in place for this (its rules 11 to 13 now say
+`notes, kind ...`); it had not been used or made the default, so no result is affected.
+
+**Lesson:** a change to what the model is asked to fill must be tried on the real model before it
+is merged, and not only against the fake. `python -m tests.eval.extraction_eval` does that.
+

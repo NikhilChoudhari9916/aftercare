@@ -2,7 +2,7 @@ import pytest
 
 from app.config import Settings
 from app.extraction.extractor import build_document_text, extract_profile
-from app.extraction.schema import ExtractedMedication, ExtractedProfile, MedStatus
+from app.extraction.schema import ExtractedMedication, ExtractionResult, MedStatus
 from app.ingestion.pdf_reader import PdfPage
 from app.prompts import load_prompt
 from tests.fakes import FakeLLM
@@ -25,7 +25,7 @@ def test_the_extractor_asks_the_main_model_for_the_profile_shape():
     call = llm.calls[0]
     assert call["kind"] == "extract"
     assert call["model"] == settings.model_main
-    assert call["schema"] is ExtractedProfile
+    assert call["schema"] is ExtractionResult  # what the model fills; code makes the profile
     assert call["system"] == load_prompt("extraction_system_prompt_v1.txt")
     assert call["user"].startswith("[Page 1]")
     assert "Correction needed" not in call["user"]

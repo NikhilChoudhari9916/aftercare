@@ -1,5 +1,5 @@
 from app.config import Settings
-from app.extraction.schema import ExtractedProfile
+from app.extraction.schema import ExtractedProfile, ExtractionResult, to_profile
 from app.ingestion.pdf_reader import PdfPage
 from app.llm import LLM
 from app.prompts import load_prompt
@@ -16,11 +16,12 @@ def extract_profile(
     user = build_document_text(pages)
     if feedback:
         user += f"\n\n---\nCorrection needed: {feedback}"
-    return llm.extract(
+    result = llm.extract(
         model=settings.model_main,
         system=load_prompt(f"extraction_system_prompt_{settings.extraction_prompt_version}.txt"),
         user=user,
-        schema=ExtractedProfile,
+        schema=ExtractionResult,
         max_tokens=8192,
         effort="medium",
     )
+    return to_profile(result)
