@@ -52,7 +52,7 @@ This is a graduate course project (INFO 7375, Building AI Applications), built b
 
 **MVP (build now)**
 - Google sign-in and sign-up, identity scopes only. Every patient record has an owner; every patient endpoint requires sign-in and a **role check** (owner or aide; section 11).
-- Aide access by invitation: the patient invites an aide's Google email and can revoke at any time. An aide can view, ask questions, and log doses and saved questions, and nothing else (ADR-0032).
+- Aide access by invitation: the patient invites an aide's Google email and can revoke at any time. An aide can see the patient's schedule and receives the emergency alerts the patient chooses to share, and nothing else (ADR-0060).
 - PDF upload with a text check: reject scanned PDFs with no text layer, with a friendly message.
 - AI extraction into a structured profile: medicines (name, other names, dose, frequency, timing, status NEW / CHANGED / STOPPED / PAUSED / CONTINUED / AS NEEDED / NOT STATED (ADR-0049), end date, source quote, page), follow-ups, warning signs (CALL 911 / CALL CARE TEAM), diet limits, care team contacts, and, as the papers state them, allergies, tests still pending and special notes (ADR-0050; never checked against the medicines).
 - A confirmation screen: the patient confirms, edits, or removes each item, with its page number in the papers (the original line is not shown on the card, ADR-0056), one step at a time (ADR-0052; warning signs, phone numbers, diet limits and notes are checked together, each still removable and fixable on its own; allergies, warning signs and special notes ask "I have read and understand", and the food and drink limits have their own Recommendations page, ADR-0056). **Nothing unconfirmed is ever used in answers.**
@@ -259,7 +259,7 @@ Module boundaries (enforced in review):
 
 Auth: `GET /auth/login?next=/path` · `GET /auth/callback` · `POST /auth/logout` (redirects with 303 to the UI so the browser receives the cookie-clearing response) · `GET /me`
 
-Everything below requires a signed-in user and a role check on the patient (ADR-0032). An **aide** may call only these: the `GET` endpoints for summary, schedule, `.ics`, visit prep, and memory (read), `POST /patients/{id}/ask`, `POST /patients/{id}/doses`, and `GET|POST /patients/{id}/questions`. Every other endpoint is owner-only and returns 403 for an aide.
+Everything below requires a signed-in user and a role check on the patient (ADR-0032). An **aide** may call only `GET /patients/{id}/schedule`, plus `GET /invites/pending` and `POST /invites/{invite_id}/accept` for their own invitations (ADR-0060). Every other endpoint is owner-only and returns 403 for an aide.
 
 Invites (owner only): `POST /patients/{id}/invites` · `GET /patients/{id}/access` · `DELETE /patients/{id}/invites/{invite_id}` · `DELETE /patients/{id}/access/{user_id}`. An invited aide sees `GET /invites/pending` and accepts with `POST /invites/{invite_id}/accept` (ADR-0060). An invitation is an `Invite` row (email, status, 7-day expiry).
 

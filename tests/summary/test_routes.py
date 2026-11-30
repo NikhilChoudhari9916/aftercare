@@ -101,7 +101,7 @@ def test_a_patients_edit_in_the_confirmation_screen_shows_up(
     assert "Please check your documents or call your healthcare provider." in summary
 
 
-def test_an_aide_can_read_all_three(
+def test_an_aide_can_read_the_schedule_and_nothing_else(
     client: TestClient,
     new_client: Callable[[], TestClient],
     provider: FakeProvider,
@@ -114,8 +114,10 @@ def test_an_aide_can_read_all_three(
     db.add(PatientAccess(patient_id=confirmed_patient, user_id=aide_user.id, role=Role.AIDE))
     db.commit()
 
+    allowed = {url for url in urls(confirmed_patient) if url.endswith("/schedule")}
+    assert len(allowed) == 1
     for url in urls(confirmed_patient):
-        assert aide.get(url).status_code == 200
+        assert aide.get(url).status_code == (200 if url in allowed else 403)
 
 
 def test_a_stranger_cannot_read_anything_and_patient_ids_cannot_be_probed(

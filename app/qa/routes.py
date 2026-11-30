@@ -49,8 +49,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# An aide may ask questions too (ADR-0032), so owner and aide are both allowed.
-Asker = Annotated[PatientAccess, Depends(require_access(Role.OWNER, Role.AIDE))]
+# Only the patient asks (ADR-0060): an aide sees the schedule and gets alerts, nothing more.
+Asker = Annotated[PatientAccess, Depends(require_access(Role.OWNER))]
 
 
 class AskIn(BaseModel):

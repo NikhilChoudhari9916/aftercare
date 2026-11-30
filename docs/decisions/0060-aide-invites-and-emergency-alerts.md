@@ -4,8 +4,8 @@
   The invite routes are built; the screens and the alerts are not yet.
 - **Date:** 2026-11-30
 - **Deciders:** Nikhil (project owner)
-- **Supersedes:** none. It builds what ADR-0032 decided (an aide is invited by email and gets a limited
-  role) and adds alerts.
+- **Supersedes:** the permission table of ADR-0032. The aide is still invited by email and gets a
+  limited role; the role is now narrower (below) and the aide can receive alerts.
 
 ## Context
 
@@ -14,6 +14,23 @@ The owner also wants the aide to be told when the patient asks something that ma
 the aide can come to help.
 
 ## Decision
+
+### The aide's role is narrower (built)
+
+The owner's decision, 2026-11-30: **an aide sees the patient's schedule, and receives the emergency
+alerts the patient chooses to share. Nothing else.**
+
+| Action | Patient (owner) | Aide |
+|---|---|---|
+| See the schedule (medicines by time, visits) | yes | **yes** |
+| Receive emergency alerts the patient turned on | n/a | **yes** |
+| See the summary, Recommendations, the calendar file or the confirmation screen | yes | no |
+| Ask questions | yes | no |
+| Upload, confirm or edit papers; reminder times and visit plans; invite or remove aides | yes | no |
+
+ADR-0032 also let an aide read the summary, ask questions, and log doses and saved questions. Those are
+removed: the aide sees only what they need to help, and the patient shares less. The dose and saved-question
+records of ADR-0029 and ADR-0030 are the patient's own. The server refuses every other route with 403.
 
 ### Invites (built)
 

@@ -265,6 +265,10 @@ OWNER_ONLY = [
     ("put", "/patients/{p}/plan", {"json": {"medicines": [], "visits": []}}),
     ("put", "/patients/{p}/profile", {"json": {"version_id": "v", "items": []}}),
     ("get", "/patients/{p}/extraction", {}),
+    ("get", "/patients/{p}/summary", {}),
+    ("get", "/patients/{p}/schedule.ics", {}),
+    ("post", "/patients/{p}/ask", {"json": {"question": "What is furosemide?"}}),
+    ("post", "/patients/{p}/reminder-time", {"json": {"slot": "MORNING", "text": "at 8"}}),
 ]
 
 
@@ -289,7 +293,7 @@ def test_an_aide_cannot_invite_or_see_the_access_list(owner, aide_client, db: Se
     assert count(db, Invite) == before
 
 
-def test_an_aide_can_read_what_the_owner_confirmed_but_cannot_change_it(owner, aide_client, llm):
+def test_an_aide_can_read_the_schedule_and_nothing_else(owner, aide_client, llm):
     from tests.documents.test_upload_api import decide_all, upload
     from tests.samples import patient1_profile
 
@@ -304,8 +308,11 @@ def test_an_aide_can_read_what_the_owner_confirmed_but_cannot_change_it(owner, a
     aide = aide_client()
     accept_as_aide(owner, aide)
 
-    for path in ("summary", "schedule", "schedule.ics"):
-        assert aide.get(f"/patients/{patient_id}/{path}").status_code == 200
+    assert aide.get(f"/patients/{patient_id}/schedule").status_code == 200
+    for path in ("summary", "schedule.ics"):
+        assert aide.get(f"/patients/{patient_id}/{path}").status_code == 403
+    asked = aide.post(f"/patients/{patient_id}/ask", json={"question": "What is furosemide?"})
+    assert asked.status_code == 403
     changed = aide.put(f"/patients/{patient_id}/profile", json=decide_all(extraction))
     assert changed.status_code == 403
 

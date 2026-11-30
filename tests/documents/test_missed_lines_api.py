@@ -81,7 +81,7 @@ def test_confirming_after_ticking_the_box_works_and_records_it(
     assert [r.acknowledged for r in db.exec(select(PossibleMissedLine)).all()] == [True]
 
 
-def test_the_lines_stay_on_the_summary_after_confirming_and_an_aide_sees_them_too(
+def test_the_lines_stay_on_the_summary_after_confirming_but_an_aide_cannot_see_it(
     client: TestClient,
     new_client: Callable[[], TestClient],
     provider: FakeProvider,
@@ -99,10 +99,10 @@ def test_the_lines_stay_on_the_summary_after_confirming_and_an_aide_sees_them_to
     db.add(PatientAccess(patient_id=patient_id, user_id=aide_user.id, role=Role.AIDE))
     db.commit()
 
-    for who in (client, aide):
-        summary = who.get(f"/patients/{patient_id}/summary").json()
-        (line,) = summary["possible_missed_lines"]
-        assert "furosemide" in line["excerpt"].lower()
+    summary = client.get(f"/patients/{patient_id}/summary").json()
+    (line,) = summary["possible_missed_lines"]
+    assert "furosemide" in line["excerpt"].lower()
+    assert aide.get(f"/patients/{patient_id}/summary").status_code == 403  # the schedule only
 
 
 def test_a_summary_with_no_flagged_lines_has_none(
