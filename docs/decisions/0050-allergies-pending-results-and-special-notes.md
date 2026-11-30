@@ -51,7 +51,8 @@ schedule.
   limits. ADR-0046 still decides what Ask releases. The confirmed text may also appear in the
   profile text given to the model, labelled "as the papers state them".
 - **Prompt v3** (`extraction_system_prompt_v3.txt`) is v2 plus three rules (11 to 13) and nothing
-  else, and a test checks that. **v1 stays the default.** `EXTRACTION_PROMPT_VERSION=v3`
+  else, and a test checks that. **(Update 2026-11-29: v3 became the default, see the end of this
+  ADR.)** `EXTRACTION_PROMPT_VERSION=v3`
   selects it. v3 includes v2's status rule (ADR-0049). v2 and v3 become the default only after
   `python -m tests.eval.extraction_eval` has run on the real model with no regression.
 - **Known limit:** the three new lists are part of the schema the model is given, so a model
@@ -102,4 +103,16 @@ conversion loses nothing. Prompt v3 was edited in place for this (its rules 11 t
 
 **Lesson:** a change to what the model is asked to fill must be tried on the real model before it
 is merged, and not only against the fake. `python -m tests.eval.extraction_eval` does that.
+
+## Update (2026-11-29): v3 is the default
+
+The three-run check on the real model (claude-sonnet-5-5, the four test PDFs, 12 extractions)
+passed the criteria set beforehand: every extraction succeeded; Patient 1, the control, had no
+problem in any run; no medicine was missed or added, no end date invented, nothing unsafe, no false
+alarm from the missed-medicine warning, and no guessed status. Patient 2 differed from its answer key in
+the same two ways in all three runs: oxycodone read as NEW (not AS_NEEDED, though its as-needed flag
+is set and v1 did the same), and "Stop meloxicam while taking rivaroxaban" read as PAUSED (not
+STOPPED). Neither gets a reminder, so neither is a safety problem; both are left as judgement
+differences in the answer key. `extraction_prompt_version` now defaults to `v3`, and `v1` and `v2` can
+still be chosen. The answer key and results are in `prompts/PROMPT_LOG.md`.
 
