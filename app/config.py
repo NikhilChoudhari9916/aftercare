@@ -65,6 +65,9 @@ class Settings(BaseModel):
     extraction_prompt_version: str = "v3"
     answer_max_tokens: int = 3000  # room for the model's thinking as well as the answer
     router_max_tokens: int = 400
+    reminder_time_prompt_version: str = "v1"  # prompts/reminder_time_system_prompt_{v}.txt
+    reminder_time_max_tokens: int = 60
+    reminder_time_max_chars: int = 200
     max_question_chars: int = 500
     session_memory_turns: int = 10  # CLAUDE.md section 9: the last 10 turns
     classifier_runs: int = 3  # ADR-0005: run the safety classifier 3 times, take the most severe

@@ -356,6 +356,133 @@ def times_note(times_needed: int | None) -> str:
     return TIMES_NOTE_FIXED.format(phrase=phrase, count=times_needed)
 
 
+# --- reminder times, asked as one question for each part of the day (ADR-0057) ---
+
+SLOT_ORDER = ("MORNING", "MIDDAY", "EVENING", "BEDTIME")
+SLOT_WORDS = {
+    "MORNING": "morning",
+    "MIDDAY": "midday",
+    "EVENING": "evening",
+    "BEDTIME": "bedtime",
+}
+# The dropdown's first and last time for each part of the day. The server checks the same
+# windows (app/summary/reminder_time.py); a test keeps the two equal.
+SLOT_WINDOWS = {
+    "MORNING": ("05:00", "11:30"),
+    "MIDDAY": ("11:00", "15:00"),
+    "EVENING": ("16:00", "20:30"),
+    "BEDTIME": ("20:00", "23:30"),
+}
+STEP_MINUTES = 30
+# The server's suggestion for each part of the day, so a medicine's suggested time says which
+# part of the day its dose belongs to.
+SUGGESTED_SLOT = {"08:00": "MORNING", "13:00": "MIDDAY", "18:00": "EVENING", "21:00": "BEDTIME"}
+SLOT_DEFAULT_TIME = {slot: hhmm for hhmm, slot in SUGGESTED_SLOT.items()}
+SAME_AS_ABOVE = "Same as above"
+SAME_VALUE = ""
+WORDS_LABEL = "Or tell me in your own words"
+WORDS_HINT = "For example: around 7:30. If this might be an emergency, call 911 now."
+WORDS_BUTTON = "Use this"
+WORDS_NO_TIME = "I could not find a time in that. Please pick one from the list."
+WORDS_UNAVAILABLE = "I could not read that just now. Please pick a time from the list."
+DIFFERENT_TIME = "One of these at a different time?"
+FREE_MEDICINE_QUESTION = "At what times do you take {title}?"
+
+
+def _minutes(hhmm: str) -> int:
+    hour, minute = (int(part) for part in hhmm.split(":"))
+    return hour * 60 + minute
+
+
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def time_options(slot: str) -> dict[str, str]:
+    """The dropdown for one part of the day: {"08:00": "8:00 AM", ...} in 30-minute steps."""
+    first, last = (_minutes(edge) for edge in SLOT_WINDOWS[slot])
+    return {_hhmm(m): clock_label(_hhmm(m)) for m in range(first, last + 1, STEP_MINUTES)}
+
+
+def time_question(slot: str) -> str:
+    return (
+        f"When do you usually take your {SLOT_WORDS[slot]} medicines, "
+        "so I can set your reminders?"
+    )
+
+
+@dataclass(frozen=True)
+class DoseSpot:
+    """One dose of one medicine, and the time it currently has."""
+
+    item_id: str
+    dose_index: int
+    title: str
+    time: str
+
+
+@dataclass(frozen=True)
+class DoseGroup:
+    slot: str
+    spots: tuple[DoseSpot, ...]
+
+    @property
+    def default(self) -> str:
+        """The time most of the group's doses already have, else the usual time for the part of
+        the day. Only a time on the dropdown counts; any other stays that dose's own."""
+        options = time_options(self.slot)
+        known = [spot.time for spot in self.spots if spot.time in options]
+        if known:
+            return max(sorted(set(known)), key=known.count)
+        return SLOT_DEFAULT_TIME[self.slot]
+
+    def own_time(self, spot: "DoseSpot") -> str | None:
+        """A dose's time when it differs from the group's, else None."""
+        return spot.time if spot.time != self.default else None
+
+    def choices_for(self, spot: "DoseSpot") -> dict[str, str]:
+        """The dropdown for one dose: the usual times, plus its own time if not among them."""
+        options = time_options(self.slot)
+        if spot.time not in options:
+            options[spot.time] = f"{clock_label(spot.time)} (your earlier choice)"
+        return options
+
+
+def dose_groups(lines: Sequence) -> tuple[list[DoseGroup], list]:
+    """Medicines whose papers fix how many times a day go into one group for each part of the day.
+
+    Returns (groups in the order of the day, medicines the papers leave open)."""
+    by_slot: dict[str, list[DoseSpot]] = {}
+    open_lines = []
+    for line in lines:
+        slots = [SUGGESTED_SLOT.get(suggested) for suggested in line.suggested_times]
+        if not line.times_needed or len(slots) != line.times_needed or None in slots:
+            open_lines.append(line)
+            continue
+        title = medicine_title(line.name, line.dose)
+        for index, slot in enumerate(slots):
+            current = line.times[index] if index < len(line.times) else line.suggested_times[index]
+            by_slot.setdefault(slot, []).append(DoseSpot(line.item_id, index, title, current))
+    groups = [DoseGroup(slot, tuple(by_slot[slot])) for slot in SLOT_ORDER if by_slot.get(slot)]
+    return groups, open_lines
+
+
+def medicine_times_from_choices(
+    lines: Sequence, choices: dict[tuple[str, int], str], open_times: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    """The times to save for each medicine, in dose order: the patient's dropdown choices for the
+    medicines the papers fix, and the time boxes for the ones they leave open."""
+    result: dict[str, list[str]] = {}
+    for line in lines:
+        if line.item_id in open_times:
+            result[line.item_id] = open_times[line.item_id]
+        else:
+            result[line.item_id] = [
+                choices[(line.item_id, index)] for index in range(len(line.suggested_times))
+            ]
+    return result
+
+
 def visit_start_state(line) -> dict[str, str]:
     """What the form starts with for one visit: their saved choice, else what the papers gave."""
     if line.chosen:
