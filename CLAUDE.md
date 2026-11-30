@@ -28,7 +28,7 @@ or provider setting changes. Assignment 4 evidence and current diagrams are in d
 
 Read this whole file before doing anything. It records decisions already made with the team. Don't reverse them without asking.
 
-**Where the project stands:** read [`docs/handoff.md`](docs/handoff.md) next. It lists what is built, what remains (in build order), the decisions waiting for a teammate, and the known limits. **Answer prompts v7 and v8 have not been run on the real model yet**, and v9 (the `[T#]` tag) is not written: test and validate them with `python -m tests.eval.run_eval` (section 8) before building on them or changing `answer_prompt_version`.
+**Where the project stands:** read [`docs/handoff.md`](docs/handoff.md) next. It lists what is built, what remains (in build order), the decisions waiting for a teammate, and the known limits. **The answer prompt in use is v11** (`answer_prompt_version` in `app/config.py`). v7 is the original baseline and v8 an unadopted draft. None of v7, v8 or v11 has a full real-model before/after comparison yet, so run `python -m tests.eval.run_eval` (section 8) before changing `answer_prompt_version`. There is no v9. The **extraction** prompt (what reads the uploaded PDF) has its own versions; see section 7.
 
 ## 1. What we're building
 
@@ -162,9 +162,9 @@ Implementation:
 - Tier 2 answers include the care team contact.
 - On failure: regenerate once with the reason given. On a second failure: the safe fallback ("I can't answer that safely. Please call your pharmacist at …").
 
-## 7. The answer prompt (current: v7, not yet validated on the real model)
+## 7. The prompts (answer prompt current: v11; extraction prompt current: v1)
 
-The full system prompt is in `prompts/answer_agent_system_prompt_v7.txt`. It's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
+**The answer prompt** (what writes Ask's answers). The default is `prompts/answer_agent_system_prompt_v11.txt` (ADR-0045, ADR-0046). The behaviors below were chosen when testing v1 to v7 with the team; v7 is `prompts/answer_agent_system_prompt_v7.txt`. Where v11 differs, v11 and ADR-0046 win: it cites only `[D#]` and never `[L#]`, `[T#]` or an outside source. Like v7, it's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
 - A hidden 5-step workflow inside `<analysis>` tags: safety check → split into parts → find sources → draft → self-check. **Strip `<analysis>` before display and do not store it** (it can contain patient text); keep it only behind the developer flag in ADR-0031.
 - **Answer only what was asked**, under 40 words, with at most one safety line tied to that medicine.
 - Plain-language attribution: "Your discharge papers say…" / "The [medicine] label says…". The `[D#]` and `[L#]` IDs stay in the text; **the UI turns them into small "From your papers" / "From the drug label" tags**, so patients never see codes.
@@ -176,7 +176,9 @@ The full system prompt is in `prompts/answer_agent_system_prompt_v7.txt`. It's a
 
 In the agentic build, this prompt becomes the **medication agent's** prompt. The orchestrator, schedule, summary, and classifier agents need their own short prompts in `prompts/`.
 
-**Term definitions need a prompt change.** v7 only knows `[D#]` (papers) and `[L#]` (FDA labels). Citing MedlinePlus definitions needs a new source tag, `[T#]` ("From MedlinePlus" in the UI). Add it in a new version (v9; v8 holds the unclear-paperwork rules, see `prompts/PROMPT_LOG.md`) through the `aftercare-prompt-change` skill, with new eval cases for term questions, before the summary agent explains any term (ADR-0023).
+**Term definitions (superseded).** CLAUDE.md used to plan a v9 answer prompt with a `[T#]` tag ("From MedlinePlus") so MedlinePlus definitions could be cited (ADR-0023). It was never written, and ADR-0046 now says MedlinePlus is not evidence, so v11 forbids `[T#]`. Do not build it unless the team decides to change ADR-0046 (section 18). v8 is an unadopted draft of the unclear-paperwork rules, see `prompts/PROMPT_LOG.md`.
+
+**The extraction prompt** (what reads the uploaded PDF into medicines, warnings and so on; `extraction_prompt_version`). **v1 is the default.** v2 adds the PAUSED and NOT_STATED statuses (ADR-0049) and v3 adds allergies, pending results and special notes (ADR-0050). Neither v2 nor v3 becomes the default until `python -m tests.eval.extraction_eval` has run on the real model with no regression. The other prompts (router, safety classifier, paper support, claims check) are v1 each.
 
 ## 8. Evaluation (keep it permanent)
 
@@ -224,7 +226,7 @@ aftercare/
 │   ├── qa/                # chunker.py, retriever.py (hybrid), embeddings.py, aliases.py, validators.py
 │   ├── agents/            # orchestrator.py, medication.py, schedule.py, summary.py, runner.py
 │   └── tools/             # profile_tools.py, label_tools.py, schedule_tools.py, memory_tools.py (read-only)
-├── prompts/               # answer_agent_system_prompt_v7.txt, other agent prompts, PROMPT_LOG.md
+├── prompts/               # answer prompts (v7, v8, v11), extraction (v1 to v3), router, classifier, PROMPT_LOG.md
 ├── ui/                    # NiceGUI web app (separate process)
 │   ├── main.py            # starts the UI, page routes
 │   ├── api_client.py      # the only file in ui/ that calls the backend
