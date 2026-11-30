@@ -42,6 +42,8 @@ class Settings(BaseModel):
     login_state_secret: str = ""
 
     session_idle_hours: int = 12
+    invite_days: int = 7  # how long an aide invitation can be accepted (ADR-0032)
+    max_aides_per_patient: int = 5  # people with access plus invitations still open
     session_max_days: int = 7
 
     model_main: str = "claude-sonnet-5-5"
