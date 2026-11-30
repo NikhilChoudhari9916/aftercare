@@ -24,6 +24,7 @@ from app.agents.question_graph import (
 )
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
 from app.auth.session import COOKIE_NAME, hash_token
+from app.config import Settings
 from app.enrichment.openfda import OpenFdaClient
 from app.enrichment.rxnorm import RxNormClient
 from app.llm import LLM, LLMResponse, get_llm
@@ -144,6 +145,42 @@ def _emergency_result(gate_ms: int) -> QuestionResult:
     )
 
 
+COULD_NOT_READ_PAPERS = (
+    "AfterCare could not read your papers just now. If this might be an emergency, "
+    "call 911. Otherwise please try again, or ask your care team or your pharmacist."
+)
+COULD_NOT_ANSWER = (
+    "AfterCare could not answer just now. If this might be an emergency, call 911. "
+    "Otherwise please try again, or ask your care team or your pharmacist."
+)
+
+
+def _gate_says_emergency(
+    question: str, context: PatientSafetyContext, llm: LLM, settings: Settings
+) -> bool:
+    """Run only the safety gate. If it cannot run, say no emergency: the caller then gives the
+    plain message that points to 911, which is the safer failure than a 500."""
+    try:
+        return run_gate(question, context, llm=llm, settings=settings).tier == Tier.EMERGENCY
+    except Exception:
+        logger.exception("The safety gate failed while the question could not be prepared")
+        return False
+
+
+def _emergency_answer(db: DbSession, patient_id: str, user: CurrentUser, begun: float) -> AskOut:
+    """The fixed 911 words, logged by ID only. Nothing is remembered."""
+    emergency = _emergency_result(int((time.monotonic() - begun) * 1000))
+    db.add(_log_row(patient_id, user.id, emergency))
+    db.commit()
+    return AskOut(
+        answer=emergency.reply,
+        followups=[],
+        citations=[],
+        tier=emergency.tier,
+        outcome=emergency.outcome,
+    )
+
+
 @router.post("/patients/{patient_id}/ask", response_model=AskOut)
 def ask(
     patient_id: str,
@@ -173,24 +210,9 @@ def ask(
     begun = time.monotonic()
     context = safety_context(profile) if profile is not None else PatientSafetyContext()
     if apply_rules(body.question, context).tier == Tier.EMERGENCY:
-        emergency = _emergency_result(int((time.monotonic() - begun) * 1000))
-        db.add(_log_row(patient_id, user.id, emergency))  # IDs only; nothing is remembered
-        db.commit()
-        return AskOut(
-            answer=emergency.reply,
-            followups=[],
-            citations=[],
-            tier=emergency.tier,
-            outcome=emergency.outcome,
-        )
+        return _emergency_answer(db, patient_id, user, begun)
     if profile_unreadable:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "AfterCare could not read your papers just now. If this might be an emergency, "
-                "call 911. Otherwise please try again, or ask your care team or your pharmacist."
-            ),
-        )
+        raise HTTPException(status_code=503, detail=COULD_NOT_READ_PAPERS)
     if profile is None:
         raise HTTPException(status_code=404, detail="The papers have not been confirmed yet")
     question = body.question.strip()
@@ -203,24 +225,33 @@ def ask(
         )
 
     session_key = hash_token(request.cookies.get(COOKIE_NAME, ""))
-    deps = QuestionDeps(
-        llm=llm,
-        settings=settings,
-        profile=profile,
-        profile_text=render_profile_text(profile),
-        answer_template=load_answer_prompt(settings.answer_prompt_version),
-        router_prompt=load_prompt(f"router_system_prompt_{settings.router_prompt_version}.txt"),
-        registry=default_registry().only(MEDICATION_TOOLS),
-        tools=ToolContext(
-            db=db,
-            patient_id=patient_id,  # fixed by the server: the model cannot ask for anyone else
-            rxnorm=clients.rxnorm,
-            openfda=clients.openfda,
-            search=retriever,
-        ),
-        gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
-        recall=memory.recall(session_key, patient_id),
-    )
+    try:
+        deps = QuestionDeps(
+            llm=llm,
+            settings=settings,
+            profile=profile,
+            profile_text=render_profile_text(profile),
+            answer_template=load_answer_prompt(settings.answer_prompt_version),
+            router_prompt=load_prompt(f"router_system_prompt_{settings.router_prompt_version}.txt"),
+            registry=default_registry().only(MEDICATION_TOOLS),
+            tools=ToolContext(
+                db=db,
+                patient_id=patient_id,  # fixed by the server: the model cannot ask for anyone else
+                rxnorm=clients.rxnorm,
+                openfda=clients.openfda,
+                search=retriever,
+            ),
+            gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
+            recall=memory.recall(session_key, patient_id),
+        )
+    except Exception:
+        # A missing or broken prompt, or a profile that cannot be turned into text, must not
+        # stop a possible emergency from getting its 911 words (security review F3). The gate
+        # needs none of these, so it still runs. IDs only in the log: never patient text.
+        logger.exception("Could not prepare the question for patient %s", patient_id)
+        if _gate_says_emergency(question, context, llm, settings):
+            return _emergency_answer(db, patient_id, user, begun)
+        raise HTTPException(status_code=503, detail=COULD_NOT_ANSWER) from None
     result = run_question(deps, question)
 
     if result.outcome in ("answered", "redirect", "out_of_scope"):
