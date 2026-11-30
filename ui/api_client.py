@@ -62,6 +62,7 @@ class DraftItem(BaseModel):
 class InjectionFlag(BaseModel):
     page: int
     kind: str
+    excerpt: str = ""
 
 
 class MissedLine(BaseModel):

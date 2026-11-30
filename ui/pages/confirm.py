@@ -30,7 +30,7 @@ from ui.content import (
     also_called,
     apply_edits,
     build_steps,
-    injection_warning,
+    injection_notice,
     item_chip,
     item_headline,
     item_lines,
@@ -234,9 +234,12 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
             close_look = needs_close_look([item.quote_status for item in draft.items])
             if close_look:
                 alert(close_look)
-            warning = injection_warning([flag.page for flag in draft.injection_flags])
-            if warning:
-                alert(warning)
+            notice = injection_notice(draft.injection_flags)
+            if notice:
+                headline, lines = notice
+                alert(headline)
+                for line in lines:
+                    ui.label(line).classes("ac-small")
             if draft.discharge_date:
                 ui.label(f"Discharge date: {draft.discharge_date}").classes("ac-small")
 
