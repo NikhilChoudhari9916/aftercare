@@ -54,10 +54,15 @@ class Settings(BaseModel):
     anthropic_api_key: str = ""
     llm_timeout_seconds: float = 60.0
     job_workers: int = 2
+    # Uploads allowed to wait behind the workers. A full line gets a polite "try again soon".
+    job_queue_limit: int = 20
     max_extraction_attempts: int = 2
     answer_prompt_version: str = "v11"  # prompts/answer_agent_system_prompt_{version}.txt
     max_tool_calls: int = 6
     agent_timeout_seconds: float = 30.0
+    # Every model call in one question must end by then: the safety check's 10 seconds plus
+    # the agent's 30. A call that would run past it is cut short, and no new one starts.
+    question_deadline_seconds: float = 40.0
     router_prompt_version: str = "v1"  # prompts/router_system_prompt_{version}.txt
     # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049),
     # v3 adds allergies, pending results and alerts (ADR-0050). v3 became the default after three
@@ -80,6 +85,8 @@ class Settings(BaseModel):
     # it is for (ADR-0048). Only the medicine's name leaves this machine. Off in tests.
     fda_label_lookup: bool = True
     external_timeout_seconds: float = 5.0
+    # One drug-label lookup may try several names and fields; all of it stops by then.
+    external_total_seconds: float = 10.0
     external_cache_days: int = 7  # CLAUDE.md section 15: refresh weekly
     label_section_chars: int = 1500  # keeps a tool result short enough to read and cite
 

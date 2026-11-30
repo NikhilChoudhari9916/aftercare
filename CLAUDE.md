@@ -135,7 +135,7 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
 - Guardrails:
   - at most 6 tool calls per question,
   - depth limit of 1 (sub-agents can't call agents),
-  - a 30-second timeout,
+  - a 30-second timeout for the agent loop, and a 40-second deadline for every model call in one question (each call gets only the time left, no retries; ADR-0058),
   - least-privilege tools,
   - every delegation and tool call logged to `QALog`.
   - On any limit, return the safe fallback message.

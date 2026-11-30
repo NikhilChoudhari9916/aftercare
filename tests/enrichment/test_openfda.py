@@ -156,3 +156,71 @@ def test_no_names_means_nothing_to_look_up():
     service = Service(FOUND)
     assert not client(service).get_label([" "]).found
     assert service.searches == []
+
+
+# --- one limit for the whole lookup (ADR-0058) ---
+
+
+class SlowService:
+    """No label for any name, and each request takes `seconds` of a pretend clock."""
+
+    def __init__(self, seconds: float) -> None:
+        self.now = 0.0
+        self.seconds = seconds
+        self.timeouts: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.timeouts.append(request.extensions["timeout"]["read"])
+        self.now += self.seconds
+        return httpx.Response(404, json={"error": {"code": "NOT_FOUND"}})
+
+
+def limited(service: SlowService, total: float | None, request: float = 5.0) -> OpenFdaClient:
+    http = httpx.Client(transport=httpx.MockTransport(service), timeout=request)
+    return OpenFdaClient(
+        http,
+        "https://fda.test",
+        TtlCache(3600),
+        request_seconds=request,
+        total_seconds=total,
+        clock=service.clock,
+    )
+
+
+def test_each_request_gets_only_the_time_the_whole_lookup_has_left():
+    service = SlowService(seconds=4.0)
+
+    with pytest.raises(ExternalError):
+        limited(service, total=10.0).get_label(["furosemide", "LASIX"])
+
+    # 10 seconds for all of it: 5, 5, then the 2 that are left, then nothing, so no fourth request
+    assert service.timeouts == [5.0, 5.0, 2.0]
+
+
+def test_the_lookup_gives_up_with_a_plain_error_instead_of_trying_every_name():
+    service = SlowService(seconds=6.0)
+
+    with pytest.raises(ExternalError, match="taking too long"):
+        limited(service, total=10.0).get_label(["a", "b", "c"])
+
+    assert len(service.timeouts) == 2
+
+
+def test_a_fast_lookup_is_not_affected_by_the_limit():
+    service = SlowService(seconds=0.1)
+
+    label = limited(service, total=10.0).get_label(["zzzz"])
+
+    assert not label.found
+    assert len(service.timeouts) == 2  # generic then brand, both tried
+
+
+def test_without_a_total_the_old_behaviour_is_kept():
+    service = SlowService(seconds=100.0)
+
+    label = limited(service, total=None).get_label(["zzzz"])
+
+    assert not label.found and len(service.timeouts) == 2

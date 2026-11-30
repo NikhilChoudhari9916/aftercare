@@ -23,11 +23,16 @@ def _embedder(model_name: str) -> SentenceTransformerEmbedder:
 
 @lru_cache
 def _openfda_client(
-    base_url: str, timeout: float, cache_days: int, max_chars: int
+    base_url: str, timeout: float, total: float, cache_days: int, max_chars: int
 ) -> OpenFdaClient:
     """One client, and one week-long cache of labels, per process."""
     return OpenFdaClient(
-        httpx.Client(timeout=timeout), base_url, TtlCache(cache_days * 24 * 3600), max_chars
+        httpx.Client(timeout=timeout),
+        base_url,
+        TtlCache(cache_days * 24 * 3600),
+        max_chars,
+        request_seconds=timeout,
+        total_seconds=total,
     )
 
 
@@ -38,6 +43,7 @@ def build_openfda_client(settings: Settings) -> OpenFdaClient | None:
     return _openfda_client(
         settings.openfda_base_url,
         settings.external_timeout_seconds,
+        settings.external_total_seconds,
         settings.external_cache_days,
         settings.label_section_chars,
     )

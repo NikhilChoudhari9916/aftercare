@@ -98,6 +98,7 @@ class LLM(Protocol):
         max_tokens: int = 4096,
         effort: str | None = None,
         on_usage: OnUsage | None = None,
+        timeout_s: float | None = None,
     ) -> LLMResponse: ...
 
     def extract(
@@ -110,6 +111,7 @@ class LLM(Protocol):
         max_tokens: int = 8192,
         effort: str | None = None,
         on_usage: OnUsage | None = None,
+        timeout_s: float | None = None,
     ) -> T: ...
 
 
@@ -123,6 +125,12 @@ class AnthropicLLM:
             api_key=api_key, timeout=timeout, max_retries=2
         )
 
+    def _client_for(self, timeout_s: float | None) -> anthropic.Anthropic:
+        """With a time limit, one attempt that ends by then. Without, the usual patient retries."""
+        if timeout_s is None:
+            return self._client
+        return self._client.with_options(timeout=timeout_s, max_retries=0)
+
     def complete(
         self,
         *,
@@ -133,6 +141,7 @@ class AnthropicLLM:
         max_tokens: int = 4096,
         effort: str | None = None,
         on_usage: OnUsage | None = None,
+        timeout_s: float | None = None,
     ) -> LLMResponse:
         params: dict[str, Any] = {
             "model": model,
@@ -146,7 +155,7 @@ class AnthropicLLM:
             params["output_config"] = {"effort": effort}
 
         started = time.monotonic()
-        response = _call(self._client.messages.create, **params)
+        response = _call(self._client_for(timeout_s).messages.create, **params)
         _report_usage(on_usage, response, started)
         _check_stop(response.stop_reason)
         text = "".join(block.text for block in response.content if block.type == "text")
@@ -174,6 +183,7 @@ class AnthropicLLM:
         max_tokens: int = 8192,
         effort: str | None = None,
         on_usage: OnUsage | None = None,
+        timeout_s: float | None = None,
     ) -> T:
         params: dict[str, Any] = {
             "model": model,
@@ -187,7 +197,7 @@ class AnthropicLLM:
 
         started = time.monotonic()
         try:
-            response = _call(self._client.messages.parse, **params)
+            response = _call(self._client_for(timeout_s).messages.parse, **params)
         except ValueError as error:  # pydantic could not read the reply as the schema
             raise LLMOutputError(
                 "the reply did not match the requested shape",

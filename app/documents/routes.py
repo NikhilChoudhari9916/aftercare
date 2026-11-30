@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import date
 from functools import partial
 from typing import Annotated, Any, Literal
@@ -15,11 +16,12 @@ from app.extraction.schema import SECTION_MODELS, ExtractedMedication
 from app.ingestion.pdf_reader import PdfError, read_pdf
 from app.jobs.extraction import run_extraction_job
 from app.jobs.messages import friendly_error
-from app.jobs.runner import JobRunner
+from app.jobs.runner import JobRunner, QueueFull
 from app.llm import LLM
 from app.models import (
     Document,
     Job,
+    JobStatus,
     JobType,
     PatientAccess,
     PossibleMissedLine,
@@ -37,6 +39,7 @@ from app.storage import save_pdf
 from app.summary.courses import CourseState, course_state
 from app.usage import MeteredLLM, UsageRecorder
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 Runner = Annotated[JobRunner, Depends(get_job_runner)]
@@ -169,6 +172,8 @@ async def upload_document(
     llm: Llm,
 ) -> UploadResponse:
     check_access(db, user, patient_id, (Role.OWNER,))
+    if not runner.has_room():  # refused before anything is saved or read
+        raise HTTPException(status_code=503, detail=friendly_error("busy"))
 
     max_bytes = settings.max_pdf_mb * 1024 * 1024
     data = await file.read(max_bytes + 1)
@@ -189,15 +194,24 @@ async def upload_document(
     db.commit()
 
     engine = db.get_bind()
-    runner.submit(
-        partial(
-            run_extraction_job,
-            job.id,
-            session_factory=lambda: Session(engine),
-            llm=MeteredLLM(llm, UsageRecorder(engine), patient_id=patient_id, user_id=user.id),
-            settings=settings,
+    try:
+        runner.submit(
+            partial(
+                run_extraction_job,
+                job.id,
+                session_factory=lambda: Session(engine),
+                llm=MeteredLLM(llm, UsageRecorder(engine), patient_id=patient_id, user_id=user.id),
+                settings=settings,
+            )
         )
-    )
+    except QueueFull:
+        # Another upload took the last place after the quick check above.
+        job.status = JobStatus.FAILED
+        job.error_code = "busy"
+        job.finished_at = utc_now()
+        db.add(job)
+        db.commit()
+        raise HTTPException(status_code=503, detail=friendly_error("busy")) from None
     return UploadResponse(job_id=job.id, document_id=document.id)
 
 
@@ -317,5 +331,9 @@ def confirm_profile(
     db.commit()
     index_patient(db, patient_id)  # make the confirmed papers searchable (CLAUDE.md section 15)
     # Build the meaning vectors in the background, so the first question does not wait for them.
-    runner.submit(partial(warm_patient_index, db.get_bind(), settings, patient_id))
+    try:
+        runner.submit(partial(warm_patient_index, db.get_bind(), settings, patient_id))
+    except QueueFull:
+        # Only a head start: the first question builds the index itself if it is missing.
+        logger.info("index warm-up skipped for patient %s: the job queue is full", patient_id)
     return _extraction_out(db, version)

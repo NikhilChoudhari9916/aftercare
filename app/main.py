@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     with Session(engine) as db:
         mark_interrupted_jobs(db)  # work from before a restart is gone, so say so (ADR-0034)
     settings = get_settings()
-    runner = ThreadJobRunner(settings.job_workers)
+    runner = ThreadJobRunner(settings.job_workers, settings.job_queue_limit)
     app.state.job_runner = runner
     warm_embedder(settings)  # in the background, so the first question does not wait for it
     yield
