@@ -8,6 +8,8 @@ from ui.components.plan_form import plan_form
 from ui.components.shell import app_shell
 from ui.content import (
     CALENDAR_REDOWNLOAD,
+    FINISHED_NOTE,
+    NEEDS_LAST_DAY_NOTE,
     NEEDS_TIMING_NOTE,
     SCHEDULE_TIP,
     STATUS_WORDS,
@@ -15,6 +17,7 @@ from ui.content import (
     calendar_url,
     clock_label,
     end_date_note,
+    ended_note,
     medicine_title,
     visit_when_text,
 )
@@ -54,7 +57,7 @@ async def schedule_page(request: Request) -> None:
         button("Home", kind="ghost", href="/")
 
 
-def medicine_row(line: MedicineLine, *, show_status: bool = False) -> None:
+def medicine_row(line: MedicineLine, *, show_status: bool = False, finished: bool = False) -> None:
     with ui.column().classes("gap-0 w-full"):
         with ui.row().classes("w-full items-start justify-between no-wrap gap-3"):
             ui.label(medicine_title(line.name, line.dose)).classes("font-bold text-lg break-words")
@@ -63,7 +66,7 @@ def medicine_row(line: MedicineLine, *, show_status: bool = False) -> None:
         details = [
             also_called(line.other_names),
             line.how_often or None,
-            end_date_note(line.end_date),
+            ended_note(line.end_date) if finished else end_date_note(line.end_date),
             "You chose this time" if line.chosen else None,
         ]
         for detail in filter(None, details):
@@ -95,6 +98,20 @@ def show_schedule(schedule: Schedule) -> None:
             ui.label("No calendar reminders for these.").classes("ac-small")
             for line in schedule.as_needed:
                 medicine_row(line, show_status=True)
+
+    if schedule.needs_last_day:
+        with ui.column().classes("ac-card"):
+            ui.label("Needs a last day").classes("ac-h2")
+            alert(NEEDS_LAST_DAY_NOTE)
+            for line in schedule.needs_last_day:
+                medicine_row(line)
+
+    if schedule.finished:
+        with ui.column().classes("ac-card"):
+            ui.label("Finished").classes("ac-h2")
+            ui.label(FINISHED_NOTE).classes("ac-small")
+            for line in schedule.finished:
+                medicine_row(line, finished=True)
 
     if schedule.stopped:
         with ui.column().classes("ac-card"):

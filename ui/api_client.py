@@ -57,6 +57,7 @@ class DraftItem(BaseModel):
     data: dict[str, Any]
     quote_status: str
     confirmed: bool
+    course: str | None = None  # "ended" or "needs_last_day" (medicines only)
 
 
 class InjectionFlag(BaseModel):
@@ -105,6 +106,7 @@ class SummaryMedicine(BaseModel):
     as_needed: bool
     note: str | None
     end_date: str | None
+    course: str | None = None
     source_page: int | None
 
 
@@ -165,6 +167,8 @@ class Schedule(BaseModel):
     as_needed: list[MedicineLine]
     stopped: list[MedicineLine]
     paused: list[MedicineLine] = []
+    finished: list[MedicineLine] = []
+    needs_last_day: list[MedicineLine] = []
     follow_ups: list[FollowUpLine]
 
 

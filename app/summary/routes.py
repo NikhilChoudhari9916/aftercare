@@ -28,13 +28,13 @@ def _confirmed(db: DbSession, patient_id: str) -> ConfirmedProfile:
 
 @router.get("/patients/{patient_id}/summary", response_model=Summary)
 def get_summary(patient_id: str, _access: Reader, db: DbSession) -> Summary:
-    return build_summary(_confirmed(db, patient_id))
+    return build_summary(_confirmed(db, patient_id), date.today())
 
 
 @router.get("/patients/{patient_id}/schedule", response_model=Schedule)
 def get_schedule(patient_id: str, _access: Reader, db: DbSession) -> Schedule:
     profile = _confirmed(db, patient_id)
-    return build_schedule(profile, load_plan(db, patient_id, profile))
+    return build_schedule(profile, load_plan(db, patient_id, profile), date.today())
 
 
 @router.put("/patients/{patient_id}/plan", response_model=Schedule)
@@ -46,7 +46,7 @@ def put_plan(patient_id: str, plan: PlanIn, _access: OwnerOnly, db: DbSession) -
     except PlanError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     save_plan(db, patient_id, profile, checked)
-    return build_schedule(profile, checked)
+    return build_schedule(profile, checked, date.today())
 
 
 @router.get("/patients/{patient_id}/schedule.ics")
@@ -64,7 +64,7 @@ def get_calendar(
             "before downloading reminders for a profile with changes needing review.",
         )
     ics = build_ics(
-        build_schedule(profile, load_plan(db, patient_id, profile)),
+        build_schedule(profile, load_plan(db, patient_id, profile), date.today()),
         patient_id,
         today=date.today(),
         now=datetime.now(UTC),

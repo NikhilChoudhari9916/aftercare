@@ -3,12 +3,15 @@ from nicegui import ui
 
 from ui.api_client import BackendUnavailable, NotSignedIn, SummaryMedicine
 from ui.backend import backend, session_token
-from ui.components.basics import button, chip
+from ui.components.basics import alert, button, chip
 from ui.components.shell import app_shell
 from ui.content import (
+    FINISHED_NOTE,
     MISSED_SUMMARY_INTRO,
     MISSED_SUMMARY_TITLE,
+    NEEDS_LAST_DAY_NOTE,
     confirmed_note,
+    ended_note,
     medicine_card_chip,
     missed_line_label,
 )
@@ -41,8 +44,12 @@ def _medicine_card(index: int, medicine: SummaryMedicine) -> None:
             facts = [part for part in (medicine.dose, medicine.how_often) if part]
             if facts:
                 ui.label(", ".join(facts)).classes("ac-lead")
-            if medicine.end_date:
+            if medicine.course == "ended":
+                alert(ended_note(medicine.end_date) or FINISHED_NOTE)
+            elif medicine.end_date:
                 ui.label(f"Last day: {medicine.end_date}").classes("ac-small")
+            if medicine.course == "needs_last_day":
+                alert(NEEDS_LAST_DAY_NOTE)
         if medicine.note:
             ui.label(medicine.note)
         with ui.row().classes("w-full items-center gap-2"):

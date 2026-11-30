@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.extraction.schema import ExtractedFollowUp, ExtractedMedication, MedStatus
 from app.models import VisitStatus
 from app.summary.choices import Day, Plan, VisitChoice
+from app.summary.courses import course_ended, has_length_without_last_day, parse_last_day
 from app.summary.profile import ConfirmedProfile
 
 
@@ -149,14 +150,9 @@ class Schedule(BaseModel):
     as_needed: list[MedicineLine]
     stopped: list[MedicineLine]
     paused: list[MedicineLine] = []  # on hold for now: no reminders (ADR-0049)
+    finished: list[MedicineLine] = []  # the papers' last day has passed: no reminders (ADR-0054)
+    needs_last_day: list[MedicineLine] = []  # a length but no last day: no reminders (ADR-0054)
     follow_ups: list[FollowUpLine]
-
-
-def _end_date(text: str | None) -> date | None:
-    try:
-        return date.fromisoformat(text) if text else None
-    except ValueError:
-        return None
 
 
 def medicine_line(medicine: ExtractedMedication, item_id: str = "") -> MedicineLine:
@@ -167,7 +163,7 @@ def medicine_line(medicine: ExtractedMedication, item_id: str = "") -> MedicineL
         dose=medicine.dose,
         how_often=written,
         status=medicine.status,
-        end_date=_end_date(medicine.end_date),
+        end_date=parse_last_day(medicine.end_date),
         source_page=medicine.source_page,
         item_id=item_id,
     )
@@ -303,8 +299,13 @@ def _item_id(ids: list[str], index: int) -> str:
     return ids[index] if index < len(ids) else ""
 
 
-def build_schedule(profile: ConfirmedProfile, plan: Plan | None = None) -> Schedule:
-    """Doses grouped by their exact time. The patient's chosen times win over the defaults."""
+def build_schedule(
+    profile: ConfirmedProfile, plan: Plan | None = None, today: date | None = None
+) -> Schedule:
+    """Doses grouped by their exact time. The patient's chosen times win over the defaults.
+
+    With `today`, a course whose last day has passed is listed as finished and gets no doses.
+    A course with a length but no last day never gets doses (ADR-0054)."""
     plan = plan or Plan()
     by_time: dict[str, list[MedicineLine]] = {}
     needs_timing: list[MedicineLine] = []
@@ -312,6 +313,8 @@ def build_schedule(profile: ConfirmedProfile, plan: Plan | None = None) -> Sched
     as_needed: list[MedicineLine] = []
     stopped: list[MedicineLine] = []
     paused: list[MedicineLine] = []
+    finished: list[MedicineLine] = []
+    needs_last_day: list[MedicineLine] = []
 
     for index, medicine in enumerate(profile.medicines):
         item_id = _item_id(profile.medicine_ids, index)
@@ -320,8 +323,12 @@ def build_schedule(profile: ConfirmedProfile, plan: Plan | None = None) -> Sched
             stopped.append(line)
         elif medicine.status == MedStatus.PAUSED:
             paused.append(line)
+        elif today is not None and course_ended(medicine, today):
+            finished.append(line)
         elif is_as_needed(medicine):
             as_needed.append(line)
+        elif has_length_without_last_day(medicine):
+            needs_last_day.append(line)
         else:
             slots = parse_slots(medicine.frequency, medicine.timing)
             suggested = [SLOT_TIMES[slot].strftime("%H:%M") for slot in slots or []]
@@ -367,5 +374,7 @@ def build_schedule(profile: ConfirmedProfile, plan: Plan | None = None) -> Sched
         as_needed=as_needed,
         stopped=stopped,
         paused=paused,
+        finished=finished,
+        needs_last_day=needs_last_day,
         follow_ups=follow_ups,
     )
