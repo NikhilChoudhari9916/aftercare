@@ -4,7 +4,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from app.extraction.schema import ExtractedProfile, ExtractionResult, from_profile
-from app.llm import LLMResponse
+from app.llm import LLMResponse, Usage
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -18,13 +18,21 @@ class FakeLLM:
         self.calls: list[dict[str, Any]] = []
         self.grounding_reports: list[Any] = []
 
+    def _report(self, on_usage) -> None:
+        """Tell a metering wrapper the call used a fixed 100 input and 20 output tokens."""
+        if on_usage is not None:
+            on_usage(Usage(input_tokens=100, output_tokens=20, duration_ms=5))
+
     def queue_extraction(self, item) -> None:
         self._extractions.append(item)
 
     def queue_reply(self, item) -> None:
         self._replies.append(item)
 
-    def extract(self, *, model, system, user, schema: type[T], max_tokens=8192, effort=None) -> T:
+    def extract(
+        self, *, model, system, user, schema: type[T], max_tokens=8192, effort=None, on_usage=None
+    ) -> T:
+        self._report(on_usage)
         self.calls.append(
             {"kind": "extract", "model": model, "system": system, "user": user, "schema": schema}
         )
@@ -60,8 +68,9 @@ class FakeLLM:
         return item
 
     def complete(
-        self, *, model, system, messages, tools=None, max_tokens=4096, effort=None
+        self, *, model, system, messages, tools=None, max_tokens=4096, effort=None, on_usage=None
     ) -> LLMResponse:
+        self._report(on_usage)
         self.calls.append(
             {
                 "kind": "complete",

@@ -10,7 +10,7 @@ Confirmation edits/removals retain separate before/after history and visible ori
 originally-extracted and user-edited comparisons. Disputed values are withheld from clinical
 instructions; Ask and calendar export stop for review. Missing historical metadata is disclosed,
 never invented. Fixed emergency handling still runs first. Answer prompt v11 is unchanged;
-its full live benchmark remains pending under the user's maximum $2 spending limit. ADR-0046
+its full live benchmark remains pending under the user's maximum $2 spending limit. Every model call is counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage` table; `python -m app.usage_report` shows it (ADR-0055). Nothing is limited yet. ADR-0046
 supersedes older source and edit-handling descriptions below.
 
 **FDA label exception (ADR-0048):** a plain "what does X do / what is X for" question about one

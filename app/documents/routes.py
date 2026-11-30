@@ -35,6 +35,7 @@ from app.qa.factory import warm_patient_index
 from app.qa.index import index_patient
 from app.storage import save_pdf
 from app.summary.courses import CourseState, course_state
+from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
 
@@ -193,7 +194,7 @@ async def upload_document(
             run_extraction_job,
             job.id,
             session_factory=lambda: Session(engine),
-            llm=llm,
+            llm=MeteredLLM(llm, UsageRecorder(engine), patient_id=patient_id, user_id=user.id),
             settings=settings,
         )
     )

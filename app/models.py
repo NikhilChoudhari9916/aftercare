@@ -251,6 +251,26 @@ class Chunk(SQLModel, table=True):
     text: str
 
 
+class LLMUsage(SQLModel, table=True):
+    """One row per model call that got an answer: counts, model, purpose and time. No text.
+
+    ADR-0055. A new table, because `create_all` does not add columns to an existing one. The
+    cost is an estimate in millionths of a dollar from `MODEL_PRICES`; None for a model with no
+    listed price. The row is tied to a patient, so deleting the patient deletes it too.
+    """
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    patient_id: str = Field(index=True)
+    user_id: str | None = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utc_now, index=True)
+    purpose: str  # upload_extract, safety_classifier, router, agent, support_check or other
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cost_micro_usd: int | None = None
+    duration_ms: int = 0
+
+
 class QALog(SQLModel, table=True):
     """One row per question: IDs, names, counts and timings. Never the question or the answer.
 

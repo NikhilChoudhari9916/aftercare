@@ -1,3 +1,6 @@
+import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Protocol, TypeVar
@@ -8,6 +11,7 @@ from pydantic import BaseModel
 from app.config import Settings, get_settings
 
 T = TypeVar("T", bound=BaseModel)
+logger = logging.getLogger(__name__)
 
 
 DETAIL_MAX_CHARS = 200
@@ -68,6 +72,19 @@ class LLMResponse:
     output_tokens: int = 0
 
 
+@dataclass(frozen=True)
+class Usage:
+    """What one model call used. Counts and time only, never text (ADR-0055)."""
+
+    input_tokens: int
+    output_tokens: int  # thinking counts as output
+    duration_ms: int
+
+
+# Called once after each model call that got an answer. A call that failed has no counts.
+OnUsage = Callable[[Usage], None]
+
+
 class LLM(Protocol):
     """What the rest of the app needs from a language model. Tests replace it with a fake."""
 
@@ -80,6 +97,7 @@ class LLM(Protocol):
         tools: list[dict[str, Any]] | None = None,
         max_tokens: int = 4096,
         effort: str | None = None,
+        on_usage: OnUsage | None = None,
     ) -> LLMResponse: ...
 
     def extract(
@@ -91,6 +109,7 @@ class LLM(Protocol):
         schema: type[T],
         max_tokens: int = 8192,
         effort: str | None = None,
+        on_usage: OnUsage | None = None,
     ) -> T: ...
 
 
@@ -113,6 +132,7 @@ class AnthropicLLM:
         tools: list[dict[str, Any]] | None = None,
         max_tokens: int = 4096,
         effort: str | None = None,
+        on_usage: OnUsage | None = None,
     ) -> LLMResponse:
         params: dict[str, Any] = {
             "model": model,
@@ -125,7 +145,9 @@ class AnthropicLLM:
         if effort:
             params["output_config"] = {"effort": effort}
 
+        started = time.monotonic()
         response = _call(self._client.messages.create, **params)
+        _report_usage(on_usage, response, started)
         _check_stop(response.stop_reason)
         text = "".join(block.text for block in response.content if block.type == "text")
         tool_calls = [
@@ -151,6 +173,7 @@ class AnthropicLLM:
         schema: type[T],
         max_tokens: int = 8192,
         effort: str | None = None,
+        on_usage: OnUsage | None = None,
     ) -> T:
         params: dict[str, Any] = {
             "model": model,
@@ -162,6 +185,7 @@ class AnthropicLLM:
         if effort:
             params["output_config"] = {"effort": effort}
 
+        started = time.monotonic()
         try:
             response = _call(self._client.messages.parse, **params)
         except ValueError as error:  # pydantic could not read the reply as the schema
@@ -169,6 +193,7 @@ class AnthropicLLM:
                 "the reply did not match the requested shape",
                 detail="LLMOutputError reason=bad_shape",
             ) from error
+        _report_usage(on_usage, response, started)
         _check_stop(response.stop_reason)
         if response.parsed_output is None:
             raise LLMOutputError(
@@ -176,6 +201,22 @@ class AnthropicLLM:
                 detail="LLMOutputError reason=bad_shape",
             )
         return response.parsed_output
+
+
+def _report_usage(on_usage: OnUsage | None, response: Any, started: float) -> None:
+    """Tell the caller what the call used. A counting problem must never fail the call."""
+    if on_usage is None:
+        return
+    try:
+        on_usage(
+            Usage(
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
+                duration_ms=round((time.monotonic() - started) * 1000),
+            )
+        )
+    except Exception as error:  # noqa: BLE001  (usage is bookkeeping, not the patient's answer)
+        logger.warning("could not report model usage: %s", type(error).__name__)
 
 
 def _check_stop(stop_reason: str | None) -> None:
