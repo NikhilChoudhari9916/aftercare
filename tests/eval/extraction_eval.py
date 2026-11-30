@@ -4,11 +4,14 @@ test PDF and compare what comes out with the answer key (tests/eval/extraction_k
     python -m tests.eval.extraction_eval --dry-run              # plan only, no model
     python -m tests.eval.extraction_eval                        # all four PDFs, one run each
     python -m tests.eval.extraction_eval --only patient2,patient4 --runs 3
+    python -m tests.eval.extraction_eval --runs 3 --budget-usd 1.00   # stop at about $1
 
 Every run is one real model call (two if the quote check sends it back once), so this costs
-money and is run by hand, never in CI. The comparison itself (`compare`) is plain code and is
-tested offline in tests/extraction/test_extraction_eval.py. Results go to tests/eval/results/
-(not committed). Record the numbers in prompts/PROMPT_LOG.md.
+money and is run by hand, never in CI. The report ends with the tokens used and an estimated
+dollar total (ADR-0055); --budget-usd stops before the next run once that estimate is reached.
+The comparison itself (`compare`) is plain code and is tested offline in
+tests/extraction/test_extraction_eval.py. Results go to tests/eval/results/ (not committed).
+Record the numbers in prompts/PROMPT_LOG.md.
 
 What each kind of problem means:
 - missed: something the key expects was not extracted.
@@ -33,7 +36,8 @@ from typing import Any
 from app.config import Settings, get_settings
 from app.extraction.quote_check import QuoteFinding
 from app.extraction.schema import ExtractedMedication, ExtractedProfile, MedStatus
-from app.llm import LLM, get_llm
+from app.llm import LLM, Usage, get_llm
+from app.usage import estimate_cost_micro_usd
 from tests.eval.extraction_keys import (
     SYNTHETIC_DIR,
     ExtractionKey,
@@ -261,19 +265,31 @@ def compare(
 
 
 class CountingLLM:
-    """Passes every call to the real model and counts them, so the report can say how many."""
+    """Passes every call to the real model and counts them, with the tokens and estimated cost,
+    so the report can say what a run spent (ADR-0055)."""
 
     def __init__(self, inner: LLM) -> None:
         self._inner = inner
         self.calls = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cost_micro_usd = 0  # a model with no listed price adds nothing
+
+    def _sink(self, model: str):
+        def on_usage(usage: Usage) -> None:
+            self.input_tokens += usage.input_tokens
+            self.output_tokens += usage.output_tokens
+            self.cost_micro_usd += estimate_cost_micro_usd(model, usage) or 0
+
+        return on_usage
 
     def extract(self, **kwargs: Any) -> Any:
         self.calls += 1
-        return self._inner.extract(**kwargs)
+        return self._inner.extract(**kwargs, on_usage=self._sink(kwargs["model"]))
 
     def complete(self, **kwargs: Any) -> Any:
         self.calls += 1
-        return self._inner.complete(**kwargs)
+        return self._inner.complete(**kwargs, on_usage=self._sink(kwargs["model"]))
 
 
 @dataclass(frozen=True)
@@ -284,6 +300,9 @@ class RunResult:
     seconds: float
     error: str | None
     issues: list[Issue]
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_micro_usd: int = 0
 
 
 def select_keys(only: str | None) -> list[ExtractionKey]:
@@ -304,8 +323,13 @@ def run_one(llm: LLM, settings: Settings, key: ExtractionKey, run: int) -> RunRe
     started = time.monotonic()
     state = run_upload(counter, settings, (SYNTHETIC_DIR / key.document).read_bytes())
     seconds = time.monotonic() - started
+    spent = {
+        "input_tokens": counter.input_tokens,
+        "output_tokens": counter.output_tokens,
+        "cost_micro_usd": counter.cost_micro_usd,
+    }
     if state.get("error"):
-        return RunResult(key.document, run, counter.calls, seconds, state["error"], [])
+        return RunResult(key.document, run, counter.calls, seconds, state["error"], [], **spent)
     issues = compare(key, state["profile"], state.get("findings", []))
     # Lines the missed-medicine warning flagged (ADR-0051). Every key medicine should have been
     # extracted, so a flagged line here is a false alarm unless a medicine was really missed.
@@ -313,7 +337,7 @@ def run_one(llm: LLM, settings: Settings, key: ExtractionKey, run: int) -> RunRe
         Issue("flagged_line", "missed_lines", line.excerpt, f"page {line.page}")
         for line in state.get("missed_lines", [])
     ]
-    return RunResult(key.document, run, counter.calls, seconds, None, issues)
+    return RunResult(key.document, run, counter.calls, seconds, None, issues, **spent)
 
 
 def summarize(results: list[RunResult]) -> str:
@@ -338,7 +362,39 @@ def summarize(results: list[RunResult]) -> str:
             f"| {result.document} | {result.run} | {result.calls} | {result.seconds:.0f} | "
             f"{len(problems)} | {guessed} | {extra} | {flagged} | {detail} |"
         )
+    lines += ["", spent_line(results)]
     return "\n".join(lines)
+
+
+def spent_line(results: list[RunResult]) -> str:
+    """What the run cost: model calls, tokens, and the estimated dollars (a price-table guess)."""
+    calls = sum(r.calls for r in results)
+    tokens_in = sum(r.input_tokens for r in results)
+    tokens_out = sum(r.output_tokens for r in results)
+    dollars = sum(r.cost_micro_usd for r in results) / 1_000_000
+    return (
+        f"Spent: {calls} model calls, {tokens_in} tokens in, {tokens_out} out, about ${dollars:.2f}"
+    )
+
+
+def run_all(
+    llm: LLM,
+    settings: Settings,
+    keys: list[ExtractionKey],
+    runs: int,
+    budget_usd: float | None = None,
+) -> tuple[list[RunResult], bool]:
+    """Every document, `runs` times. With a budget, stop before the next run once it is reached.
+
+    Returns the results and whether the budget stopped the run early."""
+    results: list[RunResult] = []
+    for key in keys:
+        for run in range(1, runs + 1):
+            spent = sum(r.cost_micro_usd for r in results) / 1_000_000
+            if budget_usd is not None and spent >= budget_usd:
+                return results, True
+            results.append(run_one(llm, settings, key, run))
+    return results, False
 
 
 def write_results(results: list[RunResult]) -> Path:
@@ -414,14 +470,21 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--only", help="comma-separated, such as patient2,patient4")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--dry-run", action="store_true", help="show the plan; call no model")
+    parser.add_argument(
+        "--budget-usd",
+        type=float,
+        help="stop before the next run once the estimated spend reaches this many dollars",
+    )
     args = parser.parse_args(argv)
     keys = select_keys(args.only)
     if args.dry_run:
         print(dry_run_report(keys, args.runs))
         return
     llm, settings = get_llm(), get_settings()
-    results = [run_one(llm, settings, key, run) for key in keys for run in range(1, args.runs + 1)]
+    results, stopped = run_all(llm, settings, keys, args.runs, args.budget_usd)
     print(summarize(results))
+    if stopped:
+        print(f"\nStopped early: the budget of ${args.budget_usd:.2f} was reached.")
     print(f"\nWrote {write_results(results)}")
 
 

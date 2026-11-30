@@ -24,8 +24,10 @@ from tests.eval.extraction_eval import (
     Issue,
     compare,
     dry_run_report,
+    run_all,
     run_one,
     select_keys,
+    summarize,
 )
 from tests.eval.extraction_keys import ExtractionKey, load_all_keys
 from tests.fakes import FakeLLM
@@ -349,3 +351,63 @@ def test_the_dry_run_plans_without_calling_a_model():
 
     assert "4 document(s) x 2 run(s)" in report
     assert "No model was called" in report
+
+
+# --- what a run spends ---
+
+SONNET_CALL_MICRO_USD = 400  # the fake model reports 100 tokens in and 20 out: 100*2 + 20*10
+
+
+def test_a_run_reports_the_tokens_and_estimated_cost_of_its_calls():
+    key = KEYS["patient1"]
+    llm = FakeLLM()
+    llm.queue_extraction(perfect_profile(key))
+
+    result = run_one(llm, get_settings(), key, run=1)
+
+    assert (result.input_tokens, result.output_tokens) == (100, 20)
+    assert result.cost_micro_usd == SONNET_CALL_MICRO_USD
+
+
+def test_the_summary_ends_with_what_the_run_spent():
+    key = KEYS["patient1"]
+    llm = FakeLLM()
+    llm.queue_extraction(perfect_profile(key))
+    llm.queue_extraction(perfect_profile(key))
+    results, _ = run_all(llm, get_settings(), [key], runs=2)
+
+    assert summarize(results).splitlines()[-1] == (
+        "Spent: 2 model calls, 200 tokens in, 40 out, about $0.00"
+    )
+
+
+def test_without_a_budget_every_run_happens():
+    key = KEYS["patient1"]
+    llm = FakeLLM()
+    for _ in range(3):
+        llm.queue_extraction(perfect_profile(key))
+
+    results, stopped = run_all(llm, get_settings(), [key], runs=3)
+
+    assert (len(results), stopped) == (3, False)
+
+
+def test_a_budget_stops_the_run_before_the_next_call_once_it_is_reached():
+    key = KEYS["patient1"]
+    llm = FakeLLM()
+    for _ in range(3):
+        llm.queue_extraction(perfect_profile(key))
+    budget = 0.0003  # less than one run's 400 millionths, so the first run is the last
+
+    results, stopped = run_all(llm, get_settings(), [key], runs=3, budget_usd=budget)
+
+    assert (len(results), stopped) == (1, True)
+    assert len([c for c in llm.calls if c["kind"] == "extract"]) == 1  # no second call was made
+
+
+def test_a_budget_of_zero_makes_no_call_at_all():
+    llm = FakeLLM()
+
+    results, stopped = run_all(llm, get_settings(), [KEYS["patient1"]], runs=1, budget_usd=0.0)
+
+    assert (results, stopped, llm.calls) == ([], True, [])
