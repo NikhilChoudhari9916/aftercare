@@ -1,7 +1,7 @@
 # ADR-0060: Aide invites, and emergency alerts to an aide the patient chooses
 
 - **Status:** Accepted by the project owner's request, 2026-11-30. Teammate review is still needed.
-  The invite routes are built; the screens and the alerts are not yet.
+  The role, the invites and the alerts are built; the screens are a separate change.
 - **Date:** 2026-11-30
 - **Deciders:** Nikhil (project owner)
 - **Supersedes:** the permission table of ADR-0032. The aide is still invited by email and gets a
@@ -53,7 +53,7 @@ records of ADR-0029 and ADR-0030 are the patient's own. The server refuses every
 - **The aide finds out about an invitation from the patient.** The app sends no email for invitations. When
   the aide signs in with the invited address, the app shows the pending invitation.
 
-### Emergency alerts (decided, not yet built)
+### Emergency alerts (built)
 
 - **The patient chooses.** Alerts are off until the patient turns them on for a named aide, and the patient
   can turn them off at any time.
@@ -67,7 +67,19 @@ records of ADR-0029 and ADR-0030 are the patient's own. The server refuses every
 - **At most one alert per aide every 30 minutes.**
 - **The email has no health details:** no question, no medicine, no condition. It says that the patient may
   need help, to call or check on them, and to call 911 if it looks like an emergency.
-- **Each alert is recorded** (time, tier, aide, sent or failed; IDs only).
+- **Each alert is recorded** in `AlertEvent` (time, tier, aide, sent or failed; IDs only), which is also
+  how the 30-minute cooldown works. A failed send does not start the cooldown, so the next worrying
+  question tries again.
+- **The settings are per aide** in `AideAlertSetting`: no row means off, a row is two switches (emergency,
+  default on once chosen; care team, default off), and it is deleted when the aide is revoked, so an aide
+  invited again starts with alerts off. `PUT /patients/{id}/access/{user_id}/alerts` sets them.
+- **A test message.** `POST /patients/{id}/access/{user_id}/test-alert` sends the aide a clearly marked
+  test (nothing is wrong, no health details), at most once every 5 minutes, so the patient knows alerts
+  will arrive. It never uses up the real alert cooldown.
+- **What counts as a Tier 2 alert** (`app/alerts/policy.py`): a keyword-rule Tier 2, or a Tier 2 that at
+  least one classifier run really gave. The gate counts a failed run as Tier 2, so those are subtracted:
+  all three runs failing sends nothing. An emergency alerts whenever the reply is the 911 text, including
+  one the model itself gave, and whether or not the papers are confirmed.
 - **Sent through SMTP from a dedicated sender account,** configured in `.env` (`SMTP_HOST`, `SMTP_PORT`,
   `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_FROM`). With no settings, alerts are written to a file for
   development. The provider (a free Gmail account with an app password for the demo) is a team decision,
@@ -84,6 +96,10 @@ records of ADR-0029 and ADR-0030 are the patient's own. The server refuses every
   against identity-only sign-in (ADR-0021).
 
 ## Consequences
+
+- **The patient's reply is first.** The alert is queued after the reply is built, on the bounded job queue
+  (ADR-0058). A full queue, a broken mailer or any error skips the alert and changes nothing the patient
+  sees (all tested).
 
 - **Limits found in review** (`docs/decisions/` has no separate file): the aide's email stays in the
   `Invite` table until the cleanup job exists (group A); two accepts at the same moment could produce one

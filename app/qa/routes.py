@@ -10,6 +10,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass
+from functools import partial
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -22,12 +23,17 @@ from app.agents.question_graph import (
     QuestionResult,
     run_question,
 )
+from app.alerts.mailer import get_mailer
+from app.alerts.policy import ALERT_EMERGENCY, alert_tier
+from app.alerts.service import deliver_alerts
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
 from app.auth.session import COOKIE_NAME, hash_token
 from app.config import Settings
 from app.deadline import DeadlineLLM
+from app.documents.deps import get_job_runner
 from app.enrichment.openfda import OpenFdaClient
 from app.enrichment.rxnorm import RxNormClient
+from app.jobs.runner import JobRunner
 from app.llm import LLM, LLMResponse, get_llm
 from app.memory.session import SessionMemory, get_session_memory
 from app.models import PatientAccess, QALog, Role
@@ -169,6 +175,27 @@ def _gate_says_emergency(
         return False
 
 
+def _alert_aides(
+    runner: JobRunner, db: DbSession, settings: Settings, patient_id: str, tier: int | None
+) -> None:
+    """Tell the aides the patient chose to tell, after the patient has been answered (ADR-0060).
+
+    A background job on the bounded queue. A full queue, or any error, skips the alert and changes
+    nothing the patient sees."""
+    if tier is None:
+        return
+    try:
+        if not runner.has_room():
+            return
+        runner.submit(
+            partial(deliver_alerts, db.get_bind(), settings, get_mailer(settings), patient_id, tier)
+        )
+    except Exception as error:  # noqa: BLE001  (an alert problem must never reach the patient)
+        logger.warning(
+            "could not queue an alert for patient %s: %s", patient_id, type(error).__name__
+        )
+
+
 def _emergency_answer(db: DbSession, patient_id: str, user: CurrentUser, begun: float) -> AskOut:
     """The fixed 911 words, logged by ID only. Nothing is remembered."""
     emergency = _emergency_result(int((time.monotonic() - begun) * 1000))
@@ -196,6 +223,7 @@ def ask(
     clients: Annotated[ToolClients, Depends(get_tool_clients)],
     retriever: Annotated[Retriever, Depends(get_retriever)],
     memory: Annotated[SessionMemory, Depends(get_session_memory)],
+    runner: Annotated[JobRunner, Depends(get_job_runner)],
 ) -> AskOut:
     # Every model call for this question, including the safety classifier, is counted (ADR-0055)
     # and must end by the question's deadline (ADR-0058).
@@ -216,7 +244,9 @@ def ask(
     begun = time.monotonic()
     context = safety_context(profile) if profile is not None else PatientSafetyContext()
     if apply_rules(body.question, context).tier == Tier.EMERGENCY:
-        return _emergency_answer(db, patient_id, user, begun)
+        answer = _emergency_answer(db, patient_id, user, begun)
+        _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
+        return answer
     if profile_unreadable:
         raise HTTPException(status_code=503, detail=COULD_NOT_READ_PAPERS)
     if profile is None:
@@ -256,7 +286,9 @@ def ask(
         # needs none of these, so it still runs. IDs only in the log: never patient text.
         logger.exception("Could not prepare the question for patient %s", patient_id)
         if _gate_says_emergency(question, context, llm, settings):
-            return _emergency_answer(db, patient_id, user, begun)
+            answer = _emergency_answer(db, patient_id, user, begun)
+            _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
+            return answer
         raise HTTPException(status_code=503, detail=COULD_NOT_ANSWER) from None
     result = run_question(deps, question)
 
@@ -269,6 +301,9 @@ def ask(
 
     db.add(_log_row(patient_id, user.id, result))
     db.commit()
+    _alert_aides(
+        runner, db, settings, patient_id, alert_tier(result.outcome, result.tier, result.gate)
+    )
     return AskOut(
         answer=result.reply,
         followups=result.followups,
