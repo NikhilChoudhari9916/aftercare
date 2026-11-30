@@ -473,11 +473,51 @@ STEP_NAMES = {
 }
 GROUP_OK = "These match my papers"
 GROUP_INTRO = {
-    "warning_signs": "Check each sign, and whether it says 911 or care team, against your papers.",
+    "warning_signs": "Read each sign, and check that 911 or care team matches your papers.",
     "care_team": "Check each phone number against your papers.",
     "diet_limits": "Check each limit against your papers.",
-    "alerts": "Check each note against your papers.",
+    "alerts": "Read each note and check it against your papers.",
 }
+
+# Where the patient is told something, not asked to verify a value, so the honest thing to
+# confirm is that they have read it (ADR-0056).
+READ_UNDERSTOOD = "I have read and understand"
+READ_AND_UNDERSTAND_SECTIONS = ("allergies", "warning_signs", "alerts")
+LOOKS_RIGHT = "Looks right"
+
+
+def keep_label(section: str) -> str:
+    """The words on the button that keeps one item."""
+    return READ_UNDERSTOOD if section in READ_AND_UNDERSTAND_SECTIONS else LOOKS_RIGHT
+
+
+def group_ok_label(section: str) -> str:
+    """The words on the button that keeps a whole group."""
+    return READ_UNDERSTOOD if section in READ_AND_UNDERSTAND_SECTIONS else GROUP_OK
+
+
+# --- the Recommendations page: the papers' food and drink limits, to come back to ---
+RECOMMENDATIONS_TITLE = "Recommendations"
+RECOMMENDATIONS_LEAD = (
+    "Food and drink limits from your papers, in the words your papers use. "
+    "AfterCare does not add to them."
+)
+FOOD_AND_DRINK_TITLE = "Food and drink"
+RECOMMENDATIONS_EMPTY = "Your papers do not list any food or drink limits."
+SUMMARY_FOOD_LINK = (
+    "Your food and drink limits are on the Recommendations page, to read whenever you like."
+)
+_PAPERS_SAY = "Your papers say: "
+
+
+def recommendation_text(summary_line: str) -> str:
+    """A Summary line without its "Your papers say:" lead-in and closing full stop.
+
+    The limit itself is the papers' own words, so nothing else is changed."""
+    text = summary_line.removeprefix(_PAPERS_SAY)
+    return text[:-1] if text.endswith(".") and not text.endswith("..") else text
+
+
 REMOVE_NOTE = (
     "Remove only takes this out of AfterCare. Your papers stay as they are. Anything you remove "
     "or fix is listed on your Summary under “Changes need checking”."

@@ -24,9 +24,16 @@ def _links(me: Me | None) -> list[tuple[str, str]]:
             ("Review", "/confirm"),
             ("Summary", "/summary"),
             ("Schedule", "/schedule"),
+            ("Recommendations", "/recommendations"),
             ("Ask", "/ask"),
         ]
-    return [("Home", "/"), ("Summary", "/summary"), ("Schedule", "/schedule"), ("Ask", "/ask")]
+    return [
+        ("Home", "/"),
+        ("Summary", "/summary"),
+        ("Schedule", "/schedule"),
+        ("Recommendations", "/recommendations"),
+        ("Ask", "/ask"),
+    ]
 
 
 def _nav(me: Me | None, active: str) -> None:

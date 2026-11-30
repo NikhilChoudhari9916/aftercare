@@ -15,6 +15,7 @@ from ui.layout import show_server_down
 from ui.pages import (  # noqa: F401  (importing registers the pages)
     ask,
     confirm,
+    recommendations,
     schedule,
     summary,
     upload,
@@ -40,6 +41,13 @@ READ_ACTIONS = (
         "Medicines by time, and a calendar file",
         "/schedule",
         True,
+    ),
+    (
+        "restaurant",
+        "Recommendations",
+        "Food and drink limits from your papers",
+        "/recommendations",
+        False,
     ),
     ("forum", "Ask a question", "Short answers from your papers", "/ask", False),
 )

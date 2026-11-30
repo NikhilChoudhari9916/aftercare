@@ -69,3 +69,4 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0053](0053-leave-instruction-lines-out-of-search-and-extraction.md) | Lines that talk to an AI are left out of search, the model's sources and the extracted list | Accepted (review pending) |
 | [0054](0054-finished-courses-and-courses-with-no-last-day.md) | A course whose last day has passed is shown as finished, and a length with no last day is never guessed | Accepted (review pending) |
 | [0055](0055-record-model-usage-per-call.md) | Record what every model call used, with no text, before setting any limit | Accepted (review pending) |
+| [0056](0056-recommendations-page-read-and-understand-and-no-quote-box.md) | A Recommendations page, "I have read and understand", and no quote box on the confirmation card | Accepted (review pending) |
