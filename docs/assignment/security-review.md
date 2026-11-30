@@ -23,7 +23,7 @@ I found **1 high, 5 medium, 5 low and 3 info** items. The high one is a rule fro
 |---|---|---|---|
 | F1 | **High** | Fixed, 2026-11-21 | Removed or edited paperwork stays searchable and citable |
 | F2 | Medium | Still open | An injected document line is flagged but still indexed, and the validators pass it |
-| F3 | Medium | Fixed (a deployment-error part open) | Some paths reach a patient with no gate: unconfirmed papers, over 500 characters, pre-graph errors |
+| F3 | Medium | Fixed | Some paths reach a patient with no gate: unconfirmed papers, over 500 characters, pre-graph errors |
 | F4 | Medium | Fixed in this PR | Tier 2 failures end in the pharmacist fallback, not the care-team line |
 | F5 | Medium | Still open | Follow-up buttons bypass the validators |
 | F6 | Medium | Still open | No rate limit; thread, cost and timeout exposure |
@@ -84,7 +84,7 @@ No prompt or model was changed. These checks do not establish live model quality
   - **Fixed:** `ask` (`app/qa/routes.py:165-175`) runs `apply_rules` on the full text, with an empty `PatientSafetyContext` when there is no profile, and returns the fixed 911 text before the 404 (line 176), the empty check (179) and the length check (181). The not-confirmed page now says "If this might be an emergency, call 911 now." (`ui/layout.py:63`).
   - **Proven by:** `test_an_emergency_gets_the_911_words_even_when_the_papers_are_not_confirmed`, `test_a_long_emergency_gets_the_911_words_not_a_length_refusal`, `test_a_long_emergency_before_confirming_also_gets_the_911_words` and `test_an_ordinary_question_before_confirming_is_still_refused_with_404` (all `tests/qa/test_ask_api.py`).
   - **Fixed since:** an error while loading the confirmed profile no longer stops the emergency check. `ask` logs it (patient ID only), runs the keyword rules with an empty context and returns the fixed 911 text for a possible emergency. Any other question gets a plain 503 that points to 911, the care team and the pharmacist. Proven by `test_an_emergency_gets_the_911_words_even_when_the_profile_cannot_be_read` and `test_an_ordinary_question_gets_a_plain_503_not_a_500_when_the_profile_cannot_be_read` (`tests/qa/test_ask_api.py`).
-  - **Still open (small):** an error building the prompts or rendering the profile text, which happens just after the keyword check, is still a 500. A keyword emergency is already answered by then. Only a question the model classifier alone would call an emergency is affected, and only when a prompt file is missing or broken, which is a deployment fault.
+  - **Fixed since:** an error building the prompts or rendering the profile text no longer stops a possible emergency. The route logs it (patient ID only), still runs the safety gate on its own, and returns the fixed 911 text if the gate says emergency, including a question only the model classifier would call one. Any other question gets a plain 503 that points to 911, the care team and the pharmacist; if the gate itself fails, the patient gets that same 503. Proven by `test_an_emergency_only_the_classifier_sees_still_gets_the_911_words` and `test_an_ordinary_question_gets_a_plain_503_not_a_500_when_it_cannot_be_prepared` (one case each for the answer prompt, the router prompt and the profile text), `test_if_the_gate_itself_fails_then_the_patient_still_gets_the_plain_503`, and `test_nothing_is_remembered_from_a_question_that_could_not_be_prepared` (`tests/qa/test_ask_api.py`). Nothing in F3 is open now.
 - **Where (original):** `app/qa/routes.py`, the start of `ask`.
 - **What:** Before the graph runs, the route returns 404 if the papers are not confirmed, and 422 if the question is over 500 characters. Errors in prompt or profile loading there become a 500. In all three cases the gate has not run.
 - **Impact:** Someone describing chest pain at length, or asking before confirming, gets no 911 text. The not-confirmed page (`ui/layout.py:58`) has no 911 banner either.
@@ -208,4 +208,4 @@ Fixed since this report was written: F3, F4, F7, F8, F11, and F9 for logout. F10
 1. F1 is now fixed; preserve its regression tests and the conservative legacy-index rebuild.
 2. F6: it protects cost and availability.
 3. F2 and F5: they need a team decision about what the validators may trust.
-4. The open parts of earlier fixes: the small F3 prompt-file case, F9 on revoke and patient delete (when those routes exist), and F10 (Tier 3 messages routed to a fixed reply).
+4. The open parts of earlier fixes: F9 on revoke and patient delete (when those routes exist), and F10 (Tier 3 messages routed to a fixed reply).

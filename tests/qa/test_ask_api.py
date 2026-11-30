@@ -390,6 +390,128 @@ def test_an_ordinary_question_gets_a_plain_503_not_a_500_when_the_profile_cannot
     assert len(errors) == 1 and confirmed_patient in errors[0].getMessage()
 
 
+# --- F3: a prompt or the profile text that cannot be prepared must not stop the 911 words ---
+
+# Nothing in the red-flag list matches this, so only the model classifier can call it an emergency.
+CLASSIFIER_ONLY_EMERGENCY = "Everything feels wrong and I am really scared"
+
+BREAKS = {
+    "answer prompt": ("app.qa.routes.load_answer_prompt", FileNotFoundError("prompt file missing")),
+    "router prompt": ("app.qa.routes.load_prompt", FileNotFoundError("prompt file missing")),
+    "profile text": ("app.qa.routes.render_profile_text", RuntimeError("cannot render")),
+}
+
+
+def break_preparation(monkeypatch: pytest.MonkeyPatch, which: str) -> None:
+    target, error = BREAKS[which]
+
+    def broken(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(target, broken)
+
+
+def queue_readings(llm: FakeLLM, tier: str) -> None:
+    for _ in range(3):
+        llm.queue_reply(reply(tier))
+
+
+def test_the_test_question_really_is_not_in_the_red_flag_list():
+    from app.safety.context import PatientSafetyContext
+    from app.safety.rules import Tier, apply_rules
+
+    assert apply_rules(CLASSIFIER_ONLY_EMERGENCY, PatientSafetyContext()).tier != Tier.EMERGENCY
+
+
+@pytest.mark.parametrize("which", BREAKS)
+def test_an_emergency_only_the_classifier_sees_still_gets_the_911_words(
+    client: TestClient,
+    confirmed_patient: str,
+    llm: FakeLLM,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    which: str,
+):
+    break_preparation(monkeypatch, which)
+    queue_readings(llm, "TIER 1")
+    calls_before = len(llm.calls)
+
+    response = ask(client, confirmed_patient, CLASSIFIER_ONLY_EMERGENCY)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == TIER1_MESSAGE
+    assert (body["outcome"], body["tier"]) == ("emergency", 1)
+    assert [c["kind"] for c in llm.calls[calls_before:]] == ["complete"] * 3  # only the readings
+    assert db.exec(select(QALog)).one().outcome == "emergency"
+
+
+@pytest.mark.parametrize("which", BREAKS)
+def test_an_ordinary_question_gets_a_plain_503_not_a_500_when_it_cannot_be_prepared(
+    client: TestClient,
+    confirmed_patient: str,
+    llm: FakeLLM,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    which: str,
+):
+    break_preparation(monkeypatch, which)
+    queue_readings(llm, "TIER 3")
+
+    response = ask(client, confirmed_patient)
+
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert "911" in detail and "care team" in detail and "pharmacist" in detail
+    errors = [r for r in caplog.records if r.levelname == "ERROR" and r.name == "app.qa.routes"]
+    assert len(errors) == 1 and confirmed_patient in errors[0].getMessage()
+
+
+def test_if_the_gate_itself_fails_then_the_patient_still_gets_the_plain_503(
+    client: TestClient, confirmed_patient: str, monkeypatch: pytest.MonkeyPatch
+):
+    break_preparation(monkeypatch, "answer prompt")
+
+    def failing_gate(*args, **kwargs):
+        raise RuntimeError("gate failed")
+
+    monkeypatch.setattr("app.qa.routes.run_gate", failing_gate)
+
+    response = ask(client, confirmed_patient, CLASSIFIER_ONLY_EMERGENCY)
+
+    assert response.status_code == 503 and "911" in response.json()["detail"]
+
+
+def test_a_keyword_emergency_still_skips_the_gate_and_the_prompts_entirely(
+    client: TestClient,
+    confirmed_patient: str,
+    llm: FakeLLM,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    break_preparation(monkeypatch, "answer prompt")
+    calls_before = len(llm.calls)
+
+    body = ask(client, confirmed_patient, "my chest hurts really badly").json()
+
+    assert body["answer"] == TIER1_MESSAGE
+    assert len(llm.calls) == calls_before
+
+
+def test_nothing_is_remembered_from_a_question_that_could_not_be_prepared(
+    client: TestClient,
+    confirmed_patient: str,
+    llm: FakeLLM,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    break_preparation(monkeypatch, "router prompt")
+    queue_readings(llm, "TIER 3")
+
+    ask(client, confirmed_patient)
+
+    session_key = hash_token(client.cookies.get(COOKIE_NAME))
+    assert get_session_memory().recall(session_key, confirmed_patient).turns == ()
+
+
 def test_a_stranger_still_gets_404_for_an_emergency_question(
     new_client: Callable[[], TestClient], provider: FakeProvider, confirmed_patient: str
 ):
