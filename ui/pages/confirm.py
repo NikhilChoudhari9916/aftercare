@@ -16,6 +16,9 @@ from ui.content import (
     FLAGGED_CHIP,
     MEDICINE_FIX_TITLE,
     MEDICINE_FIX_WARNING,
+    MISSED_INTRO,
+    MISSED_TICK,
+    MISSED_TITLE,
     SECTION_ORDER,
     SECTION_TITLES,
     SELECT_FIELDS,
@@ -27,6 +30,7 @@ from ui.content import (
     item_headline,
     item_lines,
     medicine_facts,
+    missed_line_label,
     needs_close_look,
     quote_note,
 )
@@ -84,12 +88,18 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
     decisions: dict[str, str | None] = {item.id: None for item in draft.items}
     choices: dict[str, Decision] = {}
     editors: dict[str, dict[str, Any]] = {}
+    # With flagged lines, the patient must say they looked at them before confirming (ADR-0051).
+    looked = {"value": not draft.possible_missed_lines}
+
+    def tick(value: bool) -> None:
+        looked["value"] = value
+        refresh()
 
     def refresh() -> None:
         done = sum(1 for value in decisions.values() if value is not None)
         count.set_text(f"{done} of {total} checked")
         ring.set_value(done)
-        confirm.set_enabled(done == total)
+        confirm.set_enabled(done == total and looked["value"])
 
     def decide(item_id: str, card: ui.element, value: str | None) -> None:
         decisions[item_id] = value
@@ -118,7 +128,13 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
                 entry["data"] = changed
             payload.append(entry)
         try:
-            await backend.confirm_profile(token, patient_id, draft.version_id, payload)
+            await backend.confirm_profile(
+                token,
+                patient_id,
+                draft.version_id,
+                payload,
+                acknowledged_missed_lines=looked["value"],
+            )
         except Rejected as error:
             message.set_text(str(error))
             message.set_visibility(True)
@@ -158,6 +174,13 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
         warning = injection_warning([flag.page for flag in draft.injection_flags])
         if warning:
             alert(warning)
+        if draft.possible_missed_lines:
+            with ui.column().classes("ac-card w-full"):
+                ui.label(MISSED_TITLE).classes("ac-h2")
+                ui.label(MISSED_INTRO)
+                for line in draft.possible_missed_lines:
+                    ui.label(missed_line_label(line.page, line.excerpt)).classes("ac-small")
+                ui.checkbox(MISSED_TICK, on_change=lambda event: tick(event.value))
         if draft.discharge_date:
             ui.label(f"Discharge date: {draft.discharge_date}").classes("ac-small")
 

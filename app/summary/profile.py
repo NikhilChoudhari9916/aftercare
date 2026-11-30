@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.documents.changes import change_notices
+from app.extraction.missed_lines import MissedLine
 from app.extraction.schema import (
     ExtractedAlert,
     ExtractedAllergy,
@@ -15,7 +16,13 @@ from app.extraction.schema import (
     ExtractedPendingResult,
     ExtractedWarningSign,
 )
-from app.models import ProfileItem, ProfileStatus, ProfileVersion, RetrievalState
+from app.models import (
+    PossibleMissedLine,
+    ProfileItem,
+    ProfileStatus,
+    ProfileVersion,
+    RetrievalState,
+)
 
 
 class ConfirmedProfile(BaseModel):
@@ -34,6 +41,8 @@ class ConfirmedProfile(BaseModel):
     allergies: list[ExtractedAllergy] = []
     pending_results: list[ExtractedPendingResult] = []
     alerts: list[ExtractedAlert] = []
+    # Lines with a dose that were not extracted; shown on the Summary too (ADR-0051).
+    possible_missed_lines: list[MissedLine] = []
     # The database IDs of the medicines and follow-ups above, in the same order. The patient's
     # plan (reminder times, visit choices) is attached to these (ADR-0042).
     review_notices: list[str] = []
@@ -107,6 +116,17 @@ def load_confirmed_profile(db: Session, patient_id: str) -> ConfirmedProfile | N
         allergies=section("allergies"),
         pending_results=section("pending_results"),
         alerts=section("alerts"),
+        possible_missed_lines=[
+            MissedLine(page=line.page, excerpt=line.excerpt)
+            for line in db.exec(
+                select(PossibleMissedLine)
+                .where(
+                    PossibleMissedLine.patient_id == patient_id,
+                    PossibleMissedLine.profile_version_id == version.id,
+                )
+                .order_by(PossibleMissedLine.page)
+            ).all()
+        ],
         medicine_ids=ids("medicines"),
         follow_up_ids=ids("follow_ups"),
     )

@@ -5,7 +5,13 @@ from ui.api_client import BackendUnavailable, NotSignedIn, SummaryMedicine
 from ui.backend import backend, session_token
 from ui.components.basics import button, chip
 from ui.components.shell import app_shell
-from ui.content import confirmed_note, medicine_card_chip
+from ui.content import (
+    MISSED_SUMMARY_INTRO,
+    MISSED_SUMMARY_TITLE,
+    confirmed_note,
+    medicine_card_chip,
+    missed_line_label,
+)
 from ui.layout import show_not_confirmed, show_server_down, signed_in_member
 
 # The two sections where the papers say to get help carry a label in words, not just a color.
@@ -81,6 +87,13 @@ async def summary_page(request: Request) -> None:
                 ui.label(confirmed_note(summary.confirmed_at)).classes("ac-small")
             for index, medicine in enumerate(summary.medicines):
                 _medicine_card(index, medicine)
+
+        if summary.possible_missed_lines:
+            with ui.column().classes("ac-card fade-up"):
+                ui.label(MISSED_SUMMARY_TITLE).classes("ac-h2")
+                ui.label(MISSED_SUMMARY_INTRO)
+                for line in summary.possible_missed_lines:
+                    ui.label(missed_line_label(line.page, line.excerpt)).classes("ac-small")
 
         for index, section in enumerate(summary.sections):
             if section.key == "medicines" and summary.medicines:

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Iterator
 from typing import Any, TypedDict
 
@@ -7,10 +8,13 @@ from app.config import Settings
 from app.extraction.abbreviations import normalize_profile
 from app.extraction.extractor import extract_profile
 from app.extraction.injection_scan import InjectionFlag, scan_for_instructions
+from app.extraction.missed_lines import MissedLine, find_missed_lines
 from app.extraction.quote_check import QuoteFinding, check_quotes, correct_pages, unmatched
 from app.extraction.schema import ExtractedProfile
 from app.ingestion.pdf_reader import PdfError, PdfPage, read_pdf
 from app.llm import LLM, LLMError, LLMRefused, LLMUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 class UploadState(TypedDict, total=False):
@@ -19,6 +23,7 @@ class UploadState(TypedDict, total=False):
     profile: ExtractedProfile
     findings: list[QuoteFinding]
     injection_flags: list[InjectionFlag]
+    missed_lines: list[MissedLine]
     feedback: str | None
     attempts: int
     error: str | None  # a PdfError code, or ai_unavailable, ai_refused, extraction_failed
@@ -31,6 +36,18 @@ def _feedback_for(findings: list[QuoteFinding]) -> str:
         "For each one, copy the exact words from the document, or leave the item out "
         "if the document does not say it."
     )
+
+
+def _missed_lines(pdf_bytes: bytes, profile: ExtractedProfile) -> list[MissedLine]:
+    """The warning about lines with a dose that were not extracted (ADR-0051).
+
+    A warning must never fail the upload, so an error here is logged and means no warning.
+    """
+    try:
+        return find_missed_lines(pdf_bytes, profile)
+    except Exception:
+        logger.exception("The check for missed medicine lines failed")
+        return []
 
 
 def build_upload_graph(llm: LLM, settings: Settings):
@@ -74,7 +91,8 @@ def build_upload_graph(llm: LLM, settings: Settings):
         }
 
     def normalize(state: UploadState) -> dict[str, Any]:
-        return {"profile": normalize_profile(state["profile"])}
+        profile = normalize_profile(state["profile"])
+        return {"profile": profile, "missed_lines": _missed_lines(state["pdf_bytes"], profile)}
 
     def after_ingest(state: UploadState) -> str:
         return END if state.get("error") else "extract"

@@ -417,6 +417,26 @@ def needs_close_look(quote_statuses: list[str]) -> str | None:
     return f"{count} {noun} a close look. We could not find the exact words in your papers."
 
 
+# --- lines with a dose that were not extracted (ADR-0051) ---
+
+MISSED_TITLE = "We may have missed something"
+MISSED_INTRO = (
+    "These lines in your papers mention a dose, but they are not in the list we found. "
+    "Please look at them in your papers. If one is a medicine, ask your pharmacist or your "
+    "care team about it. Then tick the box below to confirm."
+)
+MISSED_TICK = "I looked at these lines in my papers"
+MISSED_SUMMARY_TITLE = "Lines to double-check"
+MISSED_SUMMARY_INTRO = (
+    "When you confirmed your papers, these lines mentioned a dose but were not in your "
+    "medicine list. If one is a medicine, ask your pharmacist or your care team about it."
+)
+
+
+def missed_line_label(page: int, excerpt: str) -> str:
+    return f"Page {page}: “{excerpt}”"
+
+
 # --- the Summary page ---
 
 

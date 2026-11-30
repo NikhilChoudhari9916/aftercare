@@ -25,6 +25,23 @@ from tests.auth.helpers import FakeProvider, make_settings  # noqa: E402
 from tests.fakes import FakeLLM  # noqa: E402
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _read_each_test_pdf_once():
+    """Finding the tables in a PDF takes seconds, and many tests upload the same sample.
+
+    Only the tests remember a PDF's lines. The app itself keeps no patient text after the job.
+    """
+    from functools import lru_cache
+
+    from app.extraction import missed_lines
+
+    real = missed_lines.read_units
+    cached = lru_cache(maxsize=32)(lambda data: tuple(real(data)))
+    missed_lines.read_units = lambda data: list(cached(data))
+    yield
+    missed_lines.read_units = real
+
+
 @pytest.fixture(autouse=True)
 def _fresh_settings():
     get_settings.cache_clear()
