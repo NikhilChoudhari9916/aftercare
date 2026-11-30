@@ -352,6 +352,22 @@ class BackendClient:
             raise BackendUnavailable(f"status {response.status_code}")
         return self._parse(Schedule, response)
 
+    async def read_reminder_time(
+        self, session_token: str | None, patient_id: str, slot: str, text: str
+    ) -> str | None:
+        """A time such as "07:30" read from the patient's own words, or None (ADR-0057)."""
+        response = await self._send(
+            "POST",
+            f"/patients/{patient_id}/reminder-time",
+            session_token,
+            json={"slot": slot, "text": text},
+        )
+        if response.status_code in (403, 404, 422, 503):
+            raise Rejected(_rejection_message(response))
+        if response.status_code != 200:
+            raise BackendUnavailable(f"status {response.status_code}")
+        return response.json().get("time")
+
     async def ask(self, session_token: str | None, patient_id: str, question: str) -> Answer:
         """Ask one question about the confirmed papers. Owners and aides may both ask."""
         response = await self._send(

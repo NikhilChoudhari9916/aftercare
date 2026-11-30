@@ -18,13 +18,28 @@ from ui.backend import backend
 from ui.components.basics import alert, button, chip
 from ui.content import (
     BOOKED,
+    DIFFERENT_TIME,
+    FREE_MEDICINE_QUESTION,
     NOT_BOOKED,
     PLAN_INTRO,
     PLAN_SAVED,
+    SAME_AS_ABOVE,
+    SAME_VALUE,
     VISIT_KIND_NOTES,
+    WORDS_BUTTON,
+    WORDS_HINT,
+    WORDS_LABEL,
+    WORDS_NO_TIME,
+    WORDS_UNAVAILABLE,
+    DoseGroup,
     also_called,
     build_plan_payload,
+    clock_label,
+    dose_groups,
+    medicine_times_from_choices,
     medicine_title,
+    time_options,
+    time_question,
     times_note,
     visit_start_state,
     visit_when,
@@ -48,7 +63,9 @@ def _medicine_times(line: MedicineLine, boxes: dict[str, list[ui.input]]) -> Non
     boxes[line.item_id] = []
     fixed = line.times_needed
     with ui.column().classes("w-full gap-2 pt-3").style(SEPARATOR):
-        ui.label(medicine_title(line.name, line.dose)).classes("font-bold text-lg break-words")
+        ui.label(FREE_MEDICINE_QUESTION.format(title=medicine_title(line.name, line.dose))).classes(
+            "font-bold text-lg break-words"
+        )
         for detail in filter(None, [also_called(line.other_names), line.how_often or None]):
             ui.label(detail).classes("ac-small")
         ui.label(times_note(fixed)).classes("ac-small")
@@ -80,6 +97,77 @@ def _medicine_times(line: MedicineLine, boxes: dict[str, list[ui.input]]) -> Non
         for value in initial:
             add(value)
         add_button.set_visibility(fixed is None and len(initial) < MAX_TIMES)
+
+
+def _group_question(
+    group: DoseGroup, patient_id: str, token: str | None, getters: dict[tuple[str, int], object]
+) -> None:
+    """One question for one part of the day, with a dropdown and an optional "in your own words"."""
+    options = time_options(group.slot)
+    if len(group.spots) == 1 and group.spots[0].time not in options:
+        options = group.choices_for(group.spots[0])
+    with ui.column().classes("w-full gap-2 pt-3").style(SEPARATOR):
+        ui.label(time_question(group.slot)).classes("font-bold text-lg")
+        names = list(dict.fromkeys(spot.title for spot in group.spots))
+        ui.label(", ".join(names)).classes("ac-small")
+        initial = group.spots[0].time if len(group.spots) == 1 else group.default
+        main = ui.select(options, value=initial, label="Time").props("outlined").classes("w-full")
+
+        note = ui.label("").classes("ac-small").props('role="status"')
+        note.set_visibility(False)
+
+        async def read_words() -> None:
+            text = (words.value or "").strip()
+            if not text:
+                return
+            try:
+                found = await backend.read_reminder_time(token, patient_id, group.slot, text)
+            except NotSignedIn:
+                ui.navigate.to("/")
+                return
+            except (Rejected, BackendUnavailable):
+                note.set_text(WORDS_UNAVAILABLE)
+            else:
+                if found and found in main.options:
+                    main.set_value(found)
+                    note.set_text(
+                        f"I set this to {clock_label(found)}. Change it above if that is not right."
+                    )
+                else:
+                    note.set_text(WORDS_NO_TIME)
+            note.set_visibility(True)
+
+        with ui.row().classes("w-full items-start no-wrap gap-2"):
+            words = (
+                ui.input(WORDS_LABEL)
+                .props("outlined maxlength=200")
+                .classes("grow")
+                .on("keydown.enter", read_words)
+            )
+            ui.button(WORDS_BUTTON, color=None, on_click=read_words).props("flat no-caps").classes(
+                "ac-plan-small"
+            )
+        ui.label(WORDS_HINT).classes("ac-small")
+
+        overrides: dict[tuple[str, int], ui.select] = {}
+        if len(group.spots) > 1:
+            different = any(group.own_time(spot) for spot in group.spots)
+            with ui.expansion(DIFFERENT_TIME, icon="edit", value=different).classes(
+                "ac-fix w-full"
+            ):
+                for spot in group.spots:
+                    choices = {SAME_VALUE: SAME_AS_ABOVE, **group.choices_for(spot)}
+                    start = group.own_time(spot) or SAME_VALUE
+                    overrides[(spot.item_id, spot.dose_index)] = (
+                        ui.select(choices, value=start, label=spot.title)
+                        .props("outlined")
+                        .classes("w-full")
+                    )
+    for spot in group.spots:
+        key = (spot.item_id, spot.dose_index)
+        getters[key] = lambda k=key, m=main, o=overrides: (
+            o[k].value if k in o and o[k].value else m.value
+        )
 
 
 def _visit(line: FollowUpLine, states: dict[str, dict]) -> None:
@@ -118,15 +206,21 @@ def _visit(line: FollowUpLine, states: dict[str, dict]) -> None:
 def plan_form(schedule: Schedule, patient_id: str, token: str | None) -> None:
     medicine_boxes: dict[str, list[ui.input]] = {}
     visit_widgets: dict[str, dict] = {}
+    getters: dict[tuple[str, int], object] = {}
+    groups, open_lines = dose_groups(schedule.plan_medicines)
 
     async def save() -> None:
         save_button.set_enabled(False)
         message.set_visibility(False)
         payload = build_plan_payload(
-            {
-                item_id: [box.value or "" for box in boxes]
-                for item_id, boxes in medicine_boxes.items()
-            },
+            medicine_times_from_choices(
+                schedule.plan_medicines,
+                {key: getter() or "" for key, getter in getters.items()},
+                {
+                    item_id: [box.value or "" for box in boxes]
+                    for item_id, boxes in medicine_boxes.items()
+                },
+            ),
             {
                 item_id: {key: widget.value or "" for key, widget in widgets.items()}
                 for item_id, widgets in visit_widgets.items()
@@ -155,7 +249,9 @@ def plan_form(schedule: Schedule, patient_id: str, token: str | None) -> None:
 
         if schedule.plan_medicines:
             ui.label("When you take your medicines").classes("font-bold text-lg")
-            for line in schedule.plan_medicines:
+            for group in groups:
+                _group_question(group, patient_id, token, getters)
+            for line in open_lines:
                 _medicine_times(line, medicine_boxes)
         if schedule.follow_ups:
             ui.label("Your visits and tests").classes("font-bold text-lg pt-3")

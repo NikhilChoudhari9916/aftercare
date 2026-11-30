@@ -30,6 +30,7 @@ _PURPOSE_BY_SCHEMA = {
     "ExtractionResult": "upload_extract",
     "Route": "router",
     "GroundingVerdict": "support_check",
+    "TimeGuess": "reminder_time",
 }
 
 

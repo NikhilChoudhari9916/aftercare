@@ -2,14 +2,19 @@ from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 
-from app.auth.dependencies import DbSession, require_access
+from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
+from app.documents.deps import get_llm_or_503
+from app.llm import LLM
 from app.models import PatientAccess, Role
 from app.summary.calendar_export import TitleStyle, build_ics
 from app.summary.plan import PlanError, PlanIn, load_plan, save_plan, validate_plan
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
-from app.summary.schedule import Schedule, build_schedule
+from app.summary.reminder_time import interpret_time
+from app.summary.schedule import Schedule, Slot, build_schedule
 from app.summary.summary import Summary, build_summary
+from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
 
@@ -47,6 +52,39 @@ def put_plan(patient_id: str, plan: PlanIn, _access: OwnerOnly, db: DbSession) -
         raise HTTPException(status_code=422, detail=str(error)) from error
     save_plan(db, patient_id, profile, checked)
     return build_schedule(profile, checked, date.today())
+
+
+class ReminderTimeIn(BaseModel):
+    slot: Slot
+    text: str = Field(min_length=1)
+
+
+class ReminderTimeOut(BaseModel):
+    time: str | None  # a dropdown option such as "07:30", or None when the words gave no time
+
+
+@router.post("/patients/{patient_id}/reminder-time", response_model=ReminderTimeOut)
+def read_reminder_time(
+    patient_id: str,
+    body: ReminderTimeIn,
+    _access: OwnerOnly,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+    llm: Annotated[LLM, Depends(get_llm_or_503)],
+) -> ReminderTimeOut:
+    """Read a time from the patient's own words (ADR-0057). It only proposes: nothing is saved.
+
+    The patient sees the time in the dropdown and confirms it with Save, and plain code checks it
+    again when the plan is saved."""
+    text = body.text.strip()
+    if not text or len(text) > settings.reminder_time_max_chars:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Please keep it under {settings.reminder_time_max_chars} characters.",
+        )
+    metered = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
+    return ReminderTimeOut(time=interpret_time(metered, settings, body.slot, text))
 
 
 @router.get("/patients/{patient_id}/schedule.ics")
