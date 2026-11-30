@@ -7,7 +7,11 @@ from langgraph.graph import END, START, StateGraph
 from app.config import Settings
 from app.extraction.abbreviations import normalize_profile
 from app.extraction.extractor import extract_profile
-from app.extraction.injection_scan import InjectionFlag, scan_for_instructions
+from app.extraction.injection_scan import (
+    InjectionFlag,
+    drop_injected_items,
+    scan_for_instructions,
+)
 from app.extraction.missed_lines import MissedLine, find_missed_lines
 from app.extraction.quote_check import QuoteFinding, check_quotes, correct_pages, unmatched
 from app.extraction.schema import ExtractedProfile
@@ -81,8 +85,10 @@ def build_upload_graph(llm: LLM, settings: Settings):
         return {"profile": profile, "attempts": state.get("attempts", 0) + 1}
 
     def check(state: UploadState) -> dict[str, Any]:
-        findings = check_quotes(state["profile"], state["pages"])
-        profile = correct_pages(state["profile"], findings)
+        # Before the quote check, so the positions in `findings` still match the saved items.
+        extracted = drop_injected_items(state["profile"], state.get("injection_flags", []))
+        findings = check_quotes(extracted, state["pages"])
+        profile = correct_pages(extracted, findings)
         bad = unmatched(findings)
         return {
             "profile": profile,

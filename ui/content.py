@@ -201,15 +201,23 @@ def quote_note(quote_status: str) -> str | None:
     return NOT_FOUND_WARNING if quote_status == "not_found" else None
 
 
-def injection_warning(pages: list[int]) -> str | None:
-    """Text in the papers that talks to a computer program instead of to the patient."""
-    if not pages:
+INJECTION_HEADLINE = (
+    "Some lines in your papers look like instructions to a computer program, not to you. "
+    "AfterCare ignores them: they are left out of everything it searches, reads and answers "
+    "from. Please look at them in your papers."
+)
+
+
+def injection_notice(flags: Sequence) -> tuple[str, list[str]] | None:
+    """The headline and one line for each flagged line (page and words), or None."""
+    shown = list(dict.fromkeys((flag.page, flag.excerpt) for flag in flags))
+    if not shown:
         return None
-    where = ", ".join(str(page) for page in sorted(set(pages)))
-    return (
-        f"Page {where} of your papers has text that looks like instructions to a computer "
-        "program, not to you. AfterCare ignores it. Please check that page carefully."
-    )
+    lines = [
+        f"Page {page}: \u201c{excerpt}\u201d" if excerpt else f"Page {page}"
+        for page, excerpt in sorted(shown)
+    ]
+    return INJECTION_HEADLINE, lines
 
 
 def apply_edits(data: dict, edits: dict[str, str]) -> dict | None:

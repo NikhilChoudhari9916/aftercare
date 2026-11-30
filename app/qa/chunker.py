@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.extraction.injection_scan import drop_injected_lines
 from app.summary.profile import ConfirmedProfile
 
 MAX_CHUNK_CHARS = 700  # about a paragraph; long sections are split at a line
@@ -34,7 +35,10 @@ def chunk_pages(pages: Sequence[PageText]) -> list[RawChunk]:
     repeated = _repeated_lines(pages)
     chunks: list[RawChunk] = []
     for page in pages:
-        lines = [line for line in _lines(page.text) if _normal(line) not in repeated]
+        # An instruction line is left out, so it can never be searched or shown to the model.
+        lines = [
+            line for line in drop_injected_lines(_lines(page.text)) if _normal(line) not in repeated
+        ]
         chunks.extend(_chunk_page(page.number, lines))
     return chunks
 

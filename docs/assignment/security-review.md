@@ -22,7 +22,7 @@ I found **1 high, 5 medium, 5 low and 3 info** items. The high one is a rule fro
 | ID | Sev | Status | Title |
 |---|---|---|---|
 | F1 | **High** | Fixed, 2026-11-21 | Removed or edited paperwork stays searchable and citable |
-| F2 | Medium | Still open | An injected document line is flagged but still indexed, and the validators pass it |
+| F2 | Medium | Fixed (the stricter validator rule not built) | An injected document line is flagged but still indexed, and the validators pass it |
 | F3 | Medium | Fixed | Some paths reach a patient with no gate: unconfirmed papers, over 500 characters, pre-graph errors |
 | F4 | Medium | Fixed in this PR | Tier 2 failures end in the pharmacist fallback, not the care-team line |
 | F5 | Medium | Still open | Follow-up buttons bypass the validators |
@@ -69,7 +69,7 @@ I found **1 high, 5 medium, 5 low and 3 info** items. The high one is a rule fro
 No prompt or model was changed. These checks do not establish live model quality or resolve the other open findings.
 
 **F2, Medium. Indirect injection from an uploaded document.**
-- **Status:** Still open. `upload_graph.py:53` still only records `injection_flags`, `ui/pages/confirm.py:153` only shows a warning, and `index.py:27` indexes every page chunk. `_check_advice` (`validators.py:404`) and `_check_uncited` (`validators.py:218`) are unchanged. No test covers it.
+- **Status:** Fixed (ADR-0053). The chunker leaves every flagged line out of the search text (`drop_injected_lines`), so no chunk and no retrieved source holds one and the neighbouring real text stays searchable. An extracted item whose quote is a flagged line is dropped before the quote check (`drop_injected_items`). The scan now also finds an instruction wrapped over two lines. The confirmation screen lists each flagged line (page and words) and says AfterCare ignores it. Retrieval's refusal to release such a chunk stays as a second layer. Proven by `tests/extraction/test_injection_handling.py`, including `test_a_flagged_line_is_never_searchable_after_confirming` (real upload, confirm and search). **Not built:** the stricter rule of rejecting an attributed stop, skip or double instruction in the output validators, because it touches safety code and needs a team decision. **Limits:** the scan knows five kinds of instruction; a paraphrase it does not know, or an instruction wrapped over three lines or more, is not caught. The text below describes the code before the fix.
 - **Where:** `app/agents/upload_graph.py:53`, `ui/pages/confirm.py:153`, `app/qa/index.py:27`, `app/qa/validators.py:218,404`.
 - **What:** The upload scan only produces a warning on the confirm page. Flagged lines are still indexed. Retrieved text goes to the model in a `tool_result` (not the system prompt), which is the right place for it.
 - **Impact:**
@@ -203,9 +203,9 @@ No prompt or model was changed. These checks do not establish live model quality
 
 ## What I'd do first
 
-Fixed since this report was written: F3, F4, F7, F8, F11, and F9 for logout. F10 is partly fixed.
+Fixed since this report was written: F2, F3, F4, F7, F8, F11, and F9 for logout. F10 is partly fixed.
 
 1. F1 is now fixed; preserve its regression tests and the conservative legacy-index rebuild.
 2. F6: it protects cost and availability.
-3. F2 and F5: they need a team decision about what the validators may trust.
+3. F5 needs a team decision about what the validators may trust. (F2 is fixed; the stricter validator rule it mentioned is not built.)
 4. The open parts of earlier fixes: F9 on revoke and patient delete (when those routes exist), and F10 (Tier 3 messages routed to a fixed reply).
