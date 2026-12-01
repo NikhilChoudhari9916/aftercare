@@ -14,6 +14,7 @@ from app.agents.question_graph import (
 from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.memory.session import Recall, Turn
 from app.prompts import load_prompt
+from app.qa.grounding import CLARIFY_MEDICINE
 from app.qa.profile_text import render_profile_text
 from app.qa.prompts import load_answer_prompt
 from app.qa.validators import fallback_message
@@ -591,3 +592,38 @@ def test_a_spent_time_budget_cannot_start_an_additional_paid_paper_review():
         for call in llm.calls
         if call.get("schema")
     )
+
+
+# --- a vague question from a patient who needs the care team (eval case D2) ---
+
+
+def test_a_vague_care_team_question_still_leads_with_the_contacts_name_and_number():
+    # "is it ok to skip one dose" names no medicine, so the app asks which one. It is also Tier 2,
+    # so the patient must first be told who to call and on what number (CLAUDE.md section 5).
+    deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
+    contact = deps.profile.care_team[0]
+
+    result = run_question(deps, "is it ok to skip one dose")
+
+    assert result.task == "CLARIFY"
+    lead = care_team_line(contact.name, contact.phone, contact.hours)
+    assert result.reply == f"{lead}\n\n{CLARIFY_MEDICINE}"
+    assert contact.phone in result.reply
+    assert len(agent_calls(deps.llm)) == 0  # no model call: it only asks which medicine
+
+
+def test_a_vague_care_team_question_with_no_contact_on_file_keeps_the_generic_line():
+    deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
+    deps = replace(deps, profile=deps.profile.model_copy(update={"care_team": []}))
+
+    result = run_question(deps, "is it ok to skip one dose")
+
+    assert result.reply == f"{NO_CARE_TEAM_LINE}\n\n{CLARIFY_MEDICINE}"
+
+
+def test_a_vague_ordinary_question_gets_no_care_team_line():
+    deps = make_deps(scripted(), tier=Tier.GENERAL)
+
+    result = run_question(deps, "when do I take it")
+
+    assert result.reply == CLARIFY_MEDICINE

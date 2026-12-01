@@ -178,15 +178,20 @@ def _care_contact(profile: ConfirmedProfile) -> ExtractedContact | None:
     return with_phone[0] if with_phone else None
 
 
+def _care_team_lead(profile: ConfirmedProfile) -> str:
+    """The line a Tier 2 reply starts with: who to call, with their number, from the papers."""
+    contact = _care_contact(profile)
+    if contact is None:
+        return care_team_line(None, None)
+    return care_team_line(contact.name, contact.phone, contact.hours)
+
+
 def _fallback_reply(profile: ConfirmedProfile, tier: Tier) -> str:
     """The safe fallback. A Tier 2 patient is also told, first, who on their care team to call."""
     text = fallback_message(profile)
     if tier != Tier.CARE_TEAM:
         return text
-    contact = _care_contact(profile)
-    if contact is None:
-        return f"{care_team_line(None, None)} {text}"
-    return f"{care_team_line(contact.name, contact.phone, contact.hours)} {text}"
+    return f"{_care_team_lead(profile)} {text}"
 
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
@@ -296,7 +301,7 @@ def build_question_graph(deps: QuestionDeps):
     def clarify_reference(state: QuestionState) -> dict[str, Any]:
         reply = CLARIFY_MEDICINE
         if state["tier"] == Tier.CARE_TEAM:
-            reply = f"{care_team_line(None, None)}\n\n{reply}"
+            reply = f"{_care_team_lead(deps.profile)}\n\n{reply}"
         return {
             "outcome": "answered",
             "route": "CLARIFY",
