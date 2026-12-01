@@ -310,3 +310,11 @@ def test_an_emergency_still_gets_only_the_fixed_911_words(client, confirmed_pati
 def test_the_lookup_can_be_switched_off_and_on():
     assert build_openfda_client(make_settings(fda_label_lookup=False)) is None
     assert build_openfda_client(make_settings(fda_label_lookup=True)) is not None
+
+
+def test_a_tier_2_purpose_reply_leads_with_the_care_team_contact_it_is_given():
+    lead = "Please call Cardiology nurse line at (555) 010-0142."
+
+    text, _ = answer_purpose("furosemide", None, label(), "L1", Tier.CARE_TEAM, lead=lead)
+
+    assert text.startswith(lead)

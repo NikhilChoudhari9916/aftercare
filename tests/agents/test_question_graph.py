@@ -14,6 +14,7 @@ from app.agents.question_graph import (
 from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.memory.session import Recall, Turn
 from app.prompts import load_prompt
+from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE
 from app.qa.profile_text import render_profile_text
 from app.qa.prompts import load_answer_prompt
@@ -189,7 +190,9 @@ def test_a_symptom_goes_to_the_agent_whatever_the_router_said():
     assert result.task == "MEDICINE"
     assert result.outcome == "answered"
     assert result.reply.startswith("<analysis>") is False
-    assert result.reply.startswith(NO_CARE_TEAM_LINE)
+    assert result.reply.startswith(
+        care_team_lead(deps.profile)
+    )  # the contact, not the generic line
     assert D4 in result.reply
 
 
@@ -627,3 +630,31 @@ def test_a_vague_ordinary_question_gets_no_care_team_line():
     result = run_question(deps, "when do I take it")
 
     assert result.reply == CLARIFY_MEDICINE
+
+
+# --- every reply that code writes for a Tier 2 patient leads with the contact (CLAUDE.md §5) ---
+
+
+def test_the_changes_need_checking_reply_leads_with_the_contact_for_a_tier_2_patient():
+    deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
+    deps = replace(
+        deps, profile=deps.profile.model_copy(update={"review_notices": ["Dose was edited."]})
+    )
+
+    result = run_question(deps, "my ankles are swollen")
+
+    assert result.outcome == "conflict"
+    assert result.reply.startswith(care_team_lead(deps.profile))
+    assert "Dose was edited." in result.reply
+    assert NO_CARE_TEAM_LINE not in result.reply
+
+
+def test_a_blocked_model_answer_for_a_tier_2_patient_leads_with_the_contact():
+    # The model cites a source that was never retrieved, so the last gate blocks the answer.
+    llm = scripted(routes=[route()], replies=[use_tool(), say(BAD), say(BAD)])
+    deps = make_deps(llm, tier=Tier.CARE_TEAM)
+
+    result = run_question(deps, "my ankles are swollen")
+
+    assert result.reply.startswith(care_team_lead(deps.profile))
+    assert NO_CARE_TEAM_LINE not in result.reply

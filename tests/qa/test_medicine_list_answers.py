@@ -264,3 +264,15 @@ def test_a_medicine_list_reply_keeps_the_tier_2_care_instruction():
 
     assert reply.startswith(NO_CARE_TEAM_LINE)
     assert "**lisinopril** — marked **CONTINUE**. [D2001]" in reply
+
+
+def test_a_medicine_list_reply_leads_with_the_care_team_contact_it_is_given():
+    from app.qa.medicine_answers import answer_medicine_list
+    from app.safety.rules import Tier
+    from app.tools.paper_medicines import MedicineEntries
+
+    lead = "Please call Cardiology nurse line at (555) 010-0142."
+
+    reply = answer_medicine_list(MedicineEntries(passages=[]), "new", Tier.CARE_TEAM, lead=lead)
+
+    assert reply.startswith(lead)

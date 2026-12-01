@@ -34,10 +34,12 @@ def medicine_question(question: str) -> MedicineQuestion | None:
     return None
 
 
-def answer_medicine_list(entries: MedicineEntries, intent: MedicineQuestion, tier: Tier) -> str:
+def answer_medicine_list(
+    entries: MedicineEntries, intent: MedicineQuestion, tier: Tier, lead: str = NO_CARE_TEAM_LINE
+) -> str:
     lines = []
     if tier == Tier.CARE_TEAM:
-        lines.append(NO_CARE_TEAM_LINE)
+        lines.append(lead)
     if intent == "new":
         selected = [e for e in entries.passages if e.status == "NEW"]
         if not selected:

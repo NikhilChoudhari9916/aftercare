@@ -81,9 +81,10 @@ def answer_purpose(
     label: LabelText | None,
     label_id: str | None,
     tier: Tier,
+    lead: str = NO_CARE_TEAM_LINE,
 ) -> tuple[str, list[str]]:
     """The reply and the source IDs it cites. The papers win over the label."""
-    lines = [NO_CARE_TEAM_LINE] if tier == Tier.CARE_TEAM else []
+    lines = [lead] if tier == Tier.CARE_TEAM else []
     if entry is not None and entry.purpose_quote:
         lines.append(f"Original words from your papers about {medicine}:")
         lines.append(f"“{entry.purpose_quote}” [{entry.id}]")

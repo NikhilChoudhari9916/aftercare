@@ -30,10 +30,10 @@ from pydantic import BaseModel
 
 from app.config import Settings
 from app.enrichment.openfda import LabelText
-from app.extraction.schema import ExtractedContact
 from app.llm import LLM, LLMError, LLMResponse
 from app.memory.session import Recall
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
+from app.qa.care_lead import care_team_lead
 from app.qa.excerpts import Evidence, release_answer, release_excerpts
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_FOLLOWUPS, check_paper_support
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
@@ -43,7 +43,7 @@ from app.qa.references import REFERENCE, resolve_reference
 from app.qa.sources import PAPERS, SourceBook
 from app.qa.validators import Check, Failure, ValidationResult, fallback_message, validate_answer
 from app.safety.gate import GateResult
-from app.safety.messages import TIER1_MESSAGE, care_team_line
+from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 from app.tools.label_tools import SEARCH_FDA_LABEL
@@ -169,29 +169,12 @@ def _defang(text: str) -> str:
     return text.replace("<", "＜").replace(">", "＞")
 
 
-def _care_contact(profile: ConfirmedProfile) -> ExtractedContact | None:
-    """The care team contact to lead with: one with a phone, and not the pharmacist if possible."""
-    with_phone = [contact for contact in profile.care_team if contact.phone]
-    for contact in with_phone:
-        if "pharmac" not in contact.name.casefold():
-            return contact
-    return with_phone[0] if with_phone else None
-
-
-def _care_team_lead(profile: ConfirmedProfile) -> str:
-    """The line a Tier 2 reply starts with: who to call, with their number, from the papers."""
-    contact = _care_contact(profile)
-    if contact is None:
-        return care_team_line(None, None)
-    return care_team_line(contact.name, contact.phone, contact.hours)
-
-
 def _fallback_reply(profile: ConfirmedProfile, tier: Tier) -> str:
     """The safe fallback. A Tier 2 patient is also told, first, who on their care team to call."""
     text = fallback_message(profile)
     if tier != Tier.CARE_TEAM:
         return text
-    return f"{_care_team_lead(profile)} {text}"
+    return f"{care_team_lead(profile)} {text}"
 
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
@@ -258,7 +241,7 @@ def build_question_graph(deps: QuestionDeps):
     def document_changes(state: QuestionState) -> dict[str, Any]:
         text = "Changes need checking.\n\n" + "\n\n".join(deps.profile.review_notices)
         if state["tier"] == Tier.CARE_TEAM:
-            text = f"{care_team_line(None, None)}\n\n{text}"
+            text = f"{care_team_lead(deps.profile)}\n\n{text}"
         return {
             "outcome": "conflict",
             "route": "NONE",
@@ -301,7 +284,7 @@ def build_question_graph(deps: QuestionDeps):
     def clarify_reference(state: QuestionState) -> dict[str, Any]:
         reply = CLARIFY_MEDICINE
         if state["tier"] == Tier.CARE_TEAM:
-            reply = f"{_care_team_lead(deps.profile)}\n\n{reply}"
+            reply = f"{care_team_lead(deps.profile)}\n\n{reply}"
         return {
             "outcome": "answered",
             "route": "CLARIFY",
@@ -325,7 +308,9 @@ def build_question_graph(deps: QuestionDeps):
         return {
             "outcome": "answered",
             "route": "PAPER_LIST",
-            "reply": answer_medicine_list(entries, intent, state["tier"]),
+            "reply": answer_medicine_list(
+                entries, intent, state["tier"], lead=care_team_lead(deps.profile)
+            ),
             "followups": [],
             "cited": [
                 e.id
@@ -373,7 +358,9 @@ def build_question_graph(deps: QuestionDeps):
                 )
                 label_id = found["data"].get("id")
 
-        reply, cited = answer_purpose(medicine, entry, label, label_id, state["tier"])
+        reply, cited = answer_purpose(
+            medicine, entry, label, label_id, state["tier"], lead=care_team_lead(deps.profile)
+        )
         return {
             "outcome": "answered",
             "route": "LABEL_PURPOSE",

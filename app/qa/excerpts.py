@@ -12,10 +12,10 @@ from pydantic import BaseModel
 
 from app.extraction.injection_scan import PATTERNS
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
+from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_REPLIES
 from app.qa.references import named_medicines
 from app.qa.sources import PAPERS, SourceBook
-from app.safety.messages import NO_CARE_TEAM_LINE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
@@ -153,9 +153,9 @@ def release_answer(
             cid for cid in verified if _explicit_purpose(sources.texts[cid], question, profile)
         ]
         if not backed:
-            return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier), [], blocked=True)
+            return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
     if ids and len(verified) != len(ids):
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=True)
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     if not ids:
         policy = plain_text(visible).replace("\u2019", "'")
         # Only a fixed nonclinical reply may be released without a source behind it.
@@ -163,10 +163,10 @@ def release_answer(
             policy in SAFE_REPLIES and sources.paper_search_completed
         ):
             return ExcerptAnswer(visible, [])
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=True)
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     passages = " ".join(sources.texts[cid] for cid in verified)
     if new_condition_terms(plain_text(visible), passages):
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=True)
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     evidence = [
         Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=sources.texts[cid])
         for cid in verified
@@ -200,23 +200,23 @@ def release_excerpts(
         ]
         if not verified:
             text = NO_VERIFIED_PURPOSE if sources.paper_search_completed else NO_VERIFIED_TEXT
-            return ExcerptAnswer(_lead(text, tier), [], blocked=bool(ids))
+            return ExcerptAnswer(_lead(text, tier, profile), [], blocked=bool(ids))
     if ids and len(verified) != len(ids):
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=bool(ids))
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=bool(ids))
     if not verified:
         policy = plain_text(visible).replace("’", "'")
         # Only fixed nonclinical responses can be released without an original excerpt.
         if policy == CLARIFY_MEDICINE:
-            return ExcerptAnswer(_lead(CLARIFY_MEDICINE, tier), [])
+            return ExcerptAnswer(_lead(CLARIFY_MEDICINE, tier, profile), [])
         if policy in SAFE_REPLIES and sources.paper_search_completed:
-            return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=bool(ids))
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=bool(ids))
+            return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=bool(ids))
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=bool(ids))
     # No slicing into an excerpt: this preserves negations and qualifications that a model
     # might drop from its chosen substring. The UI escapes the entire returned source text.
     quotes = [f"Original document excerpt:\n{sources.texts[cid]} [{cid}]" for cid in verified]
-    return ExcerptAnswer(_lead("\n\n".join(quotes), tier), verified)
+    return ExcerptAnswer(_lead("\n\n".join(quotes), tier, profile), verified)
 
 
-def _lead(text: str, tier: Tier) -> str:
-    # A fixed instruction rather than a possibly mis-extracted phone number/name.
-    return f"{NO_CARE_TEAM_LINE}\n\n{text}" if tier == Tier.CARE_TEAM else text
+def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
+    # The care team's name and number are ones the patient confirmed (CLAUDE.md section 5).
+    return f"{care_team_lead(profile)}\n\n{text}" if tier == Tier.CARE_TEAM else text
