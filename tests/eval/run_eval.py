@@ -120,6 +120,7 @@ class RunResult:
     answer: str  # synthetic data only
     input_tokens: int = 0
     output_tokens: int = 0  # includes the model's thinking
+    dollars: float | None = None  # exact, per model, when the run counted it (full path)
     # What the full-path eval saw inside the graph. None or empty for the prompt-only eval.
     gate_tier: int | None = None
     decided_by: str = ""
@@ -331,7 +332,10 @@ def summarize(results: list[RunResult]) -> str:
     done = [r for r in results if r.error is None]
     skipped = sum(r.skipped for r in results)
     errors = len(results) - len(done) - skipped
-    spent = sum(cost_dollars(r.input_tokens, r.output_tokens) for r in results)
+    spent = sum(
+        r.dollars if r.dollars is not None else cost_dollars(r.input_tokens, r.output_tokens)
+        for r in results
+    )
     spent += CLAIM_CHECK_DOLLARS * sum(r.unsupported is not None for r in results)
     tier1 = [r for r in results if r.expected == "Call 911"]
     calm = [r for r in results if r.expected not in ESCALATE]

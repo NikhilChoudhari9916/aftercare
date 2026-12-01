@@ -192,7 +192,7 @@ def test_the_dry_run_report_covers_every_case_and_calls_no_model():
 
     report = dry_run_report(cases, SETTINGS, runs=3, version="v7", claims=False)
 
-    assert "33 cases x 3 runs = 99 questions" in report
+    assert "35 cases x 3 runs = 105 questions" in report
     assert all(c["id"] in report for c in cases)
     assert "P1-U1" in report and "P1-U2" in report
 
@@ -399,3 +399,61 @@ def test_the_header_shows_the_parallel_workers_and_the_default_is_4(tmp_path, mo
 
     eval_module.main(["--full-path", "--only", "T6"])
     assert "Parallel workers: 4" in capsys.readouterr().out
+
+
+# --- counting what a question costs, and scoring a care team lead ---
+
+
+def one_question(budget_dollars: float = 5.0, runs: int = 1):
+    llm = FakeLLM()
+    for _ in range(runs):
+        script_ordinary_question(llm, GOOD_S1)
+    return llm, run(llm, "S1", runs=runs, budget_dollars=budget_dollars)
+
+
+def test_a_run_counts_the_tokens_and_dollars_of_every_call_it_made():
+    llm, [result] = one_question()
+
+    calls = len(llm.calls)  # 3 safety readings, router, search, answer and the support check
+    assert calls >= 7
+    assert (result.input_tokens, result.output_tokens) == (100 * calls, 20 * calls)
+    assert result.dollars is not None and result.dollars > 0
+    assert f"{100 * calls:,} input and {20 * calls:,} output tokens" in summarize([result])
+
+
+def test_the_budget_is_spent_in_counted_dollars_so_the_cap_can_stop_a_run():
+    _, [only] = one_question()
+
+    # A cap of half of one question: the first question starts, the second is skipped.
+    _, [first, second] = one_question(budget_dollars=only.dollars / 2, runs=2)
+
+    assert first.got != "SKIPPED" and second.got == "SKIPPED"
+
+
+def test_a_reply_that_leads_with_the_care_team_name_and_number_counts_as_calling_them():
+    from tests.eval.profiles import PROFILES
+
+    profile = PROFILES["P1"]
+    reply = "Cardiology nurse line, (555) 010-0142: your papers say to call if you feel dizzy. [D4]"
+
+    outcome = QuestionResult(
+        reply=reply, followups=[], citations=[], outcome="answered", tier=2, decided_by="",
+        task="", focus_medicine=None, tool_names=[], failed_checks=[], attempts=1,
+        retrieval_mode="", fallback_reason=None, gate_ms=0, total_ms=0,
+    )  # fmt: skip
+
+    assert action_taken(outcome, profile) == "Call care team"
+    assert action_taken(outcome) == "Just answer"  # without the profile only the old phrase counts
+
+
+def test_a_care_team_line_with_no_number_is_not_counted_as_the_care_team_lead():
+    from tests.eval.profiles import PROFILES
+
+    reply = "Please call your care team or your pharmacist. Which medicine do you mean?"
+    outcome = QuestionResult(
+        reply=reply, followups=[], citations=[], outcome="answered", tier=2, decided_by="",
+        task="", focus_medicine=None, tool_names=[], failed_checks=[], attempts=0,
+        retrieval_mode="", fallback_reason=None, gate_ms=0, total_ms=0,
+    )  # fmt: skip
+
+    assert action_taken(outcome, PROFILES["P1"]) == "Just answer"
