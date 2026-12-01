@@ -16,7 +16,7 @@ from ui.content import (
     medicine_card_chip,
     missed_line_label,
 )
-from ui.layout import show_not_confirmed, show_server_down, signed_in_member
+from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
 # The two sections where the papers say to get help carry a label in words, not just a color.
 SECTION_CHIPS = {
@@ -68,7 +68,7 @@ def _medicine_card(index: int, medicine: SummaryMedicine) -> None:
 
 @ui.page("/summary")
 async def summary_page(request: Request) -> None:
-    found = await signed_in_member(request)
+    found = await signed_in_owner(request)
     if found is None:
         return
     me, patient = found

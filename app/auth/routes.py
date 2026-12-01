@@ -51,6 +51,8 @@ class UserOut(BaseModel):
 class PatientRef(BaseModel):
     id: str
     role: Role
+    # The patient's own name, so an aide can see whose schedule they are looking at (ADR-0060).
+    owner_name: str = ""
 
 
 class MeResponse(BaseModel):
@@ -179,11 +181,19 @@ def me(user: CurrentUser, db: DbSession, response: Response) -> MeResponse:
             PatientAccess.user_id == user.id, PatientAccess.status == AccessStatus.ACTIVE
         )
     ).all()
-    patients = [
-        PatientRef(id=access.patient_id, role=access.role)
-        for access in accesses
-        if access.expires_at is None or access.expires_at > now
-    ]
+    patients = []
+    for access in accesses:
+        if access.expires_at is not None and access.expires_at <= now:
+            continue
+        patient = db.get(Patient, access.patient_id)
+        owner = db.get(User, patient.owner_user_id) if patient else None
+        patients.append(
+            PatientRef(
+                id=access.patient_id,
+                role=access.role,
+                owner_name=owner.display_name if owner else "",
+            )
+        )
     return MeResponse(
         user=UserOut(id=user.id, email=user.email, display_name=user.display_name),
         patients=patients,

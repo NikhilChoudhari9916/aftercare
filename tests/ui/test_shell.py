@@ -22,6 +22,7 @@ def test_a_patient_gets_every_page():
         "Schedule",
         "Recommendations",
         "Ask",
+        "People",
     ]
     assert [target for _, target in _links(person("OWNER"))] == [
         "/",
@@ -31,17 +32,13 @@ def test_a_patient_gets_every_page():
         "/schedule",
         "/recommendations",
         "/ask",
+        "/access",
     ]
 
 
-def test_an_aide_sees_only_the_pages_an_aide_may_read():
-    assert _links(person("AIDE")) == [
-        ("Home", "/"),
-        ("Summary", "/summary"),
-        ("Schedule", "/schedule"),
-        ("Recommendations", "/recommendations"),
-        ("Ask", "/ask"),
-    ]
+def test_a_person_who_only_helps_as_an_aide_gets_just_the_home_page_in_the_menu():
+    # An aide sees one schedule, reached from their home page (ADR-0060): nothing else to link to.
+    assert _links(person("AIDE")) == [("Home", "/")]
 
 
 def test_the_avatar_shows_the_first_letter_in_capitals():

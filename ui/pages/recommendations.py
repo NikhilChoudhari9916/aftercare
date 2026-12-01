@@ -17,12 +17,12 @@ from ui.content import (
     RECOMMENDATIONS_TITLE,
     recommendation_text,
 )
-from ui.layout import show_not_confirmed, show_server_down, signed_in_member
+from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
 
 @ui.page("/recommendations")
 async def recommendations_page(request: Request) -> None:
-    found = await signed_in_member(request)
+    found = await signed_in_owner(request)
     if found is None:
         return
     me, patient = found

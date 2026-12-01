@@ -5,14 +5,27 @@ from urllib.parse import urlsplit
 from fastapi import Request
 from nicegui import app, ui
 
-from ui.api_client import BackendUnavailable, Me
+from ui.api_client import BackendUnavailable, Me, NotSignedIn, Rejected
 from ui.backend import BACKEND_URL, backend, session_token
 from ui.components.art import preview_card
 from ui.components.basics import alert, button, chip, icon_bubble
 from ui.components.shell import app_shell
-from ui.content import HOW_IT_WORKS, describe_role, dev_sign_in_form, error_message, sign_in_url
+from ui.content import (
+    ACCEPT_BUTTON,
+    HELPING_NOTE,
+    HELPING_TITLE,
+    HOW_IT_WORKS,
+    PENDING_TITLE,
+    describe_role,
+    dev_sign_in_form,
+    error_message,
+    helps_with,
+    pending_invite_text,
+    sign_in_url,
+)
 from ui.layout import show_server_down
 from ui.pages import (  # noqa: F401  (importing registers the pages)
+    access,
     ask,
     confirm,
     recommendations,
@@ -69,7 +82,7 @@ async def home(request: Request, error: str | None = None) -> None:
         if me is None:
             signed_out(error)
         else:
-            signed_in(me)
+            await signed_in(me, session_token(request))
 
 
 def signed_out(error: str | None) -> None:
@@ -121,11 +134,13 @@ def signed_out(error: str | None) -> None:
                         chip("Coming soon", "NEUTRAL")
 
 
-def signed_in(me: Me) -> None:
+async def signed_in(me: Me, token: str | None) -> None:
     first_name = me.user.display_name.split(" ")[0]
     with ui.column().classes("gap-2 fade-up"):
         ui.label(f"Hello, {first_name}").classes("ac-title")
         ui.label(describe_role(me)).classes("ac-lead")
+    await invitations(token)
+    helping(me)
     is_owner = any(patient.role == "OWNER" for patient in me.patients)
     owner_actions = (
         ("upload_file", "Upload your papers", "Start with your discharge PDF", "/upload", False),
@@ -151,6 +166,54 @@ def signed_in(me: Me) -> None:
                     ui.label(text).classes("ac-small")
                 with ui.element("span").classes("ac-arrow"):
                     ui.icon("arrow_forward").classes("text-lg")
+
+
+async def invitations(token: str | None) -> None:
+    """Invitations to help someone as an aide, each with an Accept button (ADR-0060)."""
+    try:
+        pending = await backend.pending_invites(token)
+    except (NotSignedIn, BackendUnavailable):
+        return  # the home page still works without them
+    for invite in pending:
+        with ui.column().classes("ac-card fade-up w-full gap-2"):
+            ui.label(PENDING_TITLE).classes("ac-h2")
+            ui.label(pending_invite_text(invite.invited_by))
+            problem = alert("")
+            problem.set_visibility(False)
+
+            async def accept(invite_id: str = invite.id, problem: ui.label = problem) -> None:
+                try:
+                    patient_id = await backend.accept_invite(token, invite_id)
+                except Rejected as error:
+                    problem.set_text(str(error))
+                    problem.set_visibility(True)
+                except (NotSignedIn, BackendUnavailable):
+                    problem.set_text(
+                        "AfterCare can't reach its server right now. Please try again."
+                    )
+                    problem.set_visibility(True)
+                else:
+                    ui.navigate.to(f"/schedule?patient={patient_id}")
+
+            button(ACCEPT_BUTTON, on_click=accept, arrow=False)
+
+
+def helping(me: Me) -> None:
+    """The people this person helps as an aide, each linking to that person's schedule."""
+    helped = helps_with(me.patients)
+    if not helped:
+        return
+    with ui.column().classes("ac-card fade-up w-full gap-2"):
+        ui.label(HELPING_TITLE).classes("ac-h2")
+        ui.label(HELPING_NOTE).classes("ac-small")
+        for patient in helped:
+            name = patient.owner_name or "Someone"
+            button(
+                f"{name}'s schedule",
+                kind="soft",
+                arrow=False,
+                href=f"/schedule?patient={patient.id}",
+            )
 
 
 if __name__ in {"__main__", "__mp_main__"}:

@@ -298,6 +298,75 @@ NEEDS_LAST_DAY_NOTE = (
 )
 
 
+# --- people who can help (ADR-0060) ---
+
+ACCESS_TITLE = "People who can help you"
+ACCESS_LEAD = (
+    "An aide can see your medicine schedule and, if you choose, gets an email when AfterCare "
+    "thinks you may need help. They see nothing else: not your summary, questions or papers."
+)
+ACCESS_SAME_LOGIN = (
+    "Anyone who signs in with your own Google account is treated as you. Your aide uses their own."
+)
+INVITE_HOW = (
+    "AfterCare does not email the invitation. Tell your aide yourself. They sign in with the "
+    "Google address you enter here, and the invitation shows on their home page. Use the exact "
+    "address they sign in with."
+)
+INVITE_LABEL = "Their Google email address"
+INVITE_BUTTON = "Invite"
+INVITE_SENT = "Invited. Tell them to sign in and accept."
+ALERTS_EXPLAINER = (
+    "An alert is a short email with no health details: it says you may need help and to call or "
+    "check on you. You always see the 911 or care team message first."
+)
+ALERT_EMERGENCY_LABEL = "Email them if I may be having an emergency"
+ALERT_CARE_TEAM_LABEL = "Also email them when I need my care team soon (more emails)"
+TEST_BUTTON = "Send a test email"
+TEST_SENT = "Test email sent. Ask them to check their inbox and spam folder."
+TEST_FAILED = "The email could not be sent. Check the email settings, then try again."
+REMOVE_AIDE = "Remove access"
+CANCEL_INVITE = "Cancel invitation"
+NO_AIDES = "Nobody can see your schedule yet."
+PENDING_TITLE = "You have been invited"
+ACCEPT_BUTTON = "Accept"
+HELPING_TITLE = "People you help"
+HELPING_NOTE = "You can see their schedule. You will get an email if they choose to share alerts."
+
+
+def pending_invite_text(invited_by: str) -> str:
+    return f"{invited_by} invited you to see their medicine schedule as an aide."
+
+
+def aide_banner(owner_name: str) -> str:
+    who = f"{owner_name}'s" if owner_name else "this person's"
+    return f"You are viewing {who} schedule as an aide. You can see it, but not change it."
+
+
+def alerts_summary(tier1: bool, tier2: bool) -> str:
+    if tier1 and tier2:
+        return "Emergencies and care team questions"
+    if tier1:
+        return "Emergencies only"
+    if tier2:
+        return "Care team questions only"
+    return "No alerts"
+
+
+def expires_note(expires_at: str) -> str:
+    """ "Expires Dec 7" from the backend's timestamp, or nothing if it cannot be read."""
+    try:
+        day = date.fromisoformat(expires_at[:10])
+    except ValueError:
+        return ""
+    return f"Expires {day.strftime('%b')} {day.day}"
+
+
+def helps_with(patients: Sequence) -> list:
+    """The patients this person helps as an aide, in the order the backend gave them."""
+    return [patient for patient in patients if patient.role == "AIDE"]
+
+
 def visit_when(when: str, with_whom: str | None) -> str:
     return f"{when}, with {with_whom}" if with_whom else when
 

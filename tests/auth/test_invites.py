@@ -48,6 +48,14 @@ def aide_client(
     return make
 
 
+def helps(aide: TestClient, patient_id: str) -> bool:
+    """Is this person an aide of the patient, and does the app tell them whose schedule it is?"""
+    for entry in aide.get("/me").json()["patients"]:
+        if entry["id"] == patient_id and entry["role"] == "AIDE":
+            return entry["owner_name"] == "Olivia Owner"
+    return False
+
+
 def invite(client: TestClient, patient_id: str, email: str = AIDE_EMAIL):
     return client.post(f"/patients/{patient_id}/invites", json={"email": email})
 
@@ -174,7 +182,7 @@ def test_the_aide_signs_in_sees_the_invite_and_accepts_it(owner, aide_client, db
     assert [(p["id"], p["invited_by"]) for p in pending] == [(invite_id, "Olivia Owner")]
     assert accepted.status_code == 200
     assert accepted.json() == {"patient_id": patient_id, "role": "AIDE"}
-    assert {"id": patient_id, "role": "AIDE"} in aide.get("/me").json()["patients"]
+    assert helps(aide, patient_id)
     assert db.get(Invite, invite_id).status == InviteStatus.ACCEPTED
     assert aide.get("/invites/pending").json() == []
 
@@ -356,7 +364,7 @@ def test_revoking_takes_effect_on_the_aides_next_request(owner, aide_client, db:
 
     assert response.status_code == 204
     assert aide.get(f"/patients/{patient_id}/access").status_code == 404
-    assert {"id": patient_id, "role": "AIDE"} not in aide.get("/me").json()["patients"]
+    assert not helps(aide, patient_id)
     assert client.get(f"/patients/{patient_id}/access").json()["aides"] == []
 
 
@@ -369,7 +377,7 @@ def test_a_revoked_aide_can_be_invited_and_accepted_again(owner, aide_client, db
 
     accept_as_aide(owner, aide)
 
-    assert {"id": patient_id, "role": "AIDE"} in aide.get("/me").json()["patients"]
+    assert helps(aide, patient_id)
     rows = db.exec(
         select(PatientAccess).where(
             PatientAccess.user_id == aide_user.id, PatientAccess.patient_id == patient_id

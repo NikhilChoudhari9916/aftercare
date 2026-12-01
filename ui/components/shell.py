@@ -26,14 +26,9 @@ def _links(me: Me | None) -> list[tuple[str, str]]:
             ("Schedule", "/schedule"),
             ("Recommendations", "/recommendations"),
             ("Ask", "/ask"),
+            ("People", "/access"),
         ]
-    return [
-        ("Home", "/"),
-        ("Summary", "/summary"),
-        ("Schedule", "/schedule"),
-        ("Recommendations", "/recommendations"),
-        ("Ask", "/ask"),
-    ]
+    return [("Home", "/")]  # a person who only helps as an aide starts from their home page
 
 
 def _nav(me: Me | None, active: str) -> None:
