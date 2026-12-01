@@ -19,7 +19,7 @@ from ui.content import (
     ask_about_question,
     citation_labels,
 )
-from ui.layout import show_not_confirmed, show_server_down, signed_in_member
+from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
 # The question box is a plain browser text field, not a Quasar input: Quasar draws its fields for
 # a white page, and on this dark theme that left the box black. It sits on a white card with a
@@ -74,7 +74,7 @@ def _answer_card(answer: Answer, on_followup: Callable[[str], Awaitable[None]]) 
 
 @ui.page("/ask")
 async def ask_page(request: Request, about: int | None = None) -> None:
-    found = await signed_in_member(request)
+    found = await signed_in_owner(request)
     if found is None:
         return
     me, patient = found

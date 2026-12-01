@@ -53,6 +53,22 @@ records of ADR-0029 and ADR-0030 are the patient's own. The server refuses every
 - **The aide finds out about an invitation from the patient.** The app sends no email for invitations. When
   the aide signs in with the invited address, the app shows the pending invitation.
 
+### The screens (built)
+
+- **People** (`/access`, in the patient's menu): invite an aide by email, with a plain note that the app
+  does not email the invitation, that the exact Google address is needed, and that anyone using the
+  patient's own login is the patient. Each aide shows two alert switches (emergencies; care team questions,
+  which can be on only while emergencies are), a **send a test email** button, and **remove access** behind
+  a confirmation. Open invitations can be cancelled.
+- **Home:** a person with a pending invitation sees who invited them and an **Accept** button, which takes
+  them to that schedule. A person who helps someone sees "People you help" with a link to each schedule.
+- **The schedule page takes a patient** (`?patient=`), so an aide sees the patient who invited them, not
+  their own (the review's FIND-005). It shows "You are viewing Alex's schedule as an aide. You can see it,
+  but not change it.", and hides the reminder form and the calendar file. `/me` now carries the
+  patient's name for each patient a person may see.
+- **The summary, Recommendations and Ask pages are the patient's own.** An aide who is also a patient
+  sees their own papers there, never the person they help.
+
 ### Emergency alerts (built)
 
 - **The patient chooses.** Alerts are off until the patient turns them on for a named aide, and the patient

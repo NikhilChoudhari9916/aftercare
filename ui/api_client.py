@@ -24,6 +24,7 @@ class UserInfo(BaseModel):
 class PatientRef(BaseModel):
     id: str
     role: str
+    owner_name: str = ""
 
 
 class Me(BaseModel):
@@ -37,6 +38,35 @@ class NotSignedIn(Exception):
 
 class Rejected(Exception):
     """The backend refused the request. The message is already plain language."""
+
+
+class AlertChoice(BaseModel):
+    tier1: bool = False  # a possible emergency
+    tier2: bool = False  # needs the care team soon
+
+
+class Aide(BaseModel):
+    user_id: str
+    email: str
+    display_name: str
+    alerts: AlertChoice = AlertChoice()
+
+
+class OpenInvite(BaseModel):
+    id: str
+    email: str
+    expires_at: str
+
+
+class AccessList(BaseModel):
+    aides: list[Aide] = []
+    invites: list[OpenInvite] = []
+
+
+class PendingInvite(BaseModel):
+    id: str
+    invited_by: str
+    expires_at: str
 
 
 class UploadResult(BaseModel):
@@ -351,6 +381,73 @@ class BackendClient:
         if response.status_code != 200:
             raise BackendUnavailable(f"status {response.status_code}")
         return self._parse(Schedule, response)
+
+    async def get_access(self, session_token: str | None, patient_id: str) -> AccessList:
+        """Who can help this patient, and who has been invited (owner only)."""
+        response = await self._send("GET", f"/patients/{patient_id}/access", session_token)
+        if response.status_code in (403, 404):
+            raise Rejected(_rejection_message(response))
+        if response.status_code != 200:
+            raise BackendUnavailable(f"status {response.status_code}")
+        return self._parse(AccessList, response)
+
+    async def _change(
+        self, method: str, path: str, session_token: str | None, ok: tuple[int, ...], **kwargs: Any
+    ) -> httpx.Response:
+        """A request that changes who has access. The backend's own sentence if it refuses."""
+        response = await self._send(method, path, session_token, **kwargs)
+        if response.status_code in (403, 404, 409, 422, 429):
+            raise Rejected(_rejection_message(response))
+        if response.status_code not in ok:
+            raise BackendUnavailable(f"status {response.status_code}")
+        return response
+
+    async def invite_aide(self, session_token: str | None, patient_id: str, email: str) -> None:
+        await self._change(
+            "POST", f"/patients/{patient_id}/invites", session_token, (201,), json={"email": email}
+        )
+
+    async def cancel_invite(
+        self, session_token: str | None, patient_id: str, invite_id: str
+    ) -> None:
+        path = f"/patients/{patient_id}/invites/{invite_id}"
+        await self._change("DELETE", path, session_token, (204,))
+
+    async def revoke_aide(self, session_token: str | None, patient_id: str, user_id: str) -> None:
+        await self._change(
+            "DELETE", f"/patients/{patient_id}/access/{user_id}", session_token, (204,)
+        )
+
+    async def set_alerts(
+        self, session_token: str | None, patient_id: str, user_id: str, choice: AlertChoice
+    ) -> None:
+        await self._change(
+            "PUT",
+            f"/patients/{patient_id}/access/{user_id}/alerts",
+            session_token,
+            (200,),
+            json=choice.model_dump(),
+        )
+
+    async def test_alert(self, session_token: str | None, patient_id: str, user_id: str) -> bool:
+        """Send an aide a marked test email. True if it went, False if the mail server refused."""
+        path = f"/patients/{patient_id}/access/{user_id}/test-alert"
+        response = await self._change("POST", path, session_token, (200,))
+        return bool(response.json().get("sent"))
+
+    async def pending_invites(self, session_token: str | None) -> list[PendingInvite]:
+        response = await self._send("GET", "/invites/pending", session_token)
+        if response.status_code != 200:
+            raise BackendUnavailable(f"status {response.status_code}")
+        try:
+            return [PendingInvite.model_validate(item) for item in response.json()]
+        except ValueError as error:
+            raise BackendUnavailable("unreadable invitations") from error
+
+    async def accept_invite(self, session_token: str | None, invite_id: str) -> str:
+        """Accept an invitation. Returns the ID of the patient the person now helps."""
+        response = await self._change("POST", f"/invites/{invite_id}/accept", session_token, (200,))
+        return str(response.json().get("patient_id", ""))
 
     async def read_reminder_time(
         self, session_token: str | None, patient_id: str, slot: str, text: str

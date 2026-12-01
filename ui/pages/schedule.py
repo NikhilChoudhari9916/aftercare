@@ -13,6 +13,7 @@ from ui.content import (
     NEEDS_TIMING_NOTE,
     SCHEDULE_TIP,
     STATUS_WORDS,
+    aide_banner,
     also_called,
     calendar_url,
     clock_label,
@@ -25,11 +26,12 @@ from ui.layout import show_not_confirmed, show_server_down, signed_in_member
 
 
 @ui.page("/schedule")
-async def schedule_page(request: Request) -> None:
-    found = await signed_in_member(request)
+async def schedule_page(request: Request, patient: str | None = None) -> None:
+    found = await signed_in_member(request, patient)
     if found is None:
         return
     me, patient = found
+    is_aide = patient.role == "AIDE"
     try:
         schedule = await backend.get_schedule(session_token(request), patient.id)
     except NotSignedIn:
@@ -44,15 +46,20 @@ async def schedule_page(request: Request) -> None:
 
     with app_shell(me, active="/schedule"):
         with ui.column().classes("gap-2 fade-up"):
-            ui.label("Your medicine schedule").classes("ac-title")
-            ui.label("Taken from your confirmed papers.").classes("ac-lead")
-        tip(SCHEDULE_TIP)
+            ui.label(
+                f"{patient.owner_name}'s medicine schedule" if is_aide else "Your medicine schedule"
+            ).classes("ac-title")
+            ui.label("Taken from confirmed papers.").classes("ac-lead")
+        if is_aide:
+            tip(aide_banner(patient.owner_name))
+        else:
+            tip(SCHEDULE_TIP)
         if patient.role == "OWNER" and not schedule.review_notices:
             plan_form(schedule, patient.id, session_token(request))
-        elif not schedule.review_notices:
+        elif not schedule.review_notices and not is_aide:
             tip("The patient chooses the reminder times and what to do about each visit.")
         show_schedule(schedule)
-        if not schedule.review_notices:
+        if not schedule.review_notices and not is_aide:
             calendar_card(patient.id)
         button("Home", kind="ghost", href="/")
 

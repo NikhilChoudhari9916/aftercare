@@ -34,14 +34,19 @@ async def signed_in_owner(request: Request) -> tuple[Me, PatientRef] | None:
         with app_shell(me):
             with ui.column().classes("ac-card ac-hero"):
                 ui.label("Only the patient can do this").classes("ac-h2")
-                ui.label("Uploading and confirming papers is for the patient.").classes("ac-lead")
+                ui.label("This page is for the patient.").classes("ac-lead")
                 button("Back to home", kind="ghost", href="/")
         return None
     return me, owner
 
 
-async def signed_in_member(request: Request) -> tuple[Me, PatientRef] | None:
-    """Like signed_in_owner, but an aide is welcome too: they may read the summary and schedule."""
+async def signed_in_member(
+    request: Request, patient_id: str | None = None
+) -> tuple[Me, PatientRef] | None:
+    """Like signed_in_owner, but an aide is welcome too: they may see the schedule (ADR-0060).
+
+    `patient_id` picks one of the patients this person may see (their own, or one they help as an
+    aide). Without it, or with one they may not see, it is their own patient."""
     apply_theme()
     try:
         me = await backend.me(session_token(request))
@@ -51,7 +56,8 @@ async def signed_in_member(request: Request) -> tuple[Me, PatientRef] | None:
     if me is None or not me.patients:
         ui.navigate.to("/")
         return None
-    patient = next((p for p in me.patients if p.role == "OWNER"), me.patients[0])
+    chosen = next((p for p in me.patients if p.id == patient_id), None) if patient_id else None
+    patient = chosen or next((p for p in me.patients if p.role == "OWNER"), me.patients[0])
     return me, patient
 
 
