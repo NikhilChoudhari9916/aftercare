@@ -1,0 +1,277 @@
+"""Inviting an aide, accepting, listing and revoking (ADR-0032, ADR-0060).
+
+The patient (owner) invites an aide by Google email. The aide signs in with their own Google
+account; the invite is theirs only if the verified email Google gives matches. Revoking takes
+effect on the aide's next request, because every request re-reads the access row.
+"""
+
+import re
+from datetime import datetime, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlmodel import Session, select
+
+from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
+from app.memory.session import SessionMemory, get_session_memory
+from app.models import (
+    AccessEvent,
+    AccessEventKind,
+    AccessStatus,
+    Invite,
+    InviteStatus,
+    LoginSession,
+    PatientAccess,
+    Role,
+    User,
+    utc_now,
+)
+
+router = APIRouter()
+
+OwnerOnly = Annotated[PatientAccess, Depends(require_access(Role.OWNER))]
+Memory = Annotated[SessionMemory, Depends(get_session_memory)]
+
+MAX_EMAIL_CHARS = 254
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class InviteIn(BaseModel):
+    email: str
+
+
+class InviteOut(BaseModel):
+    id: str
+    email: str
+    created_at: datetime
+    expires_at: datetime
+
+
+class AideOut(BaseModel):
+    user_id: str
+    email: str
+    display_name: str
+    since: datetime
+
+
+class AccessOut(BaseModel):
+    aides: list[AideOut]
+    invites: list[InviteOut]
+
+
+class PendingInviteOut(BaseModel):
+    """What the person invited sees: who invited them, never anything about the patient's papers."""
+
+    id: str
+    invited_by: str
+    expires_at: datetime
+
+
+class AcceptedOut(BaseModel):
+    patient_id: str
+    role: Role
+
+
+def _normalize(email: str) -> str:
+    return email.strip().lower()
+
+
+def _record(db: Session, kind: AccessEventKind, patient_id: str, user_id: str) -> None:
+    # IDs only. INVITED and INVITE_REVOKED name the owner who acted; INVITE_ACCEPTED and
+    # ACCESS_REVOKED name the aide the event is about.
+    db.add(AccessEvent(kind=kind, patient_id=patient_id, user_id=user_id))
+
+
+def _live_invites(db: Session, patient_id: str) -> list[Invite]:
+    now = utc_now()
+    return list(
+        db.exec(
+            select(Invite)
+            .where(
+                Invite.patient_id == patient_id,
+                Invite.status == InviteStatus.PENDING,
+                Invite.expires_at > now,
+            )
+            .order_by(Invite.created_at)
+        ).all()
+    )
+
+
+def _active_aides(db: Session, patient_id: str) -> list[tuple[PatientAccess, User]]:
+    rows = db.exec(
+        select(PatientAccess, User)
+        .where(
+            PatientAccess.patient_id == patient_id,
+            PatientAccess.role == Role.AIDE,
+            PatientAccess.status == AccessStatus.ACTIVE,
+            PatientAccess.user_id == User.id,
+        )
+        .order_by(PatientAccess.created_at)
+    ).all()
+    return list(rows)
+
+
+def _invite_out(invite: Invite) -> InviteOut:
+    return InviteOut(
+        id=invite.id,
+        email=invite.email,
+        created_at=invite.created_at,
+        expires_at=invite.expires_at,
+    )
+
+
+@router.post("/patients/{patient_id}/invites", response_model=InviteOut, status_code=201)
+def invite_aide(
+    patient_id: str,
+    body: InviteIn,
+    access: OwnerOnly,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+) -> InviteOut:
+    email = _normalize(body.email)
+    if len(email) > MAX_EMAIL_CHARS or not _EMAIL.match(email):
+        raise HTTPException(status_code=422, detail="Please enter a full email address.")
+    if email == _normalize(user.email):
+        raise HTTPException(status_code=422, detail="That is your own email address.")
+
+    aides = _active_aides(db, patient_id)
+    if any(_normalize(aide.email) == email for _, aide in aides):
+        raise HTTPException(status_code=409, detail="That person already has access.")
+    pending = _live_invites(db, patient_id)
+    if any(invite.email == email for invite in pending):
+        raise HTTPException(status_code=409, detail="That person has already been invited.")
+    if len(aides) + len(pending) >= settings.max_aides_per_patient:
+        raise HTTPException(
+            status_code=422,
+            detail=f"You can give access to up to {settings.max_aides_per_patient} people. "
+            "Remove someone first.",
+        )
+
+    invite = Invite(
+        patient_id=patient_id,
+        email=email,
+        invited_by_user_id=user.id,
+        expires_at=utc_now() + timedelta(days=settings.invite_days),
+    )
+    db.add(invite)
+    _record(db, AccessEventKind.INVITED, patient_id, user.id)
+    db.commit()
+    return _invite_out(invite)
+
+
+@router.get("/patients/{patient_id}/access", response_model=AccessOut)
+def list_access(patient_id: str, _access: OwnerOnly, db: DbSession) -> AccessOut:
+    return AccessOut(
+        aides=[
+            AideOut(
+                user_id=aide.id,
+                email=aide.email,
+                display_name=aide.display_name,
+                since=row.created_at,
+            )
+            for row, aide in _active_aides(db, patient_id)
+        ],
+        invites=[_invite_out(invite) for invite in _live_invites(db, patient_id)],
+    )
+
+
+@router.delete("/patients/{patient_id}/invites/{invite_id}", status_code=204)
+def cancel_invite(
+    patient_id: str, invite_id: str, _access: OwnerOnly, user: CurrentUser, db: DbSession
+) -> None:
+    invite = db.get(Invite, invite_id)
+    if invite is None or invite.patient_id != patient_id or invite.status != InviteStatus.PENDING:
+        raise HTTPException(status_code=404, detail="Not found")
+    invite.status = InviteStatus.REVOKED
+    db.add(invite)
+    _record(db, AccessEventKind.INVITE_REVOKED, patient_id, user.id)
+    db.commit()
+
+
+@router.delete("/patients/{patient_id}/access/{user_id}", status_code=204)
+def revoke_aide(
+    patient_id: str, user_id: str, _access: OwnerOnly, db: DbSession, memory: Memory
+) -> None:
+    row = db.exec(
+        select(PatientAccess).where(
+            PatientAccess.patient_id == patient_id,
+            PatientAccess.user_id == user_id,
+            PatientAccess.role == Role.AIDE,
+            PatientAccess.status == AccessStatus.ACTIVE,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    row.status = AccessStatus.REVOKED
+    db.add(row)
+    _record(db, AccessEventKind.ACCESS_REVOKED, patient_id, user_id)
+    db.commit()
+    # The aide's earlier questions about this patient must not outlive their access (ADR-0031).
+    for session in db.exec(select(LoginSession).where(LoginSession.user_id == user_id)).all():
+        memory.forget_conversation(session.token_hash, patient_id)
+
+
+@router.get("/invites/pending", response_model=list[PendingInviteOut])
+def my_pending_invites(user: CurrentUser, db: DbSession) -> list[PendingInviteOut]:
+    """Invitations addressed to the verified email this person signed in with."""
+    now = utc_now()
+    rows = db.exec(
+        select(Invite, User)
+        .where(
+            Invite.email == _normalize(user.email),
+            Invite.status == InviteStatus.PENDING,
+            Invite.expires_at > now,
+            Invite.invited_by_user_id == User.id,
+        )
+        .order_by(Invite.created_at)
+    ).all()
+    return [
+        PendingInviteOut(
+            id=invite.id, invited_by=inviter.display_name, expires_at=invite.expires_at
+        )
+        for invite, inviter in rows
+    ]
+
+
+@router.post("/invites/{invite_id}/accept", response_model=AcceptedOut)
+def accept_invite(invite_id: str, user: CurrentUser, db: DbSession) -> AcceptedOut:
+    invite = db.get(Invite, invite_id)
+    # Not found, expired, used, or addressed to someone else all look the same, so invite IDs
+    # cannot be probed.
+    if (
+        invite is None
+        or invite.status != InviteStatus.PENDING
+        or invite.expires_at <= utc_now()
+        or invite.email != _normalize(user.email)
+    ):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    existing = db.exec(
+        select(PatientAccess).where(
+            PatientAccess.patient_id == invite.patient_id, PatientAccess.user_id == user.id
+        )
+    ).first()
+    if existing is not None and existing.status == AccessStatus.ACTIVE:
+        raise HTTPException(status_code=409, detail="You already have access.")
+    if existing is not None:  # an earlier aide whose access was revoked comes back as an aide
+        existing.role = Role.AIDE
+        existing.status = AccessStatus.ACTIVE
+        existing.expires_at = None
+        existing.invited_by_user_id = invite.invited_by_user_id
+        db.add(existing)
+    else:
+        db.add(
+            PatientAccess(
+                patient_id=invite.patient_id,
+                user_id=user.id,
+                role=Role.AIDE,
+                invited_by_user_id=invite.invited_by_user_id,
+            )
+        )
+    invite.status = InviteStatus.ACCEPTED
+    db.add(invite)
+    _record(db, AccessEventKind.INVITE_ACCEPTED, invite.patient_id, user.id)
+    db.commit()
+    return AcceptedOut(patient_id=invite.patient_id, role=Role.AIDE)

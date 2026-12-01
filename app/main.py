@@ -7,6 +7,7 @@ from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth.dependencies import check_origin
+from app.auth.invites import router as invites_router
 from app.auth.routes import router as auth_router
 from app.config import get_settings
 from app.db import get_engine, init_db
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
         https_only=settings.cookies_secure,
     )
     app.include_router(auth_router)
+    app.include_router(invites_router)
     app.include_router(documents_router)
     app.include_router(summary_router)
     app.include_router(qa_router)

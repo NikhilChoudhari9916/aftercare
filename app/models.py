@@ -28,6 +28,16 @@ class AccessStatus(StrEnum):
 class AccessEventKind(StrEnum):
     PATIENT_CREATED = "PATIENT_CREATED"
     DENIED = "DENIED"
+    INVITED = "INVITED"
+    INVITE_ACCEPTED = "INVITE_ACCEPTED"
+    INVITE_REVOKED = "INVITE_REVOKED"
+    ACCESS_REVOKED = "ACCESS_REVOKED"
+
+
+class InviteStatus(StrEnum):
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    REVOKED = "REVOKED"
 
 
 class User(SQLModel, table=True):
@@ -67,6 +77,22 @@ class AccessEvent(SQLModel, table=True):
     patient_id: str | None = None
     user_id: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class Invite(SQLModel, table=True):
+    """An aide invitation by email (ADR-0060). The email is lower-case; no patient text.
+
+    A new table, because `create_all` does not add columns to an existing one. It holds
+    a patient_id, so deleting the patient deletes its invites too.
+    """
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    patient_id: str = Field(foreign_key="patient.id", index=True)
+    email: str = Field(index=True)
+    invited_by_user_id: str = Field(foreign_key="user.id")
+    status: InviteStatus = InviteStatus.PENDING
+    created_at: datetime = Field(default_factory=utc_now)
+    expires_at: datetime
 
 
 class LoginSession(SQLModel, table=True):

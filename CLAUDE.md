@@ -261,7 +261,7 @@ Auth: `GET /auth/login?next=/path` · `GET /auth/callback` · `POST /auth/logout
 
 Everything below requires a signed-in user and a role check on the patient (ADR-0032). An **aide** may call only these: the `GET` endpoints for summary, schedule, `.ics`, visit prep, and memory (read), `POST /patients/{id}/ask`, `POST /patients/{id}/doses`, and `GET|POST /patients/{id}/questions`. Every other endpoint is owner-only and returns 403 for an aide.
 
-Invites (owner only): `POST /patients/{id}/invites` · `GET /patients/{id}/access` · `DELETE /patients/{id}/access/{user_id}`. An invited aide accepts with `POST /invites/{invite_id}/accept`.
+Invites (owner only): `POST /patients/{id}/invites` · `GET /patients/{id}/access` · `DELETE /patients/{id}/invites/{invite_id}` · `DELETE /patients/{id}/access/{user_id}`. An invited aide sees `GET /invites/pending` and accepts with `POST /invites/{invite_id}/accept` (ADR-0060). An invitation is an `Invite` row (email, status, 7-day expiry).
 
 `POST /documents` (saves the PDF, starts a job, returns 202 and a job ID) · `GET /jobs/{id}` (status and current step; owner of the patient only) · `GET /patients/{id}/extraction` · `PUT /patients/{id}/profile` · `GET /patients/{id}/summary` · `GET /patients/{id}/schedule` · `PUT /patients/{id}/plan` (owner only: reminder times and visit plans, saved at once; ADR-0042) · `GET /patients/{id}/schedule.ics?titles=private|detailed` · `POST /patients/{id}/ask`
 

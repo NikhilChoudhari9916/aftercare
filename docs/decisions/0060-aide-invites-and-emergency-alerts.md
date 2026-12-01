@@ -1,0 +1,81 @@
+# ADR-0060: Aide invites, and emergency alerts to an aide the patient chooses
+
+- **Status:** Accepted by the project owner's request, 2026-11-30. Teammate review is still needed.
+  The invite routes are built; the screens and the alerts are not yet.
+- **Date:** 2026-11-30
+- **Deciders:** Nikhil (project owner)
+- **Supersedes:** none. It builds what ADR-0032 decided (an aide is invited by email and gets a limited
+  role) and adds alerts.
+
+## Context
+
+ADR-0032 decided the aide's role and permissions, but no way to create an aide existed outside a test.
+The owner also wants the aide to be told when the patient asks something that may be an emergency, so
+the aide can come to help.
+
+## Decision
+
+### Invites (built)
+
+- **Owner-only routes:** `POST /patients/{id}/invites` (an email), `GET /patients/{id}/access` (who has
+  access and who has an open invitation), `DELETE /patients/{id}/invites/{invite_id}` (cancel an
+  invitation) and `DELETE /patients/{id}/access/{user_id}` (revoke an aide).
+- **For the person invited:** `GET /invites/pending` lists invitations addressed to the verified email
+  they signed in with (the inviter's name and the expiry only, nothing about the papers), and
+  `POST /invites/{invite_id}/accept` accepts one.
+- **An invitation is stored in a new `Invite` table** (email in lower case, who invited, status, expiry),
+  because the person invited may not have signed in yet and `create_all` cannot add columns to an
+  existing table. It expires after `invite_days` (7). A person with access plus open invitations is
+  capped at `max_aides_per_patient` (5).
+- **Accepting needs the matching verified email.** An unknown, expired, used or other-person invite all
+  return the same 404, so invite IDs cannot be probed. A revoked aide can be invited and accept again.
+- **Revoking takes effect on the aide's next request** because every request re-reads the access row, and
+  it clears that aide's earlier conversation about the patient from session memory (ADR-0031).
+- **The access log records each step with IDs only** (`INVITED` and `INVITE_REVOKED` name the owner who
+  acted; `INVITE_ACCEPTED` and `ACCESS_REVOKED` name the aide). No email address is logged.
+- **The aide finds out about an invitation from the patient.** The app sends no email for invitations. When
+  the aide signs in with the invited address, the app shows the pending invitation.
+
+### Emergency alerts (decided, not yet built)
+
+- **The patient chooses.** Alerts are off until the patient turns them on for a named aide, and the patient
+  can turn them off at any time.
+- **Tier 1 by default, Tier 2 optional,** per aide.
+- **Never before or instead of the patient's own reply.** The patient always sees the fixed 911 text or the
+  care team line first. The alert is sent afterwards, as a background job on the bounded queue (ADR-0058).
+  A failed email changes nothing the patient sees, and a full queue skips the alert.
+- **No alert from our own errors.** When the safety classifier fails or times out the gate defaults to
+  Tier 2. That must never email anyone: only a Tier 2 decided by the keyword rules, or by a classifier
+  that really ran, counts.
+- **At most one alert per aide every 30 minutes.**
+- **The email has no health details:** no question, no medicine, no condition. It says that the patient may
+  need help, to call or check on them, and to call 911 if it looks like an emergency.
+- **Each alert is recorded** (time, tier, aide, sent or failed; IDs only).
+- **Sent through SMTP from a dedicated sender account,** configured in `.env` (`SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_FROM`). With no settings, alerts are written to a file for
+  development. The provider (a free Gmail account with an app password for the demo) is a team decision,
+  and a real service would be needed beyond a demo.
+
+## Alternatives considered
+
+- **A row in `PatientAccess` for a pending invite.** It needs a user, and an invited person may not have
+  signed in yet.
+- **Alerting the aide first, or in parallel with showing the patient the 911 text.** Rejected: nothing may
+  delay the patient's own reply.
+- **Alerting on every Tier 2.** It would cause alarm fatigue, which is why it is optional.
+- **Sending email from the patient's own Google account.** It needs a sensitive Google permission and goes
+  against identity-only sign-in (ADR-0021).
+
+## Consequences
+
+- **Limits found in review** (`docs/decisions/` has no separate file): the aide's email stays in the
+  `Invite` table until the cleanup job exists (group A); two accepts at the same moment could produce one
+  500; there is no per-patient limit on how fast invites are made, which matters once email is sent; the
+  screens must never show an aide their own patient instead of the invited one (the sign-in page picks the
+  user's own patient first today).
+- **Matching is exact.** An invitation to `name+tag@gmail.com`, or with different dots, will not match the
+  address Google reports, so the invite screen must tell the owner to use the exact address the aide signs
+  in with.
+- **Sending health-related alerts by email** is a privacy trade-off. The email carries no health details,
+  and the patient decides who is told.
+- The screens, the alert settings, the mailer and the alert itself are separate changes.

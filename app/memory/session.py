@@ -98,6 +98,11 @@ class SessionMemory:
             for key in [key for key in self._items if key[0] == session_key]:
                 del self._items[key]
 
+    def forget_conversation(self, session_key: str, patient_id: str) -> None:
+        """Drop one login session's conversation about one patient, when access to them ends."""
+        with self._lock:
+            self._items.pop((session_key, patient_id), None)
+
     def _drop_idle(self) -> None:
         now = self._clock()
         for key in [k for k, e in self._items.items() if now - e.last_used > self._idle_seconds]:
