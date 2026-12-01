@@ -13,12 +13,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from app.alerts.mailer import Mailer, get_mailer
+from app.alerts.service import send_test_alert
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
 from app.memory.session import SessionMemory, get_session_memory
 from app.models import (
     AccessEvent,
     AccessEventKind,
     AccessStatus,
+    AideAlertSetting,
     Invite,
     InviteStatus,
     LoginSession,
@@ -48,11 +51,17 @@ class InviteOut(BaseModel):
     expires_at: datetime
 
 
+class AlertSettingsIn(BaseModel):
+    tier1: bool  # a possible emergency
+    tier2: bool  # needs the care team soon
+
+
 class AideOut(BaseModel):
     user_id: str
     email: str
     display_name: str
     since: datetime
+    alerts: AlertSettingsIn = AlertSettingsIn(tier1=False, tier2=False)
 
 
 class AccessOut(BaseModel):
@@ -163,6 +172,13 @@ def invite_aide(
 
 @router.get("/patients/{patient_id}/access", response_model=AccessOut)
 def list_access(patient_id: str, _access: OwnerOnly, db: DbSession) -> AccessOut:
+    alerts = {
+        setting.user_id: AlertSettingsIn(tier1=setting.tier1, tier2=setting.tier2)
+        for setting in db.exec(
+            select(AideAlertSetting).where(AideAlertSetting.patient_id == patient_id)
+        ).all()
+    }
+    off = AlertSettingsIn(tier1=False, tier2=False)
     return AccessOut(
         aides=[
             AideOut(
@@ -170,6 +186,7 @@ def list_access(patient_id: str, _access: OwnerOnly, db: DbSession) -> AccessOut
                 email=aide.email,
                 display_name=aide.display_name,
                 since=row.created_at,
+                alerts=alerts.get(aide.id, off),
             )
             for row, aide in _active_aides(db, patient_id)
         ],
@@ -207,10 +224,77 @@ def revoke_aide(
     row.status = AccessStatus.REVOKED
     db.add(row)
     _record(db, AccessEventKind.ACCESS_REVOKED, patient_id, user_id)
+    for setting in db.exec(
+        select(AideAlertSetting).where(
+            AideAlertSetting.patient_id == patient_id, AideAlertSetting.user_id == user_id
+        )
+    ).all():
+        db.delete(setting)  # an aide invited again later starts with alerts off
     db.commit()
     # The aide's earlier questions about this patient must not outlive their access (ADR-0031).
     for session in db.exec(select(LoginSession).where(LoginSession.user_id == user_id)).all():
         memory.forget_conversation(session.token_hash, patient_id)
+
+
+def _active_aide(db: Session, patient_id: str, user_id: str) -> User:
+    for _, aide in _active_aides(db, patient_id):
+        if aide.id == user_id:
+            return aide
+    raise HTTPException(status_code=404, detail="Not found")
+
+
+@router.put("/patients/{patient_id}/access/{user_id}/alerts", response_model=AlertSettingsIn)
+def set_alerts(
+    patient_id: str,
+    user_id: str,
+    body: AlertSettingsIn,
+    _access: OwnerOnly,
+    db: DbSession,
+) -> AlertSettingsIn:
+    """Choose which emergency alerts this aide gets. Both off is the default and removes the row."""
+    _active_aide(db, patient_id, user_id)
+    row = db.exec(
+        select(AideAlertSetting).where(
+            AideAlertSetting.patient_id == patient_id, AideAlertSetting.user_id == user_id
+        )
+    ).first()
+    if not (body.tier1 or body.tier2):
+        if row is not None:
+            db.delete(row)
+    else:
+        row = row or AideAlertSetting(patient_id=patient_id, user_id=user_id)
+        row.tier1, row.tier2, row.updated_at = body.tier1, body.tier2, utc_now()
+        db.add(row)
+    _record(db, AccessEventKind.ALERTS_CHANGED, patient_id, user_id)
+    db.commit()
+    return body
+
+
+class TestAlertOut(BaseModel):
+    __test__ = False  # not a pytest class
+    sent: bool
+
+
+@router.post("/patients/{patient_id}/access/{user_id}/test-alert", response_model=TestAlertOut)
+def test_alert(
+    patient_id: str,
+    user_id: str,
+    _access: OwnerOnly,
+    db: DbSession,
+    settings: AppSettings,
+) -> TestAlertOut:
+    """Send this aide a clearly marked test message, so the patient knows alerts will arrive."""
+    aide = _active_aide(db, patient_id, user_id)
+    sent = send_test_alert(db, settings, _mailer(settings), patient_id, aide)
+    if sent is None:
+        raise HTTPException(
+            status_code=429, detail="A test message was just sent. Please wait a few minutes."
+        )
+    return TestAlertOut(sent=sent)
+
+
+def _mailer(settings: AppSettings) -> Mailer:
+    return get_mailer(settings)
 
 
 @router.get("/invites/pending", response_model=list[PendingInviteOut])

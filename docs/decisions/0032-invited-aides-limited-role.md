@@ -1,6 +1,7 @@
 # ADR-0032: Aides are invited by email and get a limited role
 
-- **Status:** Accepted
+- **Status:** Accepted. The permission table is superseded by ADR-0060 (an aide sees the schedule and
+  receives emergency alerts, nothing else); the invite flow stands.
 - **Date:** 2026-11-01
 - **Deciders:** team
 - **Supersedes:** part of ADR-0021 (the shared login and the single kind of user)

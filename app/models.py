@@ -32,6 +32,7 @@ class AccessEventKind(StrEnum):
     INVITE_ACCEPTED = "INVITE_ACCEPTED"
     INVITE_REVOKED = "INVITE_REVOKED"
     ACCESS_REVOKED = "ACCESS_REVOKED"
+    ALERTS_CHANGED = "ALERTS_CHANGED"
 
 
 class InviteStatus(StrEnum):
@@ -93,6 +94,37 @@ class Invite(SQLModel, table=True):
     status: InviteStatus = InviteStatus.PENDING
     created_at: datetime = Field(default_factory=utc_now)
     expires_at: datetime
+
+
+class AideAlertSetting(SQLModel, table=True):
+    """Which emergency alerts the patient chose to share with one aide (ADR-0060).
+
+    No row means off, which is the default. A row exists only while at least one of the two
+    switches is on, and it is deleted when the aide's access is revoked.
+    """
+
+    __table_args__ = (UniqueConstraint("patient_id", "user_id"),)
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    patient_id: str = Field(foreign_key="patient.id", index=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
+    tier1: bool = True  # a possible emergency
+    tier2: bool = False  # needs the care team soon: more emails, so off unless chosen
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+class AlertEvent(SQLModel, table=True):
+    """One email to an aide, or one try at it. IDs, tier, time and result: never the question.
+
+    Tier 0 is a test message the patient asked for. The record is also how the cooldown works.
+    """
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    patient_id: str = Field(index=True)
+    aide_user_id: str = Field(index=True)
+    tier: int
+    sent: bool
+    created_at: datetime = Field(default_factory=utc_now, index=True)
 
 
 class LoginSession(SQLModel, table=True):

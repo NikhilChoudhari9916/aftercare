@@ -175,7 +175,7 @@ def test_two_failed_answers_give_the_fallback_and_a_log_row(
 # --- who may ask ---
 
 
-def test_an_aide_may_ask(
+def test_an_aide_may_not_ask_not_even_an_emergency(
     client: TestClient,
     new_client: Callable[[], TestClient],
     provider: FakeProvider,
@@ -190,8 +190,7 @@ def test_an_aide_may_ask(
 
     response = ask(aide, confirmed_patient, "my chest hurts really badly")
 
-    assert response.status_code == 200
-    assert response.json()["outcome"] == "emergency"
+    assert response.status_code == 403  # an aide sees the schedule and gets alerts (ADR-0060)
 
 
 def test_a_stranger_and_a_signed_out_visitor_are_refused(

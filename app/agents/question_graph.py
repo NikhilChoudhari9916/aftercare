@@ -109,6 +109,8 @@ class QuestionResult(BaseModel):
     # A short cleaned reason for the failed model call (class, status, API error type and message).
     # Eval output only: it is never stored in QALog or returned by /ask.
     fallback_detail: str | None = None
+    # What the safety gate decided (no patient text). The alert policy reads it (ADR-0060).
+    gate: GateResult | None = None
 
 
 class QuestionState(TypedDict, total=False):
@@ -696,6 +698,7 @@ def _result(deps: QuestionDeps, state: QuestionState, started: float) -> Questio
         focus_medicine=state.get("focus_medicine"),
         tool_names=state.get("tool_names", []),
         failed_checks=state.get("failed_checks", []),
+        gate=gate,
         attempts=state.get("attempts", 0),
         retrieval_mode=_retrieval_mode(deps),
         fallback_reason=state.get("fallback_reason"),

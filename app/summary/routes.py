@@ -18,7 +18,7 @@ from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
 
-# An aide may read all three (ADR-0032), so owner and aide are both allowed here.
+# An aide may read the schedule only (ADR-0060): nothing else about the papers.
 Reader = Annotated[PatientAccess, Depends(require_access(Role.OWNER, Role.AIDE))]
 # Only the patient chooses their own reminder times and visit plans.
 OwnerOnly = Annotated[PatientAccess, Depends(require_access(Role.OWNER))]
@@ -32,7 +32,7 @@ def _confirmed(db: DbSession, patient_id: str) -> ConfirmedProfile:
 
 
 @router.get("/patients/{patient_id}/summary", response_model=Summary)
-def get_summary(patient_id: str, _access: Reader, db: DbSession) -> Summary:
+def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
     return build_summary(_confirmed(db, patient_id), date.today())
 
 
@@ -90,7 +90,7 @@ def read_reminder_time(
 @router.get("/patients/{patient_id}/schedule.ics")
 def get_calendar(
     patient_id: str,
-    _access: Reader,
+    _access: OwnerOnly,
     db: DbSession,
     titles: Annotated[TitleStyle, Query()] = "private",
 ) -> Response:

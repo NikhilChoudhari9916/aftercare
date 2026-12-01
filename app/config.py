@@ -44,6 +44,15 @@ class Settings(BaseModel):
     session_idle_hours: int = 12
     invite_days: int = 7  # how long an aide invitation can be accepted (ADR-0032)
     max_aides_per_patient: int = 5  # people with access plus invitations still open
+    # Emergency alerts to an aide (ADR-0060). With no SMTP settings, alerts go to files.
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
+    alert_from: str = ""
+    alerts_outbox_dir: Path = Path("outbox")
+    alert_cooldown_minutes: int = 30  # at most one alert to an aide in this time
+    alert_test_cooldown_minutes: int = 5  # and one test message in this time
     session_max_days: int = 7
 
     model_main: str = "claude-sonnet-5-5"
