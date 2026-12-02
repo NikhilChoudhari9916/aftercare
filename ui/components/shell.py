@@ -22,6 +22,7 @@ def _links(me: Me | None) -> list[tuple[str, str]]:
             ("Home", "/"),
             ("Upload", "/upload"),
             ("Review", "/confirm"),
+            ("My data", "/my-data"),
             ("Summary", "/summary"),
             ("Schedule", "/schedule"),
             ("Recommendations", "/recommendations"),
