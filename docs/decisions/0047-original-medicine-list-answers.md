@@ -1,6 +1,8 @@
 # ADR-0047: Fixed original-list answers for two common questions
 
-- **Status:** Accepted by explicit user request, 2026-11-21
+- **Status:** Accepted by explicit user request, 2026-11-21. Superseded in part by ADR-0061: in
+  model mode the agent words these two answers and code only checks the list is complete; the fixed
+  answers remain in `ANSWER_RELEASE=excerpts` mode and as the safety net.
 - **Extends:** ADR-0046 (original evidence remains authoritative)
 
 Generated draft checks could reject useful responses before original-excerpt release. For the

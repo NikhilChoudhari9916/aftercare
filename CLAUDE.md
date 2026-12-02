@@ -26,11 +26,17 @@ tagged "From the drug label", never as the patient's own reason. Nothing else fr
 papers is evidence, and the model writes none of this reply.
 
 
-**Common list questions (ADR-0047):** After safety and edit checks, two explicit list intents use
-`read_original_medicine_entries` through ToolRegistry and fixed source-backed templates. The
-model cannot provide missing purposes. Incomplete/unrecognized table layouts use the regular
-router/ReAct path. An unresolved medicine-taking pronoun gets a fixed clarification. No prompt
-or provider setting changes. Assignment 4 evidence and current diagrams are in docs/assignment/.
+**Common list questions (ADR-0047, ADR-0061):** In model mode (the default) the agent words the two
+explicit list intents too, with `read_original_medicine_entries` as a third read-only tool. Code
+then checks that the answer names every medicine the question asks about; if one is left out, or the
+answer is blocked or the model fails, the code-written list from the original rows is shown instead
+(ADR-0047's template, which is also the whole answer in `ANSWER_RELEASE=excerpts`). Every reply code
+writes for a Tier 2 patient leads with the care team's name and number (`app/qa/care_lead.py`). The
+FDA purpose reply (ADR-0048) stays code-written: the last gate accepts only paper sources. Answer
+prompt **v12 is a draft**, not adopted, and **neither ADR-0059 nor ADR-0061 has had its live
+evaluation**: the 2026-12-01 run sent 7 of 22 questions to the safe fallback (see
+`prompts/PROMPT_LOG.md`). An unresolved medicine-taking pronoun gets a fixed clarification.
+Assignment 4 evidence and current diagrams are in docs/assignment/.
 
 Read this whole file before doing anything. It records decisions already made with the team. Don't reverse them without asking.
 
