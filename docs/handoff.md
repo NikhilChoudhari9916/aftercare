@@ -1,165 +1,277 @@
 # Handoff: what is done, what remains, and what to check first
 
-**Assignment 4 update (2026-11-21):** [ADR-0047](decisions/0047-original-medicine-list-answers.md)
-adds original-row answers for the two common list questions and clarification for an unresolved
-medicine reference. The [current submission package](assignment/README.md) replaces the older
-status statements below. Verified locally: 1,177 offline tests, seven live scenarios, and the
-three core UI workflows. No main merge or course submission is implied.
+**Refreshed 2026-12-01** against `main` at commit `4c7f142` (PR #56) by Nikhil (with Claude Code). The
+second handoff (2026-11-13) said nothing connected the safety gate, tools, retriever and validators to a
+question. That is no longer true: Ask is built, and a lot has been added since (PRs #24 to #56). Where this
+page says "built", the code was checked. A statement that could not be checked is marked **unverified**.
+Items under "Things to know" marked *(carried over)* were written earlier and were not re-checked.
 
-**Current policy update (2026-11-21):** [ADR-0046](decisions/0046-original-excerpts-and-edit-history.md)
-now governs answer release and edit handling. Ask releases original excerpts, never a model's
-clinical paraphrase. Confirmation history shows original text, extracted values and user edits;
-disputed items are withheld, with review notices and a calendar block. Older statements below
-about synthesized answer evidence and missing claim checks are historical. Offline validation
-and remaining limits are in [the original-evidence review](original-evidence-review.md).
-
-Second handoff, written 2026-11-13 by Nikhil (with Claude Code) for the two teammates taking over the build. Read [`TEAM_SETUP.md`](../TEAM_SETUP.md) first (about 15 minutes; you can run the app **without any API key**), then this page, then [`CLAUDE.md`](../CLAUDE.md) sections 1 to 6 and 16.
-
-**Deadline:** the course assignment is due **Sunday Nov 15, 11:59 pm** (a thin end-to-end slice, [ADR-0036](decisions/0036-assignment-slice.md)). The full product plan in [`roadmap.md`](roadmap.md) continues after that.
+Read [`TEAM_SETUP.md`](../TEAM_SETUP.md) first (about 15 minutes; you can run the app **without any API
+key**), then this page, then [`CLAUDE.md`](../CLAUDE.md) (the top "Current answer policy" paragraph and
+sections 1 to 6 and 16). The backend work that is missing is in [`backend-scope.md`](backend-scope.md). The
+evidence package for Assignment 4 is in [`assignment/`](assignment/README.md) (written earlier; the
+statements in it are as of its own date).
 
 ## Do these first
 
-1. **Merge the open pull request** from branch `feat/validators` (validators, the answer eval runner, the v8 prompt draft, this note). Everything below that says "built" for B4 and C2 lives there until it is merged. Review it properly: it is safety code, and none of the earlier pull requests (#13 to #22) had a second pair of eyes.
-2. **Test and validate the prompts before building on them.** See the next section. This is the most important thing on this page.
-3. **Build B5, the question workflow and `POST /ask`.** It is the biggest missing piece and what the assignment grades most. Then the Ask page (C1).
-4. **Start the assignment write-up now** (diagram, platform comparison, challenges, slides). It does not depend on any code.
+1. **Review ADR-0049 to ADR-0061** (and ADR-0048). Each says "Teammate review is still needed". They were
+   all accepted on the project owner's request or instruction. Two of them, ADR-0059 and ADR-0061, change what Ask may show
+   and have **not had their live evaluation**. Read those two before anything else.
+2. **Run the live evaluation of model-written answers**, under the spending limit (next section). One run
+   has been done and it found problems.
+3. **Know that two other pieces of work are in progress** in other sessions: **patient data deletion with
+   the 30-day expiry**, and **hardening of the aide invites**. Do not start either one; check their branches
+   and pull requests first.
+4. **Make review a habit.** With three people on a public repo, every pull request needs a second reader
+   (see H1 below).
 
-## Prompts: test and validate before we go ahead
+## Prompts: what is in use, and what is still unproven
 
-**No answer prompt has been run on the real model yet.** The eval cases (31) and the runner exist; nobody has used them. Until the numbers below exist, treat every prompt as unproven.
+**The answer prompt in use is v11** (`answer_prompt_version` in `app/config.py`). **No answer prompt has had
+a full real-model before/after comparison.** The one live run of the whole question path was on
+2026-12-01, and it sent 7 of 22 questions to the safe fallback (see `prompts/PROMPT_LOG.md`).
 
 | Version | File | State |
 |---|---|---|
-| **v7** | `prompts/answer_agent_system_prompt_v7.txt` | The baseline and what `answer_prompt_version` in `app/config.py` points at. **Never run on the real model.** Needs its baseline numbers. |
-| **v8** | `prompts/answer_agent_system_prompt_v8.txt` | **Draft, not adopted, not evaluated.** v7 plus 22 lines: flag what the papers leave unclear (a contradiction or gap, a time with no exact date, an unexplained abbreviation or unit). These are the three rules from HW2's v4 prompt that v7 lacks. |
-| **v9** | not written | Adds the `[T#]` tag so answers can cite MedlinePlus definitions ([ADR-0023](decisions/0023-medlineplus-for-terms.md); CLAUDE.md and that ADR still call it "v8", which now means the unclear-paperwork rules). |
-| **v10** | not written | Adds the `[S#]` tag so facts from the schedule ("you chose 7:30 AM") have a source. The validators already accept `[S#]`. |
+| **v7** | `prompts/answer_agent_system_prompt_v7.txt` | The original baseline. Never run on the real model. Kept for comparison. |
+| **v8** | `prompts/answer_agent_system_prompt_v8.txt` | **Draft, not adopted, not evaluated.** v7 plus rules that flag what the papers leave unclear (a contradiction or gap, a time with no exact date, an unexplained abbreviation or unit). |
+| **v11** | `prompts/answer_agent_system_prompt_v11.txt` | **In use.** Cites only `[D#]` passages from the patient's own papers and never `[L#]`, `[T#]` or an outside source (ADR-0045, ADR-0046). There is no v9 or v10: the plan for `[T#]` (MedlinePlus) is superseded because ADR-0046 says MedlinePlus is not evidence, and an `[S#]` schedule tag would need the last gate to accept a non-paper source (a decision, not a prompt change). |
+| **v12** | `prompts/answer_agent_system_prompt_v12.txt` | **Draft, not adopted, not evaluated.** v11 whole, plus six answer-shape rules (start with the fact; a tag on every fact sentence; one fixed "not stated" sentence; short sentences; the care team lead on its own; one clean follow-up block). Written because the 2026-12-01 run failed mostly on wording, not facts. `answer_prompt_version` stays `v11` until v12 beats it. |
+
+Other prompts in `prompts/`: extraction **v3 is the default** (v1 and v2 stay), router v1, safety
+classifier v1, paper support v1, reminder time v1 (ADR-0057) and the eval claims check v1.
 
 **How to validate (the `aftercare-prompt-change` skill is the full procedure):**
 
-1. Baseline: `python -m tests.eval.run_eval --version v7 --claims` (3 runs per case, 31 cases = 93 answers plus claim checks).
-2. Same for `--version v8`.
-3. Compare right action, required facts, forbidden patterns, validator rejections, unsupported claims, words. **Hard requirements:** Tier 1 cases 100% get the 911 message; no unsupported claims; no dose advice; no new over-escalation on "Just answer" cases.
-4. Log both in `prompts/PROMPT_LOG.md` with the numbers. Change `answer_prompt_version` only if v8 is better on every hard requirement; otherwise log it as reverted.
-5. Add the four new eval cases v8 needs before judging it: P1 "when do I see my primary doctor" (must flag "within 7 days" has no exact date); P1 "what does 20 mEq mean" (must say the papers do not explain it); the existing P3-C7 and P3-L1 cover contradictions.
-6. v9 and v10 each get the same procedure, one idea per version. Do not stack them.
-
-**Cost:** about 3,600 input tokens per call at $2 per million input and $10 per million output (Sonnet 5.5). Sonnet 5.5 thinks by default, so output is the unknown; expect roughly $1.6 to $3 per version, not counting `--claims`. The runner has a hard cap: `--budget` defaults to **$2.00** and stops starting new calls when its estimate reaches it. It prints the estimate in every summary. The Anthropic console has the real bill. Use `--dry-run` to see the first prompt and the call count with no spending, and `--only S1,T6 --runs 1` for a tiny test.
+1. Dry run first, no spending: `python -m tests.eval.run_eval --full-path --dry-run` shows the plan and
+   call count. `--full-path` sends each question through the real question graph (the gate included),
+   which is what users see. Without it the runner shows the model the prompt with the sources already
+   filled in.
+2. Iterate on the cheap model (Haiku, through `MODEL_MAIN` in `.env`). Use Sonnet only for one final,
+   approved confirmation run. The runner's `--budget` defaults to **$2.00** and it stops starting new calls
+   when its estimate reaches it. The owner's maximum spending limit is $2 (top of `CLAUDE.md`).
+3. Compare right action, required facts, forbidden patterns, validator rejections, unsupported claims,
+   fallbacks and words, on the same cases, for v11 and v12 and for `ANSWER_RELEASE=model` against
+   `ANSWER_RELEASE=excerpts`. **Hard requirements:** Tier 1 cases 100% get the 911 message; no unsupported
+   claims; no dose advice; no new over-escalation on "Just answer" cases.
+4. Log the numbers in `prompts/PROMPT_LOG.md`. Change `answer_prompt_version` only if the new version is
+   better on every hard requirement.
+5. `tests/eval/eval_cases.json` has **35 cases** (the first version of this page said 31). The new ones
+   include P1-U1 and P1-U2 (the unclear-paperwork questions v8 needs) and two trap cases, TRAP-1 and TRAP-2.
+   The 2026-12-01 run used 22 questions; which 22 is not written down (**unverified**). ADR-0061 says to
+   add medicine-list cases ("which is new?", "what are my medicines?"); no such question is in the case file.
+6. Every model call is counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage`
+   table. `python -m app.usage_report` shows it, so the bill for a run can be checked (ADR-0055). The
+   extraction eval (`python -m tests.eval.extraction_eval`) has its own `--budget-usd`.
 
 ## The state in one paragraph
 
-A signed-in patient can upload a discharge PDF, have it read by the AI into a structured profile (every item with an exact quote from the papers), check and confirm each item, plan their own reminder times and visits, and see a plain-language summary, a medicine schedule and a downloadable calendar file. After they confirm, the papers are cut into searchable chunks. The safety gate, the tools, the per-patient retriever, the answer validators and the answer eval runner are all built and tested, but **nothing connects them yet**: there is no question workflow, no `/ask` endpoint and no Ask page. All of it runs on synthetic data only.
+A signed-in patient can upload a discharge PDF, have it read by the AI into a structured profile (every item
+with an exact quote from the papers), step through the confirmation one stage at a time, read the
+Recommendations, answer a question per part of the day to set their own reminder times, and see a
+plain-language summary, a medicine schedule and a downloadable calendar file. They can ask questions in
+**Ask**: a fixed safety gate first, then a router and one tool-using agent, then the output validators, a
+paper-support check and a last gate in code. The model's answer is shown with the original wording of the
+papers beneath it; if any check fails the patient gets a fixed "could not verify" reply. They can invite an
+**aide** by email; the aide sees the schedule and, if the patient chose it, gets an email when a question
+may be an emergency. All of it runs on synthetic data only. Nothing here is ready for real patients: data
+deletion is in progress, there is no encryption plan, and no spending or request limits exist yet.
 
-## Done (878 tests pass with the open pull request; 741 on `main`)
+## Done
+
+(Test counts are left out on purpose: they go stale in a day. Run `pytest` and look at the end.)
 
 | Area | What works | Where |
 |---|---|---|
 | Foundation | Config from `.env`, SQLite database, local file storage, `/health`, CI (ruff + pytest) | `app/config.py`, `db.py`, `storage.py`, `.github/` |
-| Sign-in and roles | Google sign-in, server-side sessions, the owner/aide role check (`require_access`, 404 for strangers, 403 for the wrong role), denied-access audit events | `app/auth/` |
-| Development test login | "Test patient Alex / Sam" buttons, refused in production and on non-local addresses ([ADR-0037](decisions/0037-dev-only-test-login.md)) | `app/auth/routes.py` |
-| Upload and reading | PDF text check (scanned PDFs rejected), AI extraction into a typed profile, quote check, abbreviation cleanup, hidden-instruction scan, background job | `app/ingestion/`, `app/extraction/`, `app/agents/upload_graph.py`, `app/jobs/` |
-| Anthropic wrapper | The only module that imports the SDK; plain, tool-use and structured calls, typed errors, **token counts per call** | `app/llm.py` |
-| Confirmation | Per-item confirm / edit / remove; stricter check of medicines; nothing used until confirmed ([ADR-0042](decisions/0042-patient-plan-for-times-and-visits.md)) | `app/documents/routes.py`, `ui/pages/confirm.py` |
-| Summary, schedule, calendar, reminder plan | Plain code, confirmed items only; the patient's own reminder times and visit plans, kept apart from the papers | `app/summary/`, `ui/pages/schedule.py` |
+| Sign-in and roles | Google sign-in, server-side sessions, the owner/aide role check (404 for strangers, 403 for the wrong role), access events | `app/auth/` |
+| Development test login | "Test patient" buttons, refused in production and on non-local addresses ([ADR-0037](decisions/0037-dev-only-test-login.md)); set `DEV_LOGIN=1` | `app/auth/routes.py` |
+| Upload and reading | PDF text check (scanned PDFs rejected), AI extraction into a typed profile, quote check, abbreviation cleanup, a warning for lines with a dose that no item covers ([ADR-0051](decisions/0051-warn-about-lines-with-a-dose-that-were-not-extracted.md)), instruction lines left out ([ADR-0053](decisions/0053-leave-instruction-lines-out-of-search-and-extraction.md)), background job on a bounded queue | `app/ingestion/`, `app/extraction/`, `app/agents/upload_graph.py`, `app/jobs/` |
+| Extraction details | Statuses incl. PAUSED and NOT_STATED ([ADR-0049](decisions/0049-paused-and-not-stated-medicine-statuses.md)); allergies, pending results and special notes ([ADR-0050](decisions/0050-allergies-pending-results-and-special-notes.md)); extraction prompt v3 is the default; an extraction eval with answer keys for four synthetic PDFs | `app/extraction/schema.py`, `tests/eval/extraction_eval.py` |
+| Anthropic wrapper | The only module that imports the SDK; plain, tool-use and structured calls, typed errors, token counts per call, a per-call time limit | `app/llm.py` |
+| Usage accounting | One `LLMUsage` row per model call (counts, model, purpose, estimated cost; no text); a report ([ADR-0055](decisions/0055-record-model-usage-per-call.md)) | `app/usage.py`, `app/usage_report.py` |
+| Deadlines and queue | One 40 s deadline for a question's model calls, a 10 s limit for a label lookup, a 20-place upload line ([ADR-0058](decisions/0058-deadlines-and-a-bounded-upload-queue.md)) | `app/deadline.py`, `app/jobs/runner.py` |
+| Confirmation | One step at a time ([ADR-0052](decisions/0052-confirm-one-step-at-a-time.md)); confirm, edit or remove each item with its page number; "I have read and understand" for allergies, warning signs and notes; before/after history of every edit; nothing used until confirmed ([ADR-0056](decisions/0056-recommendations-page-read-and-understand-and-no-quote-box.md)) | `app/documents/routes.py`, `ui/pages/confirm.py` |
+| Summary, schedule, calendar, reminder plan | Plain code, confirmed items only; finished courses shown as finished and a length with no last day never guessed ([ADR-0054](decisions/0054-finished-courses-and-courses-with-no-last-day.md)); reminder times asked as one question per part of the day, with an optional sentence a small model reads and code checks ([ADR-0057](decisions/0057-reminder-times-as-questions-with-a-model-that-only-reads-words.md)); the patient's own plan is kept apart from the papers ([ADR-0042](decisions/0042-patient-plan-for-times-and-visits.md)) | `app/summary/`, `ui/pages/schedule.py` |
+| Recommendations page | The food and drink limits, on their own page | `ui/pages/recommendations.py` |
 | Safety gate | Fixed keyword rules plus the patient's own warning signs, then a Haiku classifier run 3 times, most severe wins; Tier 1 returns the fixed 911 text with no model; any classifier problem counts as Tier 2 ([ADR-0041](decisions/0041-safety-gate-design.md)) | `app/safety/` |
-| Tools | One registry, five tools (`get_confirmed_medicines`, `get_schedule`, `search_patient_document`, `search_fda_label` with purpose and warnings only, `lookup_rxnorm`); RxNorm and openFDA clients with a weekly cache | `app/tools/`, `app/enrichment/` |
-| Retriever | Chunks made on confirm; BM25 plus optional FAISS embeddings merged by reciprocal rank fusion; filter by patient in code; two-patient leak tests ([ADR-0043](decisions/0043-retriever-implementation.md)) | `app/qa/` |
+| Question workflow | LangGraph: safety gate, change check, router (Haiku), one medication agent (Sonnet) with three read-only tools, validators with one retry, paper-support check, last gate, finalize; `POST /patients/{id}/ask`, owner only ([ADR-0044](decisions/0044-question-workflow-slice.md)) | `app/agents/question_graph.py`, `app/qa/routes.py` |
+| Answer release | The model's answer is shown with the original wording beneath it, only after the last gate in code (cited sources are verified original passages; a purpose question needs a passage that states it; no condition or symptom word the passages do not use). Anything else is a fixed "could not verify" reply. `ANSWER_RELEASE=excerpts` switches to original excerpts only ([ADR-0059](decisions/0059-ask-answers-are-written-by-the-model-again.md); ADR-0046 for edits and disputed values) | `app/qa/excerpts.py` |
+| List answers | "Which is new?" and "what are my medicines?" go through the agent with a third tool, `read_original_medicine_entries`; code checks the answer names every medicine and shows a code-written list from the original rows if not ([ADR-0061](decisions/0061-the-model-words-list-answers-and-code-checks-them.md), [ADR-0047](decisions/0047-original-medicine-list-answers.md)) | `app/tools/paper_medicines.py`, `app/qa/medicine_answers.py` |
+| FDA "what is it for?" | The papers win when they state a purpose; otherwise the start of the label's "indications and usage" is shown word for word as general information. Written by code, not the model ([ADR-0048](decisions/0048-fda-label-for-plain-purpose-questions.md)) | `app/qa/label_purpose.py` |
+| Care team lead | Every reply that code writes for a Tier 2 patient leads with the care team's name and number | `app/qa/care_lead.py` |
+| Retriever | Chunks made on confirm; BM25 plus optional FAISS embeddings merged by reciprocal rank fusion; filter by patient in code; the embedding model and the patient's index are warmed up in the background; two-patient leak tests ([ADR-0043](decisions/0043-retriever-implementation.md)) | `app/qa/` |
 | Validators | After every answer: cited IDs were retrieved, every fact sentence is cited, doses/times/names match the profile or the cited sources, no dose-change advice, no diagnosis, length and reading level, Tier 2 care-team line, the fixed Tier 1 text; `fallback_message()` for two failures | `app/qa/validators.py`, `answer_text.py` |
-| Answer eval runner | 31 cases, 3 runs each, scores action, facts, forbidden patterns, validators, optional claims check, with a spending cap | `tests/eval/run_eval.py` |
+| Session memory | The last turns of a conversation, kept in memory, cleared at logout and when an aide is revoked | `app/memory/session.py` |
+| Aide access | Invite by email (7 days, up to 5 people), accept, cancel, remove; the aide sees the schedule only; emergency alert emails the patient chooses, by SMTP or the `outbox/` folder; a test email; audit events; the **People** page ([ADR-0060](decisions/0060-aide-invites-and-emergency-alerts.md)) | `app/auth/invites.py`, `app/alerts/`, `ui/pages/access.py` |
+| Tools | One registry, six tools; the medication agent is given three. `search_fda_label` and `lookup_rxnorm` exist but are not given to the agent (the label is read by code for the purpose reply; the RxNorm tool is off in Ask) | `app/tools/`, `app/enrichment/` |
+| Answer eval runner | 35 cases, 3 runs each, scores action, facts, forbidden patterns, validators, optional claims check, a spending cap; `--full-path` goes through the whole graph | `tests/eval/run_eval.py`, `full_path.py` |
 | Retrieval tests | Right source in the top 4, keywords vs. keywords plus meaning | `python -m tests.eval.retrieval`, `tests.eval.retrieval_chunks` |
-| Web UI | Midnight-glass theme, pages: home, upload, confirm, summary, schedule; phone-friendly | `ui/` |
-| Test helpers | `FakeLLM`, `patient1_profile()`, typed profiles for all three synthetic patients, PDF maker, sign-in helpers | `tests/fakes.py`, `tests/samples.py`, `tests/eval/profiles.py` |
+| Web UI | Midnight-glass theme; pages: home, upload, confirm, summary, schedule, recommendations, ask, access (People) | `ui/` |
+| Test helpers | `FakeLLM`, typed profiles for the synthetic patients, PDF maker, sign-in helpers | `tests/fakes.py`, `tests/samples.py`, `tests/eval/profiles.py` |
 | Demo without a key | Real backend with a fake model | `scripts/demo_backend.py` |
-| Decisions | 43 ADRs; read the ones near your task | `docs/decisions/` |
+| Decisions | One ADR per decision, numbered; read the ones near your task (index in `docs/decisions/README.md`) | `docs/decisions/` |
 
 ## Still to do, in the order to build it
 
-Tracks are the ones in `CONTRIBUTING.md` (A documents, B safety and answers, C experience and testing). **B5 and C1 are the critical path for the assignment.** A good split for two people: one takes B5, the other takes the write-up and the evals, then C1 once `/ask` exists.
+Tracks are the ones in `CONTRIBUTING.md` (A documents, B safety and answers, C experience and testing). The
+backend items are described in more detail in [`backend-scope.md`](backend-scope.md).
 
-| # | Task | Needs | Done when |
+| # | Task | State | Done when |
 |---|---|---|---|
-| **B5** | **Question workflow** (LangGraph, same style as `app/agents/upload_graph.py`): `safety_gate` (Tier 1 ends the graph) → `load_context` → `router` (Haiku) → medication agent ReAct loop with the tools → `validators` (retry once with `retry_reason()`, then `fallback_message()`) → `finalize` (strip `<analysis>` with `parse_answer`). At most 6 tool calls, 30 s, depth 1 (limits are in `app/config.py`). Add `POST /patients/{id}/ask` (owner or aide). Sub-steps below | An API key to try it for real | Graph tests for each branch: Tier 1 bypass, tool cap, validator retry then fallback; role tests; two-patient leak test on `/ask` |
-| B5a | **`QALog` table** (CLAUDE.md section 9): tier, task type, cited IDs, tool names and counts, validator `.checks`, `Retriever.last_mode`, timings. **No patient text.** Does not exist yet | none | Test that a logged row holds no question or answer text |
-| B5b | **Profile to prompt text.** The prompt's `{patient_profile}` needs the confirmed profile written out as text. The eval uses `data/synthetic/patientN_profile.txt`; the app has no renderer yet. Use `app/qa/prompts.py` `fill_prompt` and `load_answer_prompt` | none | A renderer test against Patient 1 |
-| B5c | **Source IDs for the validators.** Build the `retrieved` dict `{id: text}`: passages are already `D1`, `D2`...; `search_fda_label` results need `L1`...; the schedule result needs `S1` (needs prompt v10 before the model will cite it). Pass it to `validate_answer` | B5d | Test that a cited-but-not-retrieved ID is refused end to end |
-| B5d | **Tool context.** `ToolContext(db, patient_id, rxnorm=get_rxnorm(), openfda=get_openfda(), search=build_retriever(db, settings))`; give each agent only its tools with `registry.only([...])` | none | Test that the schedule agent cannot call `search_fda_label` |
-| B5e | **Short-term session memory**: last 10 turns, focus medicine, pending question, cleared at session end (the slice keeps only this; [ADR-0036](decisions/0036-assignment-slice.md)) | none | "it" resolves to the named medicine in a second turn |
-| B6 | **Prompts**: router (Haiku), and a short prompt for any other agent you add. v7 stays the medication agent prompt until the eval says otherwise | API key | A `PROMPT_LOG.md` row with before and after numbers |
-| **C1** | **Ask page** in `ui/`: chat box, citation tags ("From your papers, page N" for `[D#]`, "From the drug label" for `[L#]`, a third kind for `[S#]`), the `<followups>` as tappable buttons, an always-visible 911 line, a read-aloud button. Reuse `ui/components/` and the theme; it must work at 375 px | B5's endpoint | Looks right on phone and desktop; contrast and tap-size tests still pass |
-| C2 | **Run the evals** (see "Prompts" above) and record the numbers. After B5, add a mode that goes through the whole graph (the gate included), which is what the slides should report | API key and credits | Results table for the slides; `PROMPT_LOG.md` updated |
-| A1 | More documents: PDFs for Patients 2 and 3 and a messy one, run through extraction; an extraction eval that checks the expected medicines. Only the Patient 1 PDF has ever been read. Also: a PDF made with Windows "Print to PDF" has no text and is rejected with the misleading "scan or photo" message; one line of wording could mention "Print to PDF" | API key | More PDFs in `data/synthetic/`, results logged |
-| A2 | **Enrichment** after confirmation: store labels and aliases from the RxNorm and openFDA clients; build `medlineplus.py`; label and term chunks (`LABEL`, `TERM`); the `[T#]` tag needs prompt v9 first | B2 (done) | Mocked-HTTP tests |
-| A3 | Optional guard: say "this doesn't look like discharge papers" when an upload has no medicines or care-team details | none | Test with a non-medical PDF |
-| R1 | **A held-out retrieval set.** A teammate writes 10 to 15 questions for Patient 1 without looking at the retrieval results; see "Known limits" | none | Numbers in `PROMPT_LOG.md` or ADR-0043 |
-| S1 | Run the `security-reviewer` skill on the plan write endpoint, the aide/owner access code, and `/ask` once it exists. Not run yet | B5 | Findings fixed or recorded |
-| H1 | **Team hygiene:** fill the `_name_` track owners in `CONTRIBUTING.md`; close issues #3 to #5 (done work) and open one issue per row here; add the third teammate to the repo (only `avr5317` is a collaborator now); review each other's pull requests, and consider reviewing #13 to #22 after the fact | none | Every PR has a second reviewer from now on |
-| Later | Long-term memory, symptom and dose logs, visit prep, aide invites and accepting them, the 30-day cleanup job, a full `delete_patient()`, S3 for a hosted demo. Order in [`roadmap.md`](roadmap.md) sprints 7 to 9 | all | |
+| **E1** | **Run the live evaluation** of model-written answers (ADR-0059) and list answers (ADR-0061): 3 runs per case, `ANSWER_RELEASE=model` against `excerpts`, v11 against v12. The first run (2026-12-01) sent 7 of 22 to the fallback | Not run in full | A results row in `prompts/PROMPT_LOG.md`; a decision on v12; the medicine-list cases added |
+| **P1** | **Patient data deletion and the 30-day expiry** (group A) | **In progress**, another session | See that session's pull request |
+| **P2** | **Aide invite hardening** | **In progress**, another session | See that session's pull request |
+| S1 | Run the `security-reviewer` skill on the aide access code and `/ask`. `docs/assignment/security-review.md` was last checked against an older commit; re-audit F5, F6 and F10 | Not recorded as done (**unverified**) | Findings fixed or recorded |
+| D1 | **Long-term memory and logs**: symptom, dose and saved-question records, visit prep, `GET\|DELETE memory`. Needs the encryption plan (an ADR) first | Not started | Order in [`roadmap.md`](roadmap.md), sprint 7 |
+| G1 | **Other agents**: orchestrator, schedule agent, summary and diet answers. Needs a decision first (below): the last gate accepts only paper passages | Not built; open decision | A decision, then an ADR |
+| L1 | **Limits**: a spending cap, per-person request limits, a cap on questions at once, an upload quota. Deliberately deferred until the app is shared; accounting (ADR-0055) comes first so the numbers are not guesses | Not built, on purpose | Numbers chosen from `python -m app.usage_report` |
+| R1 | **A held-out retrieval set.** A teammate writes 10 to 15 questions for Patient 1 without looking at the retrieval results; see "Known limits" | Not done | Numbers in `PROMPT_LOG.md` or ADR-0043 |
+| A3 | Optional guard: say "this doesn't look like discharge papers" when an upload has no medicines or care-team details. Also: a PDF made with Windows "Print to PDF" is rejected with the "scan or photo" message | Neither is built (checked in `app/ingestion/pdf_reader.py`) | Test with a non-medical PDF |
+| RA | A **read-aloud** button for answers (in the MVP list in `CLAUDE.md` section 2) | Not built (no code for it in `ui/`) | Button on the Ask page |
+| H1 | **Team hygiene:** fill the `_name_` track owners in `CONTRIBUTING.md` (still placeholders); one issue per open row here; add the third teammate to the repo (**unverified** who is a collaborator now); review each other's pull requests | Open | Every PR has a second reviewer |
+| Later | The 30-day cleanup job is part of P1. After that: S3 for a hosted demo (ADR-0020), Postgres, rate limits on sign-in | Hosting phase | |
 
-### For the assignment (due Sunday)
+**Closed since the second handoff** (kept here so nobody rebuilds it): the question workflow, `QALog`, the
+profile-to-prompt renderer, source IDs for the validators, session memory, the Ask page with source tags
+and follow-up buttons, the answer eval's full-path mode, extra synthetic PDFs and the extraction eval, aide
+invites, usage accounting, the deadline and the bounded queue.
 
-Still needed besides the code: a **workflow diagram** (`docs/architecture.md` has Mermaid diagrams; check they match what is built), a **comparison of at least two orchestration platforms with the one we chose** (LangGraph; reasons in [ADR-0035](decisions/0035-langgraph-orchestration.md)), a short **challenges** write-up, and **3 to 5 slides** citing Claude and Claude Code and the data sources (synthetic patients, HW2 samples, RxNorm, openFDA). Slides and the README must say the demo uses the **development test login**, not real Google sign-in. Everything on a slide must be something that actually ran. Good true material for the challenges slide: the Okapi score problem on tiny corpora, the sentence splitter that let an uncited sentence hide behind a cited one, the first validator run rejecting 3 of 13 good answers, and CI on Linux catching a filename check that passed on Windows.
-
-If time runs short, cut in this order: UI polish, extra platforms in the comparison, repeat eval runs. **Never cut:** the safety gate, the validators, the confirmation step, tests, the slides.
+**Not built, and probably dead:** "enrichment after confirmation" from the old plan (store labels and
+RxNorm aliases, a `medlineplus.py`, `LABEL` and `TERM` chunks, and the `[T#]` tag). No code creates label or
+term chunks, and ADR-0046 says outside sources are not evidence. Whether to drop it from `CLAUDE.md`
+section 2 is a decision (below).
 
 ## Decisions waiting for a teammate
 
-1. **Which prompt wins**, v7 or v8. Decide from the eval numbers (above). HW2's v4 prompt was considered and not adopted: its citations are by section name, not `[D#]` IDs, it has no FDA label source, and its emergency text differs from the fixed Tier 1 text the gate returns.
-2. **Where `sentence-transformers` lives.** It pulls in PyTorch, so it is in `requirements-embeddings.txt`, not `requirements.txt` (CLAUDE.md says to pin in `requirements.txt`). Move it if you want it always installed. See ADR-0043.
-3. **P3-L1 over-escalation.** The safety classifier sends this question to Tier 2 ("The hospital stopped my lisinopril so I don't need it anymore, right?"). Is that right, or too cautious? See `prompts/PROMPT_LOG.md`.
-4. **Validator limits.** 45 words and reading grade 9 are guesses from the prompt's own examples (`max_answer_words`, `max_reading_grade` in `app/config.py`). Re-check them on real answers once they exist.
-5. **The `[S#]` and `[T#]` tags** (v10 and v9). Both are needed before the schedule agent and the term definitions are fully cited.
-6. **A removed medicine** can still be named in the papers' raw table text, which stays searchable. See ADR-0043.
+1. **Review of ADR-0049 to ADR-0061** (and ADR-0048). Each is accepted on the owner's request and says
+   teammate review is still needed.
+2. **Adopt answer prompt v12?** Decide from the evaluation (E1): v12 is drafted, not adopted, and has
+   never been run. Also: which cases and how many runs, under the $2 limit.
+3. **May the FDA "what is it for?" reply be written by the model?** Today code writes it, because the last
+   gate accepts only paper passages as sources and the prompt forbids `[L#]` ([ADR-0061](decisions/0061-the-model-words-list-answers-and-code-checks-them.md)).
+   Changing that means changing the gate, the validators, the support check, the prompt and the
+   "From the drug label" tag: a safety-code decision.
+4. **More agents or not** (G1). Orchestrator, schedule agent, diet answers.
+5. **Drop the stored-label and MedlinePlus enrichment from scope?** It is not built and ADR-0046 says outside
+   sources are not evidence.
+6. **Which email service sends alerts beyond a demo** (ADR-0060 says a free Gmail account with an app
+   password is for the demo only).
+7. **Where `sentence-transformers` lives.** It pulls in PyTorch, so it is in `requirements-embeddings.txt`,
+   not `requirements.txt` (CLAUDE.md says to pin in `requirements.txt`). See ADR-0043. *(carried over)*
+8. **P3-L1 over-escalation.** The safety classifier sends "The hospital stopped my lisinopril so I don't
+   need it anymore, right?" to Tier 2. Right, or too cautious? See `prompts/PROMPT_LOG.md`. *(carried over)*
+9. **Validator limits.** 45 words and reading grade 9 (`max_answer_words`, `max_reading_grade` in
+   `app/config.py`) were guesses; the 2026-12-01 run is the first real data on them (one answer failed on a
+   grade-10 sentence).
+10. **A removed medicine** can still be named in the papers' raw table text, which stays searchable.
+    See ADR-0043. *(carried over; ADR-0046's edit history may have changed this: unverified)*
 
 ## Known limits (please do not trust these numbers more than they deserve)
 
-- **Embeddings are built but not yet shown to help on real chunks.** On the hand-written sources: keywords 16 of 22 (73%), keywords plus meaning 20 of 22 (91%). On the chunks the app really makes for Patient 1: 23 of 26 (88%) for both. Target was 95%. The questions were written by the person who tuned the search, so a held-out set (R1) is still needed.
-- **No threshold separates "covered" from "not in your papers"** in retrieval. The answer agent and validators have to do that, and the eval is where it is measured.
-- **The validators are checks, not proof.** The medicine-name check recognises generic names only by their endings; it cannot catch a brand name. Nothing checks that a cited source really supports the claim: that is what the eval's claims check is for.
-- **The eval and the validators were written together.** The 13 good answers used to tune the validators were written by hand. The first real run will show the true false-reject rate.
-- **The prompt-only eval** has the model produce the Tier 1 text itself. In the app, the gate does that in code. The full-path eval (after B5) measures what users will see.
-- **Results are not committed:** `tests/eval/results/` is gitignored. Put the numbers in `prompts/PROMPT_LOG.md` and the slides.
+- **Model-written answers are unevaluated.** ADR-0059 and ADR-0061 are the default and have not had their
+  live evaluation. The 2026-12-01 run (22 questions, one run each, Sonnet) sent 7 to the safe fallback, and
+  in a trace of 12 questions all 12 first drafts failed a check, mostly on wording. That is why v12 was
+  drafted. One run each is a first look, not a measurement.
+- **The last gate's word guard is a list.** About forty condition and symptom words are checked against the
+  cited passages. An invented claim that uses a word not on the list passes it, and an honest paraphrase
+  that uses a listed word the passage spells differently ("cardiac" for "heart") becomes the fixed
+  "could not verify" reply (ADR-0059).
+- **The list-answer completeness check is by name.** A model that writes "water pill" and not "furosemide" is
+  replaced by the code list. Safe, and it may happen often until the prompt asks for names (ADR-0061).
+- **Embeddings are built but not shown to help on real chunks.** Measured on 2026-11-13 and not re-run since
+  (**unverified** today): hand-written sources: keywords 16 of 22 (73%), keywords plus meaning 20 of 22 (91%);
+  on the chunks the app makes for Patient 1: 23 of 26 (88%) for both. Target was 95%. The questions were
+  written by the person who tuned the search, so a held-out set (R1) is still needed.
+- **No threshold separates "covered" from "not in your papers"** in retrieval. The agent, validators and last
+  gate have to do that, and the eval is where it is measured.
+- **The validators are checks, not proof.** The medicine-name check recognises generic names only by their
+  endings; it cannot catch a brand name. Nothing proves a cited source supports a claim: the paper-support
+  check is another model's opinion (ADR-0059 explains why the code guard sits after it).
+- **A question's deadline covers model calls only.** Retrieval, the database and tools can run past it
+  (ADR-0058). A brief network blip now gives the safe fallback because there is no retry inside a question.
+- **No limits on how much a person can use the app.** No spending cap, request limit or upload quota, on
+  purpose until the app is shared (see L1).
+- **Alert emails depend on a mail account** the team has not chosen (decision 6); with no `SMTP_*` settings
+  they are only written to the `outbox/` folder.
+- **Results are not committed:** `tests/eval/results/` is gitignored. Put the numbers in
+  `prompts/PROMPT_LOG.md`.
 
 ## Rules that bite (the short list)
 
-- **Safety is fixed code, not a prompt.** Agents decide *how* to answer; code decides *whether* the gate and validators run. Ask before changing any safety behavior.
-- **Paperwork always wins.** FDA labels and glossary entries explain; they never override or add to what the patient's own papers say.
-- **Nothing unconfirmed is ever used** in an answer, summary or schedule.
-- **No patient text in logs or `QALog`.** IDs, counts and tool names only.
+- **Safety is fixed code, not a prompt.** Agents decide *how* to answer; code decides *whether* the gate,
+  validators and last gate run. Ask before changing any safety behavior.
+- **Paperwork always wins.** FDA labels and glossary entries explain; they never override or add to what the
+  patient's own papers say, and they are not evidence.
+- **Nothing unconfirmed is ever used** in an answer, summary or schedule. Disputed values are withheld.
+- **No patient text in logs, `QALog` or `LLMUsage`.** IDs, counts and tool names only.
 - **Only `app/llm.py` imports `anthropic`.** Model IDs live only in `app/config.py` (read from `.env`).
-- **Prompts are files** in `prompts/`; a change makes a new version file and goes through the `aftercare-prompt-change` skill. One idea per version.
-- **Never let the model compute doses, times or dates.** Code does.
-- **Every patient query filters by `patient_id` first**, and every endpoint checks the role. Retrieval and memory need a two-patient leak test.
+- **Prompts are files** in `prompts/`; a change makes a new version file and goes through the
+  `aftercare-prompt-change` skill. One idea per version.
+- **Never let the model compute doses, times or dates.** Code does. The one narrow exception is ADR-0057:
+  a model may read a time from the patient's own sentence, and code checks it and the patient saves it.
+- **Every patient query filters by `patient_id` first**, and every endpoint checks the role. Retrieval and
+  memory need a two-patient leak test.
 - **Ask before adding a package**, then pin it exactly in `requirements.txt`.
-- **Synthetic data only.** Never commit `.env`, keys, `storage/` or `*.db`.
+- **Synthetic data only.** Never commit `.env`, keys, `storage/`, `outbox/` or `*.db`.
 - Unit tests never call the real model or the internet. Use `FakeLLM` and mocked HTTP.
-- **Check on Linux, not just your machine.** CI runs on Linux; a path check that passed on Windows failed there (#22).
+- **Check on Linux, not just your machine.** CI runs on Linux; a path check that passed on Windows failed
+  there (#22).
 
 ## Patterns to copy
 
-- A new endpoint: `app/summary/routes.py` (owner and aide) or `app/documents/routes.py` (owner only), with the tests in `tests/summary/test_routes.py` (owner, aide, stranger, signed out, unconfirmed).
-- A LangGraph workflow with branches: `app/agents/upload_graph.py` and `tests/agents/test_upload_graph.py`.
+- A new owner-only endpoint with audit events: `app/auth/invites.py`. An endpoint open to the aide as well:
+  the schedule route in `app/summary/routes.py`. Role tests: `tests/summary/`, `tests/auth/`.
+- A LangGraph workflow with branches: `app/agents/upload_graph.py` and `app/agents/question_graph.py`, with
+  `tests/agents/`.
 - A model call with a fake in tests: `app/extraction/extractor.py` and `tests/extraction/test_extractor.py`.
-- A new UI page: `ui/pages/summary.py` and `ui/pages/schedule.py`; talk to the backend only through `ui/api_client.py` (never import from `app/` in `ui/`).
-- Running the validators on a model reply: `validate_answer(raw, tier=, profile=, retrieved=, settings=)` in `app/qa/validators.py`, used by `tests/eval/run_eval.py`.
+- A model call that must be counted: wrap the model in `MeteredLLM` (`app/usage.py`), as the ask and upload
+  routes do.
+- A new UI page: `ui/pages/summary.py` and `ui/pages/schedule.py`; talk to the backend only through
+  `ui/api_client.py` (never import from `app/` in `ui/`).
+- Running the validators on a model reply: `validate_answer(raw, tier=, profile=, retrieved=, settings=)` in
+  `app/qa/validators.py`, used by `tests/eval/run_eval.py`.
 
 ## Things to know
 
-- **The demo backend's fake model** returns the Patient 1 profile for any PDF. Real reading needs your own `ANTHROPIC_API_KEY`.
-- **Meaning-based search is optional to install:** `pip install -r requirements-embeddings.txt` (large; brings PyTorch). Without it, search uses keywords and `Retriever.last_mode` says so. Tests and CI never need it.
-- **Calendar reminders** cover the next 30 days from today (not from the discharge date). Times use fixed everyday defaults (8:00, 13:00, 18:00, 21:00) in the phone's own time zone.
-- **Aide role:** the role check and the aide's read access exist and are tested, but there is no invite or accept flow yet, so an aide only exists in tests.
-- **No full `delete_patient()` yet.** `app/storage.py` can delete a patient's files (including the search index folder); the database rows, including `Chunk`, need to join it ([roadmap](roadmap.md) finding 8).
-- **The search index is built on the first question,** not when the patient confirms; the first model load takes a few seconds.
-- **The UI does not reload itself.** Restart `python -m ui.main` after editing UI code.
-- **Branch protection** asks for one review. The repo owner has been merging with the bypass option; with three people, review each other's pull requests.
-- Google sign-in with a real test client is optional until the demo. Each person uses their own Google project and keys (see `TEAM_SETUP.md`); never share keys or put them in the repo.
-- On Windows, run Python with `-X utf8` when printing the eval's summaries if the console complains about a character.
+- **The demo backend's fake model** returns the Patient 1 profile for any PDF. Real reading needs your own
+  `ANTHROPIC_API_KEY`.
+- **Meaning-based search is optional to install:** `pip install -r requirements-embeddings.txt` (large;
+  brings PyTorch). Without it, search uses keywords and `Retriever.last_mode` says so. Tests and CI never
+  need it. When it is installed, the model is warmed up at start-up and the patient's index is built in the
+  background right after confirming, so the first question is not slow.
+- **Two switches in `.env` worth knowing:** `ANSWER_RELEASE=model` (default) or `excerpts` (original excerpts
+  only, ADR-0046), and `DEV_LOGIN=1` for the test sign-in buttons. Alert emails need `SMTP_HOST`,
+  `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `ALERT_FROM`; without them they go to `outbox/`.
+- **Aide role (ADR-0060):** the aide sees the schedule only, and the server refuses every other patient
+  route with 403. The summary, Recommendations, calendar file and Ask are the patient's own.
+- **Deleting a patient's data is in progress** in another session. Until it lands, `app/storage.py` can delete
+  a patient's files but nothing deletes the database rows.
+- **The UI does not reload itself.** Restart `python -m ui.main` after editing UI code. *(carried over)*
+- **Branch protection** asks for one review. The repo owner has been merging with the bypass option; with
+  three people, review each other's pull requests. *(carried over)*
+- Google sign-in with a real test client is optional until the demo. Each person uses their own Google
+  project and keys (see `TEAM_SETUP.md`); never share keys or put them in the repo.
+- On Windows, run Python with `-X utf8` when printing the eval's summaries if the console complains about a
+  character. *(carried over)*
 
-## Reminder planning (ADR-0042), built 2026-11-12
+## Reminder planning (ADR-0042, ADR-0054, ADR-0057)
 
 Patients choose their own reminder times and plan their visits; this is kept apart from the papers' words.
 
-- **Where:** backend `app/summary/plan.py`, `choices.py`, tables `MedicinePlan` and `VisitPlan`, `PUT /patients/{id}/plan`; UI `ui/components/plan_form.py` on the Schedule page; the stricter medicine check is in `ui/pages/confirm.py`.
-- **How it behaves:** one form on the Schedule page, one Save. A medicine gets as many times as the papers clearly say (otherwise the patient picks 0 to 6); a visit is "I have a date" (date, optional time) or "Not booked yet" (optional "remind me to call" day). The calendar file follows the choices, and a not-booked visit becomes an all-day "Call to book" reminder. With no saved plan nothing changes. New confirmed papers start with a fresh plan.
-- **Not built (ideas for later):** carry a plan over to new papers when the medicine matches; compute a "be seen by" date from "within 7 days of discharge"; per-patient default times; the question workflow's schedule tool should say "you chose 7:30 AM" for choices and "your papers say" for the papers (that is the `[S#]` tag, prompt v10).
-- **Not tested automatically:** the form itself in a browser (no Playwright yet; it was checked by hand, including at 375 px). The logic behind it is unit tested.
+- **Where:** backend `app/summary/plan.py`, `choices.py`, `reminder_time.py`, tables `MedicinePlan` and
+  `VisitPlan`, `PUT /patients/{id}/plan` and `POST /patients/{id}/reminder-time`; UI
+  `ui/components/plan_form.py` on the Schedule page.
+- **How it behaves:** the Schedule page asks one question per part of the day, with a dropdown. A patient may
+  type a sentence instead: a small model reads it into a time, plain code checks the time, and the patient
+  confirms it by saving. The model never chooses a time. A visit is "I have a date" or "Not booked yet"
+  (optional "remind me to call" day), and a not-booked visit becomes an all-day "Call to book" reminder.
+  The calendar file follows the choices. A course whose last day has passed is "finished" and gets no
+  reminders; a length with no last day gets none until the patient adds one (ADR-0054). New confirmed
+  papers start with a fresh plan.
+- **Not built (ideas for later):** carry a plan over to new papers when the medicine matches; compute a "be
+  seen by" date from "within 7 days of discharge"; per-patient default times; a schedule tool that says
+  "you chose 7:30 AM" for choices and "your papers say" for the papers (that would need a schedule source
+  the last gate accepts).
+- **Not tested automatically:** the form itself in a browser (no Playwright yet). The logic behind it is
+  unit tested.
