@@ -81,6 +81,9 @@ class Settings(BaseModel):
     extraction_prompt_version: str = "v3"
     answer_max_tokens: int = 3000  # room for the model's thinking as well as the answer
     router_max_tokens: int = 400
+    # What Ask shows: the model's own answer once the checks pass, with the original wording
+    # beneath it (ADR-0059), or only original excerpts (ADR-0046). Env: ANSWER_RELEASE.
+    answer_release: Literal["model", "excerpts"] = "model"
     reminder_time_prompt_version: str = "v1"  # prompts/reminder_time_system_prompt_{v}.txt
     reminder_time_max_tokens: int = 60
     reminder_time_max_chars: int = 200

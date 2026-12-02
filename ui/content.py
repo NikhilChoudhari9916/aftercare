@@ -820,6 +820,13 @@ CITE_STYLE = (
 )
 
 
+EVIDENCE_TITLE = "See the original wording in your papers"
+
+
+def evidence_heading(page: int) -> str:
+    return f"From your papers, page {page}"
+
+
 def citation_labels(citations: list) -> dict[str, str]:
     """Source ID -> the words its label shows. Any ID not listed here shows no label."""
     return {citation.id: citation.label for citation in citations}

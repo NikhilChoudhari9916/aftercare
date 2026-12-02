@@ -14,11 +14,17 @@ from app.agents.question_graph import Route
 from app.config import Settings, get_settings
 from app.documents.deps import get_job_runner
 from app.llm import LLMUnavailable
-from app.models import User
+from app.models import Chunk, User
 from app.safety.messages import TIER1_MESSAGE
+from tests.agents.test_question_graph import LEAD
 from tests.auth.helpers import FakeProvider, sign_in
 from tests.fakes import FakeLLM
-from tests.qa.test_ask_api import ask, pretend_outside, reply  # noqa: F401  (fixture applies here)
+from tests.qa.test_ask_api import (  # noqa: F401  (the fixture applies here)
+    ask,
+    pretend_outside,
+    reply,
+    tool_call,
+)
 
 EMERGENCY = "my chest hurts really badly"
 ORDINARY = "What dose of furosemide is listed?"
@@ -227,3 +233,36 @@ def test_an_ordinary_question_tells_nobody(
 
     assert ask(client, confirmed_patient, ORDINARY).json()["tier"] == 3
     assert messages(outbox) == []
+
+
+def test_the_models_released_answer_and_the_aide_alert_happen_in_the_same_question(
+    client: TestClient, confirmed_patient: str, aide, outbox: Path, llm: FakeLLM, db: Session
+):
+    # ADR-0059 (the model's own answer, with its evidence) and ADR-0060 (the aide alert) both act on
+    # this one request: a real Tier 2, answered by the model, with the care team line first.
+    aide(tier1=True, tier2=True)
+    chunk = next(
+        c
+        for c in db.exec(select(Chunk).where(Chunk.patient_id == confirmed_patient))
+        if "pounds" in c.text.casefold()
+    )
+    answer = (
+        f"<analysis>checked</analysis>\n{LEAD}\n"
+        f"Your discharge papers say to call if you gain more than 2 pounds in one day. "
+        f"[{chunk.ref}]\n<followups>\n- What changed?\n</followups>"
+    )
+    for _ in range(3):
+        llm.queue_reply(reply("TIER 2"))
+    llm.queue_extraction(Route(route="MEDICINE", rewritten_question=ORDINARY, focus_medicine=None))
+    llm.queue_reply(tool_call("pounds"))
+    llm.queue_reply(reply(answer))
+
+    body = ask(client, confirmed_patient, "My ankles look swollen").json()
+
+    assert (body["outcome"], body["tier"]) == ("answered", 2)
+    assert body["answer"].startswith("**Call your care team today:**")  # the model's own words
+    assert [e["id"] for e in body["evidence"]] == [chunk.ref]  # with the original passage beneath
+    assert "pounds" in body["evidence"][0]["text"]
+    (message,) = messages(outbox)
+    assert "To: aide@example.com" in message and "care team" in message
+    assert "pounds" not in message and "swollen" not in message  # no health details in the email

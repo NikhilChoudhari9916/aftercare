@@ -30,20 +30,25 @@ from pydantic import BaseModel
 
 from app.config import Settings
 from app.enrichment.openfda import LabelText
-from app.extraction.schema import ExtractedContact
 from app.llm import LLM, LLMError, LLMResponse
 from app.memory.session import Recall
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
-from app.qa.excerpts import release_excerpts
+from app.qa.care_lead import care_team_lead
+from app.qa.excerpts import Evidence, release_answer, release_excerpts
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_FOLLOWUPS, check_paper_support
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
-from app.qa.medicine_answers import answer_medicine_list, medicine_question
+from app.qa.medicine_answers import (
+    answer_medicine_list,
+    medicine_question,
+    missing_medicines,
+    selected_entries,
+)
 from app.qa.prompts import fill_prompt
 from app.qa.references import REFERENCE, resolve_reference
 from app.qa.sources import PAPERS, SourceBook
 from app.qa.validators import Check, Failure, ValidationResult, fallback_message, validate_answer
 from app.safety.gate import GateResult
-from app.safety.messages import TIER1_MESSAGE, care_team_line
+from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 from app.tools.label_tools import SEARCH_FDA_LABEL
@@ -56,6 +61,7 @@ logger = logging.getLogger(__name__)
 MEDICATION_TOOLS = (
     "get_confirmed_medicines",
     "search_patient_document",
+    "read_original_medicine_entries",  # the whole medicine list, for "which are new?" (ADR-0061)
 )
 MAX_ATTEMPTS = 2  # the first answer, and one retry that tells the model what failed
 RECENT_TURNS = 4  # how much of the conversation the router may read
@@ -111,6 +117,9 @@ class QuestionResult(BaseModel):
     fallback_detail: str | None = None
     # What the safety gate decided (no patient text). The alert policy reads it (ADR-0060).
     gate: GateResult | None = None
+    # Original passages shown under a model-written answer (ADR-0059). Empty in excerpt mode,
+    # where the excerpts are the answer itself.
+    evidence: list[Evidence] = []
 
 
 class QuestionState(TypedDict, total=False):
@@ -136,6 +145,7 @@ class QuestionState(TypedDict, total=False):
     reply: str
     followups: list[str]
     cited: list[str]
+    evidence: list[Evidence]
 
 
 @dataclass(frozen=True)
@@ -165,24 +175,12 @@ def _defang(text: str) -> str:
     return text.replace("<", "＜").replace(">", "＞")
 
 
-def _care_contact(profile: ConfirmedProfile) -> ExtractedContact | None:
-    """The care team contact to lead with: one with a phone, and not the pharmacist if possible."""
-    with_phone = [contact for contact in profile.care_team if contact.phone]
-    for contact in with_phone:
-        if "pharmac" not in contact.name.casefold():
-            return contact
-    return with_phone[0] if with_phone else None
-
-
 def _fallback_reply(profile: ConfirmedProfile, tier: Tier) -> str:
     """The safe fallback. A Tier 2 patient is also told, first, who on their care team to call."""
     text = fallback_message(profile)
     if tier != Tier.CARE_TEAM:
         return text
-    contact = _care_contact(profile)
-    if contact is None:
-        return f"{care_team_line(None, None)} {text}"
-    return f"{care_team_line(contact.name, contact.phone, contact.hours)} {text}"
+    return f"{care_team_lead(profile)} {text}"
 
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
@@ -249,7 +247,7 @@ def build_question_graph(deps: QuestionDeps):
     def document_changes(state: QuestionState) -> dict[str, Any]:
         text = "Changes need checking.\n\n" + "\n\n".join(deps.profile.review_notices)
         if state["tier"] == Tier.CARE_TEAM:
-            text = f"{care_team_line(None, None)}\n\n{text}"
+            text = f"{care_team_lead(deps.profile)}\n\n{text}"
         return {
             "outcome": "conflict",
             "route": "NONE",
@@ -283,16 +281,20 @@ def build_question_graph(deps: QuestionDeps):
             and purpose_medicine(deps.profile, state["question"], deps.recall)
         ):
             return "label_purpose"
+        # In model mode the agent words a list answer too (ADR-0061); code only checks it is
+        # complete. The fixed list answer is the excerpts mode and the safety net (`code_list`).
         return (
             "paper_list"
-            if medicine_question(state["question"]) and deps.tools.db is not None
+            if settings.answer_release == "excerpts"
+            and medicine_question(state["question"])
+            and deps.tools.db is not None
             else "router"
         )
 
     def clarify_reference(state: QuestionState) -> dict[str, Any]:
         reply = CLARIFY_MEDICINE
         if state["tier"] == Tier.CARE_TEAM:
-            reply = f"{care_team_line(None, None)}\n\n{reply}"
+            reply = f"{care_team_lead(deps.profile)}\n\n{reply}"
         return {
             "outcome": "answered",
             "route": "CLARIFY",
@@ -300,6 +302,32 @@ def build_question_graph(deps: QuestionDeps):
             "followups": [],
             "cited": [],
         }
+
+    def code_list(state: QuestionState, answer: str | None) -> tuple[str, list[str]] | None:
+        """The code-written list for a plain medicine-list question, when the model's own answer
+        is missing, blocked or leaves a medicine out (ADR-0061). None means: keep the answer.
+
+        Reads the complete original rows. If the table layout is not recognised there is nothing
+        to check against, so the regular checks stand alone, as for any other question.
+        """
+        intent = medicine_question(state["question"])
+        if intent is None or deps.tools.db is None:
+            return None
+        tool = READ_ORIGINAL_MEDICINE_ENTRIES
+        try:
+            result = ToolRegistry([tool]).run(tool.name, {}, deps.tools)
+        except Exception:  # a malformed table must not turn into an error page
+            return None
+        if not result.get("ok"):
+            return None
+        entries = MedicineEntries.model_validate(result["data"])
+        if answer is not None and not missing_medicines(entries, intent, answer):
+            return None
+        state["sources"].add_tool_result(tool.name, result)
+        reply = answer_medicine_list(
+            entries, intent, state["tier"], lead=care_team_lead(deps.profile)
+        )
+        return reply, [e.id for e in selected_entries(entries, intent)]
 
     def paper_list(state: QuestionState) -> dict[str, Any]:
         tool = READ_ORIGINAL_MEDICINE_ENTRIES
@@ -316,7 +344,9 @@ def build_question_graph(deps: QuestionDeps):
         return {
             "outcome": "answered",
             "route": "PAPER_LIST",
-            "reply": answer_medicine_list(entries, intent, state["tier"]),
+            "reply": answer_medicine_list(
+                entries, intent, state["tier"], lead=care_team_lead(deps.profile)
+            ),
             "followups": [],
             "cited": [
                 e.id
@@ -364,7 +394,9 @@ def build_question_graph(deps: QuestionDeps):
                 )
                 label_id = found["data"].get("id")
 
-        reply, cited = answer_purpose(medicine, entry, label, label_id, state["tier"])
+        reply, cited = answer_purpose(
+            medicine, entry, label, label_id, state["tier"], lead=care_team_lead(deps.profile)
+        )
         return {
             "outcome": "answered",
             "route": "LABEL_PURPOSE",
@@ -547,6 +579,16 @@ def build_question_graph(deps: QuestionDeps):
         return {"messages": messages}
 
     def fallback(state: QuestionState) -> dict[str, Any]:
+        # A plain list question never needed the model: the original rows answer it (ADR-0061).
+        listed = code_list(state, None) if settings.answer_release == "model" else None
+        if listed is not None:
+            return {
+                "outcome": "answered",
+                "route": "PAPER_LIST",
+                "reply": listed[0],
+                "followups": [],
+                "cited": listed[1],
+            }
         return {
             "outcome": "fallback",
             "fallback_reason": state.get("stop") or "validators",
@@ -561,8 +603,9 @@ def build_question_graph(deps: QuestionDeps):
         known = state["sources"].texts
         cited = [cid for cid in dict.fromkeys(cited_ids(parsed.visible)) if cid in known]
         said_911 = plain_text(parsed.visible) == TIER1_MESSAGE
+        release = release_answer if settings.answer_release == "model" else release_excerpts
         excerpt = (
-            release_excerpts(
+            release(
                 state["last_reply"].text,
                 question=state["agent_question"],
                 sources=state["sources"],
@@ -572,16 +615,23 @@ def build_question_graph(deps: QuestionDeps):
             if not said_911
             else None
         )
+        listed = None
+        if excerpt is not None and settings.answer_release == "model":
+            # A list question: keep the model's wording only if it names every medicine.
+            listed = code_list(state, None if excerpt.blocked else plain_text(parsed.visible))
+        incomplete = listed is not None and not excerpt.blocked
         return {
             "outcome": "emergency" if said_911 else "answered",
-            "reply": TIER1_MESSAGE if said_911 else excerpt.text,
+            "reply": TIER1_MESSAGE if said_911 else (listed[0] if listed else excerpt.text),
             "followups": []
-            if said_911
+            if said_911 or listed
             else [q for q in parsed.followups if q in SAFE_FOLLOWUPS][:3],
-            "cited": cited if said_911 else excerpt.cited,
+            "cited": cited if said_911 else (listed[1] if listed else excerpt.cited),
+            "evidence": [] if said_911 or listed else excerpt.evidence,
             "failed_checks": [
                 *state["failed_checks"],
                 *([Check.UNSUPPORTED_CLAIM.value] if excerpt and excerpt.blocked else []),
+                *(["INCOMPLETE_LIST"] if incomplete else []),
             ],
         }
 
@@ -699,6 +749,7 @@ def _result(deps: QuestionDeps, state: QuestionState, started: float) -> Questio
         tool_names=state.get("tool_names", []),
         failed_checks=state.get("failed_checks", []),
         gate=gate,
+        evidence=state.get("evidence", []),
         attempts=state.get("attempts", 0),
         retrieval_mode=_retrieval_mode(deps),
         fallback_reason=state.get("fallback_reason"),

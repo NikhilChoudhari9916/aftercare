@@ -163,3 +163,14 @@ def test_a_provider_initial_is_not_a_separate_uncited_sentence():
 def test_typographic_apostrophes_do_not_turn_the_exact_abstention_into_a_claim():
     result, llm = check(NO_PURPOSE.replace("'", "’"))
     assert result.passed and llm.calls == []
+
+
+def test_the_fixed_not_stated_sentence_still_counts_when_its_tag_comes_before_the_full_stop():
+    # Found in the live eval: "... information [D1]." became "information ." and no longer
+    # matched the fixed sentence, so a correct abstention was sent to the reviewer and failed.
+    raw = f"{ANSWER} Your uploaded papers don't provide that information [D1]."
+
+    result, llm = check(raw, judgement=report())
+
+    assert result.passed
+    assert len(llm.calls) == 1  # only the real claim was reviewed, not the abstention

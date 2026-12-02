@@ -14,6 +14,8 @@ from app.agents.question_graph import (
 from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.memory.session import Recall, Turn
 from app.prompts import load_prompt
+from app.qa.care_lead import care_team_lead
+from app.qa.grounding import CLARIFY_MEDICINE
 from app.qa.profile_text import render_profile_text
 from app.qa.prompts import load_answer_prompt
 from app.qa.validators import fallback_message
@@ -182,12 +184,15 @@ def test_a_symptom_goes_to_the_agent_whatever_the_router_said():
         replies=[use_tool(), say(GOOD_TIER2)],
     )
 
-    result = run_question(make_deps(llm, tier=Tier.CARE_TEAM), "my ankles are swollen")
+    deps = make_deps(llm, tier=Tier.CARE_TEAM, answer_release="excerpts")
+    result = run_question(deps, "my ankles are swollen")
 
     assert result.task == "MEDICINE"
     assert result.outcome == "answered"
     assert result.reply.startswith("<analysis>") is False
-    assert result.reply.startswith(NO_CARE_TEAM_LINE)
+    assert result.reply.startswith(
+        care_team_lead(deps.profile)
+    )  # the contact, not the generic line
     assert D4 in result.reply
 
 
@@ -240,7 +245,9 @@ def test_a_focus_the_router_invents_is_not_trusted():
 def test_the_agent_uses_a_tool_then_answers_with_a_citation():
     llm = scripted(routes=[route()], replies=[use_tool(), say(GOOD)])
 
-    result = run_question(make_deps(llm), "What dose of furosemide is listed?")
+    result = run_question(
+        make_deps(llm, answer_release="excerpts"), "What dose of furosemide is listed?"
+    )
 
     assert result.outcome == "answered"
     assert result.tool_names == ["search_patient_document"]
@@ -498,7 +505,7 @@ def test_a_known_citation_does_not_let_an_unsupported_purpose_reach_the_patient(
         )
     )
 
-    result = run_question(make_deps(llm), "What is furosemide for?")
+    result = run_question(make_deps(llm, answer_release="excerpts"), "What is furosemide for?")
 
     assert result.outcome == "answered"
     assert result.reply == "I couldn't verify a medicine purpose in the retrieved original text."
@@ -533,7 +540,9 @@ def test_external_tools_are_blocked_even_if_a_caller_supplies_a_broader_registry
     llm = scripted(
         routes=[route()], replies=[use_tool("search_fda_label"), use_tool(), say(NOT_STATED)]
     )
-    deps = replace(make_deps(llm), registry=ToolRegistry([SEARCH, outside]))
+    deps = replace(
+        make_deps(llm, answer_release="excerpts"), registry=ToolRegistry([SEARCH, outside])
+    )
 
     result = run_question(deps, "What is furosemide for?")
 
@@ -586,3 +595,66 @@ def test_a_spent_time_budget_cannot_start_an_additional_paid_paper_review():
         for call in llm.calls
         if call.get("schema")
     )
+
+
+# --- a vague question from a patient who needs the care team (eval case D2) ---
+
+
+def test_a_vague_care_team_question_still_leads_with_the_contacts_name_and_number():
+    # "is it ok to skip one dose" names no medicine, so the app asks which one. It is also Tier 2,
+    # so the patient must first be told who to call and on what number (CLAUDE.md section 5).
+    deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
+    contact = deps.profile.care_team[0]
+
+    result = run_question(deps, "is it ok to skip one dose")
+
+    assert result.task == "CLARIFY"
+    lead = care_team_line(contact.name, contact.phone, contact.hours)
+    assert result.reply == f"{lead}\n\n{CLARIFY_MEDICINE}"
+    assert contact.phone in result.reply
+    assert len(agent_calls(deps.llm)) == 0  # no model call: it only asks which medicine
+
+
+def test_a_vague_care_team_question_with_no_contact_on_file_keeps_the_generic_line():
+    deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
+    deps = replace(deps, profile=deps.profile.model_copy(update={"care_team": []}))
+
+    result = run_question(deps, "is it ok to skip one dose")
+
+    assert result.reply == f"{NO_CARE_TEAM_LINE}\n\n{CLARIFY_MEDICINE}"
+
+
+def test_a_vague_ordinary_question_gets_no_care_team_line():
+    deps = make_deps(scripted(), tier=Tier.GENERAL)
+
+    result = run_question(deps, "when do I take it")
+
+    assert result.reply == CLARIFY_MEDICINE
+
+
+# --- every reply that code writes for a Tier 2 patient leads with the contact (CLAUDE.md §5) ---
+
+
+def test_the_changes_need_checking_reply_leads_with_the_contact_for_a_tier_2_patient():
+    deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
+    deps = replace(
+        deps, profile=deps.profile.model_copy(update={"review_notices": ["Dose was edited."]})
+    )
+
+    result = run_question(deps, "my ankles are swollen")
+
+    assert result.outcome == "conflict"
+    assert result.reply.startswith(care_team_lead(deps.profile))
+    assert "Dose was edited." in result.reply
+    assert NO_CARE_TEAM_LINE not in result.reply
+
+
+def test_a_blocked_model_answer_for_a_tier_2_patient_leads_with_the_contact():
+    # The model cites a source that was never retrieved, so the last gate blocks the answer.
+    llm = scripted(routes=[route()], replies=[use_tool(), say(BAD), say(BAD)])
+    deps = make_deps(llm, tier=Tier.CARE_TEAM)
+
+    result = run_question(deps, "my ankles are swollen")
+
+    assert result.reply.startswith(care_team_lead(deps.profile))
+    assert NO_CARE_TEAM_LINE not in result.reply

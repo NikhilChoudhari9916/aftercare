@@ -43,4 +43,7 @@ def plain_text(visible: str) -> str:
     # "a.m." and "Dr." would otherwise look like the end of a sentence.
     text = re.sub(r"\b([ap])\.m\.", r"\1m", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(Dr|Mr|Mrs|Ms|St)\.", r"\1", text)
-    return " ".join(text.split())
+    joined = " ".join(text.split())
+    # A tag before the full stop ("... information [D1].") leaves "information ." behind, which
+    # reads wrong and would not match a fixed sentence such as the "not in your papers" reply.
+    return re.sub(r" ([.,;:!?])", r"\1", joined)

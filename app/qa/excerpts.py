@@ -1,22 +1,85 @@
-"""Release original excerpts, never model-authored clinical interpretations (ADR-0046)."""
+"""What Ask releases once the checks have passed.
+
+`release_answer` (ADR-0059): the model's own answer, only when every source it cites is a
+verified original passage, with those passages returned as evidence to show beneath it.
+`release_excerpts` (ADR-0046, `ANSWER_RELEASE=excerpts`): only the original excerpts.
+"""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from pydantic import BaseModel
 
 from app.extraction.injection_scan import PATTERNS
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
+from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_REPLIES
 from app.qa.references import named_medicines
 from app.qa.sources import PAPERS, SourceBook
-from app.safety.messages import NO_CARE_TEAM_LINE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
 PURPOSE = re.compile(
     r"\b(?:what .{0,80}(?:for|purpose)|why .{0,80}(?:take|prescribed)|purpose)\b", re.I
 )
+# Words for a condition, a symptom or a reason to take a medicine. A model-written answer may use
+# one only if the passages it cites use it too. This is what stops "take it in the evening" from
+# becoming "it helps you sleep": that claim brings in a reason the papers never gave (ADR-0059).
+# Each entry is a pattern for the start of a word, so "swell" also covers "swelling".
+CONDITION_TERMS = (
+    "sleep",
+    "insomnia",
+    "pain",
+    "blood pressure",
+    "hypertens",
+    "heart",
+    "cardiac",
+    "cholesterol",
+    "infection",
+    "diabet",
+    "blood sugar",
+    "swell|swollen",
+    "edema",
+    "fluid",
+    "anxi",
+    "depress",
+    "seizure",
+    "nausea",
+    "allerg",
+    "asthma",
+    "cancer",
+    "stroke",
+    "clot",
+    "thyroid",
+    "ulcer",
+    "reflux",
+    "fever",
+    "cough",
+    "inflamm",
+    "arthritis",
+    "kidney",
+    "renal",
+    "liver",
+    "bleed",
+    "rhythm",
+    "angina",
+    "migraine",
+    "vomit",
+    "constipat",
+    "diarrhea",
+    "pneumonia",
+    "breath",
+)
 NO_VERIFIED_TEXT = "I couldn't verify an answer in the original document text."
 NO_VERIFIED_PURPOSE = "I couldn't verify a medicine purpose in the retrieved original text."
+
+
+class Evidence(BaseModel):
+    """An original passage from the patient's papers, shown under the answer it supports."""
+
+    id: str
+    page: int
+    text: str
 
 
 @dataclass(frozen=True)
@@ -24,6 +87,7 @@ class ExcerptAnswer:
     text: str
     cited: list[str]
     blocked: bool = False
+    evidence: list[Evidence] = field(default_factory=list)
 
 
 def _explicit_purpose(text: str, question: str, profile: ConfirmedProfile) -> bool:
@@ -44,6 +108,70 @@ def _explicit_purpose(text: str, question: str, profile: ConfirmedProfile) -> bo
             ) or re.search(rf"\bFor [^.;!?]{{1,60}}, (?:use|take) {escaped}\b", text, re.I):
                 return True
     return False
+
+
+def _verified_originals(ids: list[str], sources: SourceBook) -> list[str]:
+    """The cited IDs that are this patient's original paper passages, free of AI-directed text."""
+    return [
+        cid
+        for cid in ids
+        if (
+            sources.meta.get(cid, {}).get("kind") == PAPERS
+            and sources.meta.get(cid, {}).get("original_document") is True
+            and sources.texts.get(cid, "").strip()
+            and not any(pattern.search(sources.texts[cid]) for pattern in PATTERNS.values())
+        )
+    ]
+
+
+def new_condition_terms(answer: str, passages: str) -> list[str]:
+    """Condition words in the answer that none of the cited passages use."""
+    return [
+        term
+        for term in CONDITION_TERMS
+        if re.search(rf"\b(?:{term})", answer, re.I)
+        and not re.search(rf"\b(?:{term})", passages, re.I)
+    ]
+
+
+def release_answer(
+    raw: str, *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+) -> ExcerptAnswer:
+    """The model's own answer, released only when what it rests on is verified (ADR-0059).
+
+    The validators and the paper-support check have already passed before this runs. This is the
+    last gate, and it stays in code: every source the answer cites must be an original paper
+    passage for this patient, and a purpose question needs a passage that states the purpose
+    outright. Those passages are returned so the patient sees the original wording under the
+    answer. Anything else becomes the fixed "could not verify" reply.
+    """
+    visible = parse_answer(raw).visible
+    ids = list(dict.fromkeys(cited_ids(visible)))
+    verified = _verified_originals(ids, sources)
+    if PURPOSE.search(question) and ids:
+        backed = [
+            cid for cid in verified if _explicit_purpose(sources.texts[cid], question, profile)
+        ]
+        if not backed:
+            return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
+    if ids and len(verified) != len(ids):
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
+    if not ids:
+        policy = plain_text(visible).replace("\u2019", "'")
+        # Only a fixed nonclinical reply may be released without a source behind it.
+        if policy == CLARIFY_MEDICINE or (
+            policy in SAFE_REPLIES and sources.paper_search_completed
+        ):
+            return ExcerptAnswer(visible, [])
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
+    passages = " ".join(sources.texts[cid] for cid in verified)
+    if new_condition_terms(plain_text(visible), passages):
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
+    evidence = [
+        Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=sources.texts[cid])
+        for cid in verified
+    ]
+    return ExcerptAnswer(visible, verified, evidence=evidence)
 
 
 def release_excerpts(
@@ -72,23 +200,23 @@ def release_excerpts(
         ]
         if not verified:
             text = NO_VERIFIED_PURPOSE if sources.paper_search_completed else NO_VERIFIED_TEXT
-            return ExcerptAnswer(_lead(text, tier), [], blocked=bool(ids))
+            return ExcerptAnswer(_lead(text, tier, profile), [], blocked=bool(ids))
     if ids and len(verified) != len(ids):
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=bool(ids))
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=bool(ids))
     if not verified:
         policy = plain_text(visible).replace("’", "'")
         # Only fixed nonclinical responses can be released without an original excerpt.
         if policy == CLARIFY_MEDICINE:
-            return ExcerptAnswer(_lead(CLARIFY_MEDICINE, tier), [])
+            return ExcerptAnswer(_lead(CLARIFY_MEDICINE, tier, profile), [])
         if policy in SAFE_REPLIES and sources.paper_search_completed:
-            return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=bool(ids))
-        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier), [], blocked=bool(ids))
+            return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=bool(ids))
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=bool(ids))
     # No slicing into an excerpt: this preserves negations and qualifications that a model
     # might drop from its chosen substring. The UI escapes the entire returned source text.
     quotes = [f"Original document excerpt:\n{sources.texts[cid]} [{cid}]" for cid in verified]
-    return ExcerptAnswer(_lead("\n\n".join(quotes), tier), verified)
+    return ExcerptAnswer(_lead("\n\n".join(quotes), tier, profile), verified)
 
 
-def _lead(text: str, tier: Tier) -> str:
-    # A fixed instruction rather than a possibly mis-extracted phone number/name.
-    return f"{NO_CARE_TEAM_LINE}\n\n{text}" if tier == Tier.CARE_TEAM else text
+def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
+    # The care team's name and number are ones the patient confirmed (CLAUDE.md section 5).
+    return f"{care_team_lead(profile)}\n\n{text}" if tier == Tier.CARE_TEAM else text

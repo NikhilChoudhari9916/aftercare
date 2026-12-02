@@ -209,10 +209,17 @@ class Citation(BaseModel):
     label: str  # the words the little tag shows, such as "From your papers, page 1"
 
 
+class Evidence(BaseModel):
+    id: str
+    page: int
+    text: str  # the patient's own words from the papers, shown under the answer
+
+
 class Answer(BaseModel):
     answer: str  # with [D1] style tags still in it; ui/content.py turns them into labels
     followups: list[str] = []
     citations: list[Citation] = []
+    evidence: list[Evidence] = []
     tier: int
     outcome: str
 

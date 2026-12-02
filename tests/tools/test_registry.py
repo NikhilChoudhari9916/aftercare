@@ -32,6 +32,7 @@ def test_every_tool_is_described_the_way_the_model_api_expects():
         "get_confirmed_medicines",
         "get_schedule",
         "search_patient_document",
+        "read_original_medicine_entries",
         "search_fda_label",
         "lookup_rxnorm",
     ]

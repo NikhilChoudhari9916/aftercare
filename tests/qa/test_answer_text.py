@@ -39,3 +39,11 @@ def test_plain_text_is_what_a_person_reads():
     visible = "**Call your care team today:** Dr. Chen, 8 a.m. to 5 p.m. [D3]"
 
     assert plain_text(visible) == "Call your care team today: Dr Chen, 8 am to 5 pm"
+
+
+def test_a_source_tag_before_a_full_stop_leaves_no_stray_space():
+    # "... in the morning [D1]." used to read "in the morning ." once the tag was taken out.
+    assert plain_text("It was 20 mg before [D1]. Take it daily [D2], then stop.") == (
+        "It was 20 mg before. Take it daily, then stop."
+    )
+    assert plain_text("Is it ok [D1]?") == "Is it ok?"

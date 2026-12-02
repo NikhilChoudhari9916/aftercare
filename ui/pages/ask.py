@@ -14,10 +14,12 @@ from ui.content import (
     ASK_UNAVAILABLE,
     ASK_WAITING,
     EMERGENCY_BANNER,
+    EVIDENCE_TITLE,
     MAX_QUESTION_CHARS,
     answer_html,
     ask_about_question,
     citation_labels,
+    evidence_heading,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
@@ -60,6 +62,11 @@ def _answer_card(answer: Answer, on_followup: Callable[[str], Awaitable[None]]) 
         ui.html(answer_html(answer.answer, labels), sanitize=False).classes("ac-lead")
         if emergency:
             button("Call 911", href="tel:911", fit=True)
+        if answer.evidence and not emergency:
+            with ui.expansion(EVIDENCE_TITLE, icon="menu_book").classes("ac-fix w-full"):
+                for passage in answer.evidence:
+                    ui.label(evidence_heading(passage.page)).classes("ac-small font-bold")
+                    ui.label(passage.text).classes("whitespace-pre-wrap")  # plain text: escaped
         if answer.followups:
             with ui.row().classes("w-full gap-2"):
                 for question in answer.followups:

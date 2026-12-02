@@ -72,3 +72,21 @@ def test_current_answer_policy_is_papers_only_and_has_explicit_abstentions():
     assert "Your uploaded papers don't explain what this medicine is for." in prompt
     assert "Memory may identify" in prompt
     assert "Never cite [L#]" in prompt
+
+
+def test_v12_is_v11_plus_formatting_rules_and_nothing_loosened():
+    # One idea per version: v12 only adds the answer-shape rules after v11's text, which is kept
+    # whole, so every v11 safety rule (papers only, no [L#], no dose advice) is still in it.
+    v11 = load_answer_prompt("v11")
+    v12 = load_answer_prompt("v12")
+
+    assert v12.startswith(v11.rstrip())
+    added = v12[len(v11.rstrip()) :]
+    assert (
+        "exactly this sentence" in added
+        and "Your uploaded papers don't provide that information." in added
+    )
+    assert 'Never begin with "Yes" or "No"' in added
+    assert "[L#]" not in added and "may now" not in added.casefold()
+    for placeholder in ("{patient_profile}", "{retrieved_sources}", "{user_question}"):
+        assert v12.count(placeholder) == 1

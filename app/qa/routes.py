@@ -39,6 +39,7 @@ from app.memory.session import SessionMemory, get_session_memory
 from app.models import PatientAccess, QALog, Role
 from app.prompts import load_prompt
 from app.qa.answer_text import plain_text
+from app.qa.excerpts import Evidence
 from app.qa.factory import build_openfda_client, build_retriever
 from app.qa.profile_text import render_profile_text
 from app.qa.prompts import load_answer_prompt
@@ -70,6 +71,8 @@ class AskOut(BaseModel):
     answer: str  # with its [D1] / [L1] tags still in it; the UI turns them into small labels
     followups: list[str]
     citations: list[Citation]
+    # The original passages the answer rests on, shown beneath it (ADR-0059).
+    evidence: list[Evidence] = []
     tier: Literal[1, 2, 3]
     outcome: str
 
@@ -308,6 +311,7 @@ def ask(
         answer=result.reply,
         followups=result.followups,
         citations=result.citations,
+        evidence=result.evidence,
         tier=result.tier,
         outcome=result.outcome,
     )

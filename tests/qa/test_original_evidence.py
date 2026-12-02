@@ -69,7 +69,7 @@ def test_a_wrong_supported_verdict_cannot_release_the_models_sleep_inference(que
         )
     )
 
-    result = run_question(make_deps(llm), question)
+    result = run_question(make_deps(llm, answer_release="excerpts"), question)
 
     assert result.outcome == "answered" and result.attempts == 1
     assert any(c.get("schema") is GroundingVerdict for c in llm.calls)
