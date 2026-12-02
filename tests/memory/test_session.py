@@ -67,3 +67,18 @@ def test_the_number_of_conversations_is_capped():
 
     assert memory.recall("session-0", "patient").turns == ()
     assert len(memory.recall("session-2", "patient").turns) == 1
+
+
+def test_forget_patient_drops_every_sessions_conversation_about_that_patient_only():
+    memory = SessionMemory(max_turns=10)
+    memory.remember("session-a", "patient-1", "q", "a", None)
+    memory.remember("session-b", "patient-1", "q", "a", None)
+    memory.remember("session-a", "patient-2", "q", "a", None)
+
+    dropped = memory.forget_patient("patient-1")
+
+    assert dropped == 2
+    assert memory.recall("session-a", "patient-1").turns == ()
+    assert memory.recall("session-b", "patient-1").turns == ()
+    assert len(memory.recall("session-a", "patient-2").turns) == 1
+    assert memory.forget_patient("patient-1") == 0

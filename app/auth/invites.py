@@ -11,7 +11,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, func, select
 
 from app.alerts.mailer import Mailer, get_mailer
 from app.alerts.service import send_test_alert
@@ -37,6 +39,8 @@ OwnerOnly = Annotated[PatientAccess, Depends(require_access(Role.OWNER))]
 Memory = Annotated[SessionMemory, Depends(get_session_memory)]
 
 MAX_EMAIL_CHARS = 254
+INVITE_WINDOW_HOURS = 24
+ALREADY_USED = "This invitation was just used or cancelled. Please refresh the page."
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -107,6 +111,22 @@ def _live_invites(db: Session, patient_id: str) -> list[Invite]:
     )
 
 
+def _invites_made_today(db: Session, patient_id: str) -> int:
+    since = utc_now() - timedelta(hours=INVITE_WINDOW_HOURS)
+    return db.exec(
+        select(func.count())
+        .select_from(Invite)
+        .where(Invite.patient_id == patient_id, Invite.created_at > since)
+    ).one()
+
+
+def _refuse_too_many(db: Session, user: User, patient_id: str, detail: str) -> None:
+    # Recorded like any other denied attempt: IDs only, never the email that was typed.
+    db.add(AccessEvent(kind=AccessEventKind.DENIED, patient_id=patient_id, user_id=user.id))
+    db.commit()
+    raise HTTPException(status_code=429, detail=detail)
+
+
 def _active_aides(db: Session, patient_id: str) -> list[tuple[PatientAccess, User]]:
     rows = db.exec(
         select(PatientAccess, User)
@@ -156,6 +176,23 @@ def invite_aide(
             status_code=422,
             detail=f"You can give access to up to {settings.max_aides_per_patient} people. "
             "Remove someone first.",
+        )
+
+    if len(pending) >= settings.max_open_invites_per_patient:
+        _refuse_too_many(
+            db,
+            user,
+            patient_id,
+            f"You already have {settings.max_open_invites_per_patient} invitations waiting. "
+            "Cancel one before inviting someone else.",
+        )
+    if _invites_made_today(db, patient_id) >= settings.max_invites_per_day:
+        _refuse_too_many(
+            db,
+            user,
+            patient_id,
+            f"You can send {settings.max_invites_per_day} invitations in 24 hours, "
+            "and that number has been reached. Please try again tomorrow.",
         )
 
     invite = Invite(
@@ -339,6 +376,18 @@ def accept_invite(invite_id: str, user: CurrentUser, db: DbSession) -> AcceptedO
     ).first()
     if existing is not None and existing.status == AccessStatus.ACTIVE:
         raise HTTPException(status_code=409, detail="You already have access.")
+
+    # Claim the invite first, in one statement that only works while it is still open. Of two
+    # requests at the same moment exactly one claims it; the other is told, and writes nothing.
+    claimed = db.exec(
+        update(Invite)
+        .where(Invite.id == invite_id, Invite.status == InviteStatus.PENDING)
+        .values(status=InviteStatus.ACCEPTED)
+    ).rowcount
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=ALREADY_USED)
+
     if existing is not None:  # an earlier aide whose access was revoked comes back as an aide
         existing.role = Role.AIDE
         existing.status = AccessStatus.ACTIVE
@@ -354,8 +403,11 @@ def accept_invite(invite_id: str, user: CurrentUser, db: DbSession) -> AcceptedO
                 invited_by_user_id=invite.invited_by_user_id,
             )
         )
-    invite.status = InviteStatus.ACCEPTED
-    db.add(invite)
     _record(db, AccessEventKind.INVITE_ACCEPTED, invite.patient_id, user.id)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # The database's own last check (one access row per patient and person) said no.
+        db.rollback()
+        raise HTTPException(status_code=409, detail=ALREADY_USED) from None
     return AcceptedOut(patient_id=invite.patient_id, role=Role.AIDE)

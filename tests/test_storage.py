@@ -105,3 +105,35 @@ def test_a_failed_index_write_leaves_no_temp_file_behind(tmp_path, ids, monkeypa
         save_index_file(tmp_path, patient_id, "vectors.faiss", b"data")
 
     assert list(patient_dir(tmp_path, patient_id).rglob("*.tmp")) == []
+
+
+def test_a_patient_folder_that_cannot_be_removed_raises_instead_of_hiding_it(
+    tmp_path, ids, monkeypatch
+):
+    import shutil
+
+    patient_id, document_id = ids
+    save_pdf(tmp_path, patient_id, document_id, b"mine")
+
+    def locked(*_args, **_kwargs):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(shutil, "rmtree", locked)
+
+    with pytest.raises(PermissionError):
+        delete_patient_files(tmp_path, patient_id)
+    assert patient_dir(tmp_path, patient_id).exists()
+
+
+def test_deleting_a_patient_also_drops_their_index_file_locks(tmp_path, ids):
+    from app.storage import _file_locks
+
+    patient_id, _ = ids
+    other_patient = str(uuid4())
+    save_index_file(tmp_path, patient_id, "index.faiss", b"a")
+    save_index_file(tmp_path, other_patient, "index.faiss", b"b")
+
+    delete_patient_files(tmp_path, patient_id)
+
+    assert not [key for key in _file_locks if patient_dir(tmp_path, patient_id) in key.parents]
+    assert [key for key in _file_locks if patient_dir(tmp_path, other_patient) in key.parents]

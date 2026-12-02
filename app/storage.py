@@ -37,7 +37,19 @@ def get_pdf(root: Path, patient_id: str, document_id: str) -> bytes:
 
 
 def delete_patient_files(root: Path, patient_id: str) -> None:
-    shutil.rmtree(patient_dir(root, patient_id), ignore_errors=True)
+    """Remove the patient's whole folder: the PDFs and the search index.
+
+    A folder that is not there is fine (deleting twice is safe). A folder that cannot be removed
+    raises OSError, so the caller can say so loudly: silently keeping a patient's papers after
+    they asked to delete them would break the retention rule (ADR-0031, ADR-0062).
+    """
+    path = patient_dir(root, patient_id)
+    if not path.exists():
+        return
+    shutil.rmtree(path)
+    with _locks_guard:  # the per-file locks of this patient's index are no longer needed
+        for locked in [key for key in _file_locks if path in key.parents]:
+            del _file_locks[locked]
 
 
 _locks_guard = threading.Lock()

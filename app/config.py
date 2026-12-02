@@ -5,7 +5,7 @@ from typing import Literal, Self
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -44,6 +44,10 @@ class Settings(BaseModel):
     session_idle_hours: int = 12
     invite_days: int = 7  # how long an aide invitation can be accepted (ADR-0032)
     max_aides_per_patient: int = 5  # people with access plus invitations still open
+    # Against invite flooding (ADR-0060). Revoked and expired invitations are not "open", but all
+    # of them count toward the 24-hour limit, so cancelling and re-inviting cannot get around it.
+    max_open_invites_per_patient: int = 10
+    max_invites_per_day: int = 20
     # Emergency alerts to an aide (ADR-0060). With no SMTP settings, alerts go to files.
     smtp_host: str = ""
     smtp_port: int = 465
@@ -54,6 +58,10 @@ class Settings(BaseModel):
     alert_cooldown_minutes: int = 30  # at most one alert to an aide in this time
     alert_test_cooldown_minutes: int = 5  # and one test message in this time
     session_max_days: int = 7
+    # Retention (ADR-0031 rule 4, ADR-0062). At least 1 so a typo cannot delete everyone at once.
+    patient_retention_days: int = Field(default=30, ge=1)  # days kept after the discharge date
+    invite_retention_days: int = Field(default=30, ge=1)  # days a finished invite is kept
+    cleanup_interval_hours: float = Field(default=0, ge=0)  # 0 = the app does not run it itself
 
     model_main: str = "claude-sonnet-5-5"
     model_fast: str = "claude-haiku-5-5"
