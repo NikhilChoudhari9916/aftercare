@@ -228,7 +228,7 @@ aftercare/
 │   ├── llm.py             # the only module that calls the Anthropic SDK
 │   ├── storage.py         # the only module that reads/writes uploaded files (save_pdf, get_pdf, delete_patient_files)
 │   ├── auth/              # google.py (sign-in), session.py, dependencies.py (current user, role check), invites.py (aide invites, revoke)
-│   ├── jobs/              # runner.py (in-process worker pool), steps for the extract and enrich-and-index jobs, cleanup.py (scheduled)
+│   ├── jobs/              # runner.py (in-process worker pool), steps for the extract and enrich-and-index jobs, cleanup.py (built: delete a patient's data, the 30-day expiry, `python -m app.jobs.cleanup`; ADR-0062)
 │   ├── memory/            # session.py (short-term), records.py (symptom and dose logs, saved questions), lifecycle.py (delete, 30-day expiry)
 │   ├── ingestion/         # pdf_reader.py, scan_check.py, tables.py
 │   ├── extraction/        # extractor.py, abbreviations.py, quote_check.py
@@ -275,7 +275,7 @@ Everything below requires a signed-in user and a role check on the patient (ADR-
 
 Invites (owner only): `POST /patients/{id}/invites` · `GET /patients/{id}/access` · `DELETE /patients/{id}/invites/{invite_id}` · `DELETE /patients/{id}/access/{user_id}`. An invited aide sees `GET /invites/pending` and accepts with `POST /invites/{invite_id}/accept` (ADR-0060). An invitation is an `Invite` row (email, status, 7-day expiry). The owner also sets which emergency alerts an aide gets (`PUT /patients/{id}/access/{user_id}/alerts`, off by default) and can send a test message (`POST .../test-alert`). Alerts are emailed after the patient is answered, by SMTP when `SMTP_*` is set in `.env`, otherwise written to `outbox/`; a classifier failure never sends one.
 
-`POST /documents` (saves the PDF, starts a job, returns 202 and a job ID) · `GET /jobs/{id}` (status and current step; owner of the patient only) · `GET /patients/{id}/extraction` · `PUT /patients/{id}/profile` · `GET /patients/{id}/summary` · `GET /patients/{id}/schedule` · `PUT /patients/{id}/plan` (owner only: reminder times and visit plans, saved at once; ADR-0042) · `GET /patients/{id}/schedule.ics?titles=private|detailed` · `POST /patients/{id}/ask`
+`POST /documents` (saves the PDF, starts a job, returns 202 and a job ID) · `GET /jobs/{id}` (status and current step; owner of the patient only) · `GET /patients/{id}/extraction` · `PUT /patients/{id}/profile` · `GET /patients/{id}/summary` · `GET /patients/{id}/schedule` · `PUT /patients/{id}/plan` (owner only: reminder times and visit plans, saved at once; ADR-0042) · `GET /patients/{id}/schedule.ics?titles=private|detailed` · `POST /patients/{id}/ask` · `DELETE /patients/{id}?confirm=true` (owner only: deletes everything held for the patient, no undo; 400 without `confirm=true`; ADR-0062)
 
 Memory and visit prep: `POST /patients/{id}/symptoms` · `POST /patients/{id}/doses` · `GET|POST /patients/{id}/questions` · `GET /patients/{id}/visit-prep` · `GET|DELETE /patients/{id}/memory`
 

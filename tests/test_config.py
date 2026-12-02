@@ -90,3 +90,30 @@ def test_tests_never_read_a_developers_env_file(monkeypatch):
     get_settings()
     assert len(loaded) == 1
     get_settings.cache_clear()
+
+
+def test_retention_defaults_match_adr_0062():
+    settings = Settings()
+    assert settings.patient_retention_days == 30
+    assert settings.invite_retention_days == 30
+    assert settings.cleanup_interval_hours == 0  # the app does not run the cleanup unless asked
+
+
+@pytest.mark.parametrize("name", ["patient_retention_days", "invite_retention_days"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_a_retention_of_zero_or_less_is_refused_so_a_typo_cannot_delete_everyone(name, value):
+    with pytest.raises(ValidationError):
+        Settings(**{name: value})
+
+
+def test_a_negative_cleanup_interval_is_refused():
+    with pytest.raises(ValidationError):
+        Settings(cleanup_interval_hours=-1)
+
+
+def test_retention_settings_are_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("PATIENT_RETENTION_DAYS", "14")
+    monkeypatch.setenv("CLEANUP_INTERVAL_HOURS", "0.5")
+    settings = Settings.from_env()
+    assert settings.patient_retention_days == 14
+    assert settings.cleanup_interval_hours == 0.5
