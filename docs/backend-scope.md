@@ -1,14 +1,15 @@
 # Backend scope: what is done, what is missing, in what order, and what needs a decision
 
-Refreshed 2026-12-01 against `main` at commit `4c7f142` (PR #56). The first version was written
+Refreshed 2026-12-01 against `main` at commit `b405288` (PR #59). The first version was written
 2026-11-29 against `9663c4b`. It is a plan, not a code review: it compares what the project documents
 say the backend should do (`CLAUDE.md` sections 9, 11 and 12, the ADRs, `docs/roadmap.md`) with what
 the code does today. Every "built" below was checked in the code; anything that could not be checked is
 marked **unverified**.
 
-Two other pieces of backend work are **in progress in other sessions** while this note is written:
-patient data deletion with the 30-day expiry, and hardening of the aide invites. They are listed as
-"in progress" and are not described here. Look at their branches and ADRs for the design.
+Two pieces of backend work that an earlier version of this note listed as "in progress" are now in
+`main`: **aide invite hardening** (PR #58) and **patient data deletion with the 30-day expiry**
+(PR #59, ADR-0062). The **"Delete my data" screen** (a "My data" page in the owner's navigation) is
+**built and awaiting review and merge**; it is not in `main` (checked: `ui/pages/` has no such page).
 
 **How to read the sizes.** *Small* is one pull request. *Medium* is two or three. *Large* is more.
 They are guesses to compare items, not dates.
@@ -16,21 +17,22 @@ They are guesses to compare items, not dates.
 ## 1. The short version
 
 The product's core path is built and works end to end: sign-in, upload, extraction, confirmation,
-summary, schedule, calendar, a safety gate and cited Ask. Since the first version of this note, three
+summary, schedule, calendar, a safety gate and cited Ask. Since the first version of this note, four
 whole groups moved from "missing" to "built": usage accounting and deadlines (group C, first half),
-aide access (group B) and emergency alerts to an aide. What is **not** built:
+aide access with its hardening (group B), emergency alerts to an aide, and deleting a patient's data
+with the 30-day expiry (group A, except encryption). What is **not** built:
 
 | # | Group | State today | Size left | Blocks real patients? |
 |---|---|---|---|---|
-| A | **Privacy and data lifecycle** | **In progress** (another session): deleting a patient's data and the 30-day expiry. Encryption plan not started | Medium | **Yes** |
-| B | **Aide access** | **Built** (invites, narrowed role, alerts, People page). Hardening **in progress** (another session) | Small | No |
+| A | **Privacy and data lifecycle** | **Built** (ADR-0062): delete on request and the 30-day expiry, but the automatic run is **off by default** and the "Delete my data" screen is awaiting merge. **Open:** the encryption plan | Small to medium | **Yes**, until encryption exists and the run is on |
+| B | **Aide access** | **Built** (invites, narrowed role, alerts, People page, hardening of PR #58) | Small | No |
 | C | **Cost and abuse controls** (security review F6) | **Half built**: usage accounting, per-question deadline, bounded upload line. **Open, deliberately deferred**: spending cap, per-person request limits, upload quota | Medium | Yes, once the app is shared |
 | D | **Long-term memory and logs** | Not started | Large | No |
 | E | **The other agents** | Not built; **needs a decision** | Large | No |
 | F | **Loose ends** | Open | Small each | No |
 
-**Suggested order from here:** finish A (in progress), then D after the encryption plan, then the
-limits in C when the app is shared. E waits for a decision. Reasons are in section 4.
+**Suggested order from here:** merge the "Delete my data" screen and decide whether the automatic
+cleanup runs, then D after the encryption plan, then the limits in C when the app is shared. E waits for a decision. Reasons are in section 4.
 
 ## 2. What exists today (checked)
 
@@ -46,6 +48,7 @@ limits in C when the app is shared. E waits for a decision. Reasons are in secti
     `DELETE /patients/{id}/invites/{invite_id}`, `DELETE /patients/{id}/access/{user_id}`,
     `PUT .../access/{user_id}/alerts`, `POST .../access/{user_id}/test-alert`, `GET /invites/pending`
     and `POST /invites/{invite_id}/accept`.
+  - Deleting data (ADR-0062): `DELETE /patients/{id}?confirm=true`, owner only.
   - Only `GET /patients/{id}/schedule` (and the person's own pending invitations) is open to an aide;
     everything else uses an owner-only check.
 - **Tables:** user, patient, patient access, access event, invite, aide alert setting, alert event,
@@ -54,34 +57,47 @@ limits in C when the app is shared. E waits for a decision. Reasons are in secti
 - **Backend pieces:** sign-in and roles, background jobs on a bounded queue, extraction, the safety
   gate, retrieval, the question graph (safety gate, router, one medication agent with three read-only
   tools, validators, the paper-support check and the last gate), summary, schedule, calendar, usage
-  recording (`python -m app.usage_report`) and the alert emails.
+  recording (`python -m app.usage_report`), the alert emails, and the cleanup that deletes a patient's data
+  on request and after 30 days (`python -m app.jobs.cleanup`).
 - A patient record is created automatically at a user's first sign-in.
 
 ## 3. What is done and what is missing, group by group
 
-### A. Privacy and data lifecycle: in progress
+### A. Privacy and data lifecycle: built, except encryption
 
 The rules are written (ADR-0031, `CLAUDE.md` sections 13 and 15): "patient data is deleted 30 days
-after discharge or on request". As of `main` at `4c7f142` **none of it is in `main`**: the only
-deletion code is `delete_patient_files` in `app/storage.py` (files only, no database rows), and nothing
-in `app/` removes expired sessions, invites or jobs. With synthetic data this is harmless; with any real
-data it is the first thing that must exist.
+after discharge or on request". They are now in code (PR #59, ADR-0062). Checked in `app/jobs/cleanup.py`,
+`app/jobs/cleanup_routes.py`, `app/main.py` and `app/config.py`.
 
 | Item | State |
 |---|---|
-| **A1. Deleting a patient's data** | **In progress** in another session. Not described here. |
-| **A2. 30-day expiry** | **In progress** in another session. One fact worth keeping: `Patient.discharge_date` exists but nothing in `app/` writes it; the real date is in `ProfileVersion.discharge_date` as text. Which date counts when there is more than one document is a decision for whoever finishes this. |
-| **A3. Memory cleared properly** | Logout clears a person's conversation memory. **Revoking an aide now clears that aide's conversation about the patient too** (`app/auth/invites.py`, `revoke_aide`). Clearing it when a patient is deleted waits for A1. |
+| **A1. Deleting a patient's data** | **Built.** `delete_patient_data` removes, in one transaction, every row of every table that has a `patient_id` (the list is `PATIENT_TABLES`), then the `Patient` row; after the commit it removes the patient's folder under `storage/` and any short-term conversation held in memory. The sign-in identity (`User`) stays, and the owner gets a fresh blank patient so they can upload again. `DELETE /patients/{id}?confirm=true` is owner only (400 without `confirm=true`, 403 for an aide). A test fails if a new table with a `patient_id` is not covered (`tests/jobs/test_cleanup.py`). If the folder cannot be removed, the rows are already gone and the result says so (`files_removed=false`). |
+| **A2. 30-day expiry** | **Built.** `expire_old_patients` deletes a patient only when the discharge date plus `patient_retention_days` (30) is past **and** the newest upload is also older than that. A patient with no discharge date, or with no document, is never expired. It also purges finished aide invitations older than `invite_retention_days` (30), which closes the leftover aide email address. Run it by hand with `python -m app.jobs.cleanup`, or set `CLEANUP_INTERVAL_HOURS` above 0 to run it inside the backend. **The default is 0, so nothing deletes by itself until the owner turns it on.** `Patient.discharge_date` is still never written; the date comes from the newest **confirmed** profile version (`ProfileVersion.discharge_date`, text). |
+| **A3. Memory cleared properly** | **Built.** Logout clears a person's conversation memory; revoking an aide clears that aide's conversation about the patient; deleting a patient clears every conversation about that patient (`SessionMemory.forget_patient`). |
 | **A4. Encryption** | **Open.** A key plan, written as an ADR first, and approval of a library (roadmap finding 6). Needed before any real memory records exist (group D). |
+| **A5. "Delete my data" screen** | **Built, awaiting merge** (a "My data" page in the owner's navigation). Not in `main`. |
+
+Limits the ADR-0062 review left for the owner (they are not bugs, and they are not fixed):
+
+- The automatic cleanup run is off by default. Whether turning it on is part of the demo setup is open.
+- Alert files written to `outbox/` (when no mail server is set) hold an aide's email address, sit outside
+  `storage/` and are not deleted.
+- A sweep of orphan folders in `storage/` was **deliberately not built**: run against the wrong database
+  it would delete everyone's papers.
+- A question or upload that is running at the moment a patient is deleted can still write a usage or log
+  row or a file afterwards, and nothing sweeps it (ADR-0062, "Known limits").
+- `LLMUsage` and `QALog` rows are deleted with the patient, not anonymised, so spending reports lose that
+  patient's history. Whether to keep them with the IDs removed is the owner's call.
+- A patient with no discharge date is kept indefinitely; an upload-date fallback has not been asked for.
 
 ### B. Aide access (ADR-0032, ADR-0060): built
 
-Built and in `main` (PRs #53 to #55):
+Built and in `main` (PRs #53 to #55, hardened in #58):
 
 - **Invites:** the owner invites an email, lists who has access, cancels an invitation and removes an
   aide. An invitation lasts `invite_days` (7) and a patient may have at most `max_aides_per_patient` (5)
-  aides plus open invitations. The person invited sees it after signing in with the same verified email
-  and accepts it. The app does not email the invitation (the patient tells the aide).
+  aides plus open invitations; a patient may also have at most `max_open_invites_per_patient` (10) invitations open and `max_invites_per_day` (20) created in any 24 hours, and over either limit the request is refused with a 429 (PR #58). The person invited sees it after signing in with the same verified email
+  and accepts it. Two accepts at the same moment can no longer both succeed: one wins and the other gets a 409. The app does not email the invitation (the patient tells the aide).
 - **The aide's role is narrow** (the owner's decision, 2026-11-30): the aide sees the **schedule** and
   receives the emergency alerts the patient chooses to share, nothing else. Summary, Recommendations,
   the calendar file and Ask are the patient's own.
@@ -94,10 +110,9 @@ Built and in `main` (PRs #53 to #55):
 
 Still open:
 
-- **Hardening: in progress** in another session. Limits that the ADR-0060 review recorded, which that
-  session may already have closed (check its branch): the aide's email stays in the `Invite` table until
-  a cleanup job exists; two accepts at the same moment could produce an error; there is no limit on how
-  fast invites can be made.
+- The hardening limits recorded in the ADR-0060 review are closed: the double-accept error (now a 409), the missing
+  limit on how fast invites can be made (now per-patient limits), and the aide's email staying in the `Invite`
+  table (finished invitations are purged by the cleanup run, which is off by default, see A2).
 - **A decision:** which email provider sends the alerts beyond a demo (ADR-0060 says a free Gmail
   account with an app password is for the demo only).
 - Run the `security-reviewer` skill on the finished access code (it has not been recorded as run on the
@@ -184,10 +199,9 @@ agents at all is still open.**
 
 ## 4. Suggested order, and why
 
-1. **A. Deleting data and the 30-day expiry** (in progress). The promise in the project documents is
-   untrue until it lands, and it must exist before any real data is used. A cheap test that lists every
-   table with a `patient_id` and fails if one is not covered keeps a later table from being forgotten.
-2. **B hardening** (in progress), then the security review of the access code.
+1. **A. Finish the lifecycle.** The deletion and expiry code is in `main`. Left: merge the "Delete my
+   data" screen, decide whether the automatic cleanup run is on, and the encryption plan (A4).
+2. **The security review of the access and deletion code** (not recorded as run: **unverified**).
 3. **A4, then D. Long-term memory and logs.** The encryption plan first (an ADR), then the records.
 4. **C, the limits.** When the app is going to be shared. Use the numbers `app.usage_report` shows by
    then: that is why accounting came first.
@@ -198,13 +212,14 @@ agents at all is still open.**
 
 1. **E:** build more agents (and let the last gate accept more than paper passages), or keep the router
    plus one agent?
-2. **A2:** which date starts the 30 days, and can the patient opt to keep their data? (Check the
-   in-progress session first: it may have decided.)
+2. **A2:** turn on the automatic cleanup run (`CLEANUP_INTERVAL_HOURS`) for the demo? Add an upload-date
+   fallback for patients with no discharge date? Keep usage and log rows with the IDs removed? Can the
+   patient opt to keep their data?
 3. **C:** the limits (requests per user, uploads, spending cap) and what the patient sees when one is hit.
 4. **A4:** which encryption approach and library, written as an ADR first.
 5. **F:** drop the MedlinePlus and stored-label enrichment from scope?
 6. **B:** which email service sends alerts beyond a demo.
-7. **Reviews:** teammate review of ADR-0049 to ADR-0061 (see `docs/handoff.md`).
+7. **Reviews:** teammate review of ADR-0049 to ADR-0062 (see `docs/handoff.md`).
 
 ## 6. What this document does not cover
 
