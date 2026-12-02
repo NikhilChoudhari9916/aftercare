@@ -449,3 +449,181 @@ def test_the_access_log_records_each_step_with_ids_only(owner, aide_client, db: 
     ]
     stored = " ".join(str(v) for e in events for v in e.model_dump().values()).lower()
     assert "example.com" not in stored  # no email address in the log
+
+
+# --- limits on how many invites a patient can make (review finding, ADR-0060) ---
+
+
+def _make_app_with(make_app, **overrides):
+    from tests.auth.helpers import make_settings
+
+    return make_app(make_settings(**overrides))
+
+
+@pytest.fixture
+def small_limits_owner(make_app, provider: FakeProvider):
+    """An owner on an app where the limits are small enough to reach: 3 open, 4 per 24 hours."""
+    app = _make_app_with(
+        make_app, max_aides_per_patient=50, max_open_invites_per_patient=3, max_invites_per_day=4
+    )
+    owner_browser = TestClient(app, follow_redirects=False)
+    sign_in(owner_browser, provider, sub="owner-sub", email="owner@example.com", name="Olivia")
+    return app, owner_browser, owner_browser.get("/me").json()["patients"][0]["id"]
+
+
+def _backdate(db: Session, hours: float) -> None:
+    for row in db.exec(select(Invite)).all():
+        row.created_at = utc_now() - timedelta(hours=hours)
+        db.add(row)
+    db.commit()
+
+
+def test_the_defaults_are_ten_open_invites_and_twenty_a_day():
+    from tests.auth.helpers import make_settings
+
+    settings = make_settings()
+
+    assert (settings.max_open_invites_per_patient, settings.max_invites_per_day) == (10, 20)
+
+
+def test_the_limits_can_be_set_in_the_environment(monkeypatch: pytest.MonkeyPatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("MAX_OPEN_INVITES_PER_PATIENT", "7")
+    monkeypatch.setenv("MAX_INVITES_PER_DAY", "9")
+
+    settings = Settings.from_env()
+
+    assert (settings.max_open_invites_per_patient, settings.max_invites_per_day) == (7, 9)
+
+
+def test_too_many_open_invites_is_refused_in_plain_words_and_nothing_is_created(
+    small_limits_owner, db: Session
+):
+    _, client, patient_id = small_limits_owner
+    for number in range(3):
+        assert invite(client, patient_id, f"p{number}@example.com").status_code == 201
+    before = count(db, Invite)
+
+    response = invite(client, patient_id, "one-more@example.com")
+
+    assert response.status_code == 429
+    assert "3 invitations" in response.json()["detail"]
+    assert "cancel" in response.json()["detail"].lower()
+    assert count(db, Invite) == before
+
+
+def test_cancelling_an_open_invite_makes_room(small_limits_owner):
+    _, client, patient_id = small_limits_owner
+    ids = [invite(client, patient_id, f"p{n}@example.com").json()["id"] for n in range(3)]
+    assert invite(client, patient_id, "x@example.com").status_code == 429
+
+    assert client.delete(f"/patients/{patient_id}/invites/{ids[0]}").status_code == 204
+
+    assert invite(client, patient_id, "x@example.com").status_code == 201
+
+
+def test_expired_invites_do_not_count_as_open(small_limits_owner, db: Session):
+    _, client, patient_id = small_limits_owner
+    for number in range(3):
+        invite(client, patient_id, f"p{number}@example.com")
+    for row in db.exec(select(Invite)).all():
+        row.expires_at = utc_now() - timedelta(minutes=1)
+        db.add(row)
+    db.commit()
+
+    assert invite(client, patient_id, "fresh@example.com").status_code == 201
+
+
+def test_too_many_invites_in_24_hours_is_refused_even_if_each_was_cancelled(
+    small_limits_owner, db: Session
+):
+    _, client, patient_id = small_limits_owner
+    for number in range(4):
+        made = invite(client, patient_id, f"p{number}@example.com")
+        assert made.status_code == 201
+        client.delete(f"/patients/{patient_id}/invites/{made.json()['id']}")
+    before = count(db, Invite)
+
+    response = invite(client, patient_id, "fifth@example.com")
+
+    assert response.status_code == 429
+    assert "4 invitations" in response.json()["detail"] and "24 hours" in response.json()["detail"]
+    assert count(db, Invite) == before
+
+
+def test_the_24_hour_window_moves_on(small_limits_owner, db: Session):
+    _, client, patient_id = small_limits_owner
+    for number in range(4):
+        made = invite(client, patient_id, f"p{number}@example.com")
+        client.delete(f"/patients/{patient_id}/invites/{made.json()['id']}")
+    assert invite(client, patient_id, "x@example.com").status_code == 429
+
+    _backdate(db, hours=23)  # still inside the window
+    assert invite(client, patient_id, "x@example.com").status_code == 429
+    _backdate(db, hours=25)  # now older than a day
+
+    assert invite(client, patient_id, "x@example.com").status_code == 201
+
+
+def test_expired_invites_still_count_toward_the_daily_limit(small_limits_owner, db: Session):
+    _, client, patient_id = small_limits_owner
+    for number in range(3):
+        invite(client, patient_id, f"p{number}@example.com")
+    for row in db.exec(select(Invite)).all():
+        row.expires_at = utc_now() - timedelta(minutes=1)
+        db.add(row)
+    db.commit()
+    assert invite(client, patient_id, "fourth@example.com").status_code == 201
+
+    assert invite(client, patient_id, "fifth@example.com").status_code == 429
+
+
+def test_one_patients_limit_does_not_affect_another_patient(
+    small_limits_owner, provider: FakeProvider
+):
+    app, client, patient_id = small_limits_owner
+    for number in range(3):
+        invite(client, patient_id, f"p{number}@example.com")
+    assert invite(client, patient_id, "blocked@example.com").status_code == 429
+    other = TestClient(app, follow_redirects=False)
+    sign_in(other, provider, sub="other-owner", email="other-owner@example.com", name="Other")
+    other_patient = other.get("/me").json()["patients"][0]["id"]
+
+    assert invite(other, other_patient, "p0@example.com").status_code == 201
+
+
+def test_a_refused_invite_is_logged_with_ids_only(small_limits_owner, db: Session):
+    _, client, patient_id = small_limits_owner
+    for number in range(3):
+        invite(client, patient_id, f"p{number}@example.com")
+    invite(client, patient_id, "blocked@example.com")
+    owner_user = db.exec(select(User).where(User.google_sub == "owner-sub")).one()
+
+    denied = db.exec(select(AccessEvent).where(AccessEvent.kind == AccessEventKind.DENIED)).all()
+
+    assert [(e.patient_id, e.user_id) for e in denied] == [(patient_id, owner_user.id)]
+    stored = " ".join(str(v) for e in denied for v in e.model_dump().values()).lower()
+    assert "example.com" not in stored
+
+
+def test_the_aide_cap_still_applies_with_the_new_limits(owner):
+    client, patient_id = owner
+    for number in range(5):
+        invite(client, patient_id, f"person{number}@example.com")
+
+    response = invite(client, patient_id, "one-too-many@example.com")
+
+    assert response.status_code == 422 and "up to 5" in response.json()["detail"]
+
+
+def test_an_aide_still_gets_403_on_every_invite_endpoint_after_the_limits(
+    small_limits_owner, aide_client
+):
+    _, client, patient_id = small_limits_owner
+    aide = aide_client()
+    accept_as_aide((client, patient_id), aide)
+
+    for method, path, options in OWNER_ONLY[:4]:
+        response = getattr(aide, method)(path.format(p=patient_id), **options)
+        assert response.status_code == 403, (method, path)
