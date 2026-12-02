@@ -5,7 +5,7 @@ from typing import Literal
 
 from app.safety.messages import NO_CARE_TEAM_LINE
 from app.safety.rules import Tier
-from app.tools.paper_medicines import MedicineEntries
+from app.tools.paper_medicines import MedicineEntries, MedicineEntry
 
 MedicineQuestion = Literal["new", "purposes", "list"]
 
@@ -68,3 +68,24 @@ def answer_medicine_list(
             lines.append(f"- **{entry.name}**{status}: {purpose} [{entry.id}]")
         lines.append("I won't infer a purpose from a medicine's name or timing.")
     return "\n\n".join(lines)
+
+
+def selected_entries(entries: MedicineEntries, intent: MedicineQuestion) -> list[MedicineEntry]:
+    """The rows a list question asks about: the NEW ones, or every row."""
+    if intent == "new":
+        return [e for e in entries.passages if e.status == "NEW"]
+    return list(entries.passages)
+
+
+def missing_medicines(entries: MedicineEntries, intent: MedicineQuestion, answer: str) -> list[str]:
+    """Medicines the papers' list holds for this question that the answer never names.
+
+    A model-worded list is kept only if this is empty (ADR-0061): leaving a medicine out of "what
+    am I taking?" is the one mistake in a list that nobody would notice. The first word of the
+    name is enough ("metoprolol" for "metoprolol succinate ER").
+    """
+    text = answer.casefold()
+    return [
+        entry.name for entry in selected_entries(entries, intent)
+        if entry.name.split()[0].casefold() not in text
+    ]  # fmt: skip

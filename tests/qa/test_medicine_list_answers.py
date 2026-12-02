@@ -5,6 +5,9 @@ import json
 import pytest
 from sqlmodel import select
 
+from app.agents.question_graph import Route
+from app.config import get_settings
+from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.models import DocumentPage, ProfileItem, QALog
 from app.qa.medicine_answers import medicine_question
 from app.safety.messages import TIER1_MESSAGE
@@ -12,6 +15,13 @@ from app.tools.paper_medicines import READ_ORIGINAL_MEDICINE_ENTRIES
 from app.tools.registry import ToolContext, ToolRegistry
 from tests.documents.test_upload_api import decide_all
 from tests.qa.test_ask_api import ask, pretend_outside, reply  # noqa: F401
+
+
+@pytest.fixture
+def fixed_lists(app, settings):
+    """The fixed list answers of ADR-0047 are the `excerpts` mode; model mode words them."""
+    changed = settings.model_copy(update={"answer_release": "excerpts"})
+    app.dependency_overrides[get_settings] = lambda: changed
 
 
 def rows(db, patient_id):
@@ -68,7 +78,7 @@ def test_new_status_and_purpose_are_read_from_original_rows(db, confirmed_patien
     "question", ["Which medicine is new?", "What is each of my medicines for?"]
 )
 def test_the_reported_questions_work_without_an_answering_or_review_model(
-    client, db, confirmed_patient, llm, question
+    client, db, confirmed_patient, llm, question, fixed_lists
 ):
     before = len(llm.calls)
     for _ in range(3):
@@ -214,7 +224,7 @@ def test_a_no_new_medicine_reply_keeps_the_tier_2_care_instruction():
 
 
 def test_what_are_my_medicines_lists_every_original_row_without_a_model(
-    client, db, confirmed_patient, llm
+    client, db, confirmed_patient, llm, fixed_lists
 ):
     before = len(llm.calls)
     for _ in range(3):
@@ -276,3 +286,98 @@ def test_a_medicine_list_reply_leads_with_the_care_team_contact_it_is_given():
     reply = answer_medicine_list(MedicineEntries(passages=[]), "new", Tier.CARE_TEAM, lead=lead)
 
     assert reply.startswith(lead)
+
+
+# --- model mode: the agent words a list answer, code checks it is complete (ADR-0061) ---
+
+ASKED = "What are my medicines"
+FIXED_OPENING = "Your uploaded medicine list includes these medicines:"
+
+
+def read_list_call() -> LLMResponse:
+    block = {"type": "tool_use", "id": "t1", "name": "read_original_medicine_entries", "input": {}}
+    call = ToolCall(id="t1", name="read_original_medicine_entries", input={})
+    return LLMResponse(text="", tool_calls=[call], stop_reason="tool_use", content=[block])
+
+
+def script_list_question(llm, db, patient_id, *, name_every_medicine: bool, agent_fails=False):
+    """Three safety readings, the router, the model reading the list, then its own wording."""
+    for _ in range(3):
+        llm.queue_reply(reply("TIER 3"))
+    llm.queue_extraction(Route(route="MEDICINE", rewritten_question=ASKED, focus_medicine=None))
+    if agent_fails:
+        llm.queue_reply(LLMUnavailable("down"))
+        return
+    entries = rows(db, patient_id)["data"]["passages"]
+    shown = entries if name_every_medicine else entries[:1]
+    sentences = " ".join(f"Your papers list {e['name']}. [{e['id']}]" for e in shown)
+    llm.queue_reply(read_list_call())
+    llm.queue_reply(reply(sentences))
+
+
+def test_a_list_the_model_words_and_that_names_every_medicine_is_kept(
+    client, db, confirmed_patient, llm
+):
+    script_list_question(llm, db, confirmed_patient, name_every_medicine=True)
+
+    body = ask(client, confirmed_patient, ASKED).json()
+
+    assert body["outcome"] == "answered"
+    assert "Your papers list furosemide." in body["answer"]  # the model's own wording
+    assert FIXED_OPENING not in body["answer"]
+    assert len(body["evidence"]) == 6  # the original rows, beneath it
+    assert "INCOMPLETE_LIST" not in str(db.exec(select(QALog)).one().model_dump())
+
+
+def test_a_list_that_leaves_a_medicine_out_is_replaced_by_the_complete_list_from_the_papers(
+    client, db, confirmed_patient, llm
+):
+    script_list_question(llm, db, confirmed_patient, name_every_medicine=False)
+
+    body = ask(client, confirmed_patient, ASKED).json()
+
+    assert body["outcome"] == "answered"
+    assert body["answer"].startswith(FIXED_OPENING)
+    for name in (
+        "furosemide",
+        "metoprolol",
+        "potassium",
+        "lisinopril",
+        "acetaminophen",
+        "amlodipine",
+    ):
+        assert name in body["answer"]
+    assert len(body["citations"]) == 6
+
+
+def test_a_list_question_is_still_answered_from_the_papers_when_the_model_is_down(
+    client, db, confirmed_patient, llm
+):
+    script_list_question(llm, db, confirmed_patient, name_every_medicine=True, agent_fails=True)
+
+    body = ask(client, confirmed_patient, ASKED).json()
+
+    assert body["outcome"] == "answered"
+    assert body["answer"].startswith(FIXED_OPENING)
+    assert "I can't answer that safely" not in body["answer"]
+
+
+def test_missing_medicines_names_each_medicine_the_answer_leaves_out():
+    from app.qa.medicine_answers import missing_medicines
+    from app.tools.paper_medicines import MedicineEntries, MedicineEntry
+
+    def entry(name: str, status: str) -> MedicineEntry:
+        return MedicineEntry(
+            id="D1", text=name, page=1, section="s", original_document=True,
+            name=name, status=status, purpose_quote=None,
+        )  # fmt: skip
+
+    entries = MedicineEntries(
+        passages=[entry("metoprolol succinate ER", "NEW"), entry("lisinopril", "CONTINUE")]
+    )
+
+    assert missing_medicines(entries, "list", "You take Metoprolol and lisinopril.") == []
+    assert missing_medicines(entries, "list", "You take lisinopril.") == ["metoprolol succinate ER"]
+    # "which are new" only needs the NEW rows, so leaving out lisinopril is fine.
+    assert missing_medicines(entries, "new", "Metoprolol is new.") == []
+    assert missing_medicines(entries, "new", "Nothing is new.") == ["metoprolol succinate ER"]

@@ -110,6 +110,7 @@ def test_an_ordinary_question_goes_through_router_search_and_validators():
     answer_calls = [c for c in llm.calls if c["kind"] == "complete" and c["tools"]]
     assert {tool["name"] for tool in answer_calls[0]["tools"]} == {
         "get_confirmed_medicines",
+        "read_original_medicine_entries",
         "search_patient_document",
     }
 

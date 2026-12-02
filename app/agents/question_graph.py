@@ -37,7 +37,12 @@ from app.qa.care_lead import care_team_lead
 from app.qa.excerpts import Evidence, release_answer, release_excerpts
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_FOLLOWUPS, check_paper_support
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
-from app.qa.medicine_answers import answer_medicine_list, medicine_question
+from app.qa.medicine_answers import (
+    answer_medicine_list,
+    medicine_question,
+    missing_medicines,
+    selected_entries,
+)
 from app.qa.prompts import fill_prompt
 from app.qa.references import REFERENCE, resolve_reference
 from app.qa.sources import PAPERS, SourceBook
@@ -56,6 +61,7 @@ logger = logging.getLogger(__name__)
 MEDICATION_TOOLS = (
     "get_confirmed_medicines",
     "search_patient_document",
+    "read_original_medicine_entries",  # the whole medicine list, for "which are new?" (ADR-0061)
 )
 MAX_ATTEMPTS = 2  # the first answer, and one retry that tells the model what failed
 RECENT_TURNS = 4  # how much of the conversation the router may read
@@ -275,9 +281,13 @@ def build_question_graph(deps: QuestionDeps):
             and purpose_medicine(deps.profile, state["question"], deps.recall)
         ):
             return "label_purpose"
+        # In model mode the agent words a list answer too (ADR-0061); code only checks it is
+        # complete. The fixed list answer is the excerpts mode and the safety net (`code_list`).
         return (
             "paper_list"
-            if medicine_question(state["question"]) and deps.tools.db is not None
+            if settings.answer_release == "excerpts"
+            and medicine_question(state["question"])
+            and deps.tools.db is not None
             else "router"
         )
 
@@ -292,6 +302,32 @@ def build_question_graph(deps: QuestionDeps):
             "followups": [],
             "cited": [],
         }
+
+    def code_list(state: QuestionState, answer: str | None) -> tuple[str, list[str]] | None:
+        """The code-written list for a plain medicine-list question, when the model's own answer
+        is missing, blocked or leaves a medicine out (ADR-0061). None means: keep the answer.
+
+        Reads the complete original rows. If the table layout is not recognised there is nothing
+        to check against, so the regular checks stand alone, as for any other question.
+        """
+        intent = medicine_question(state["question"])
+        if intent is None or deps.tools.db is None:
+            return None
+        tool = READ_ORIGINAL_MEDICINE_ENTRIES
+        try:
+            result = ToolRegistry([tool]).run(tool.name, {}, deps.tools)
+        except Exception:  # a malformed table must not turn into an error page
+            return None
+        if not result.get("ok"):
+            return None
+        entries = MedicineEntries.model_validate(result["data"])
+        if answer is not None and not missing_medicines(entries, intent, answer):
+            return None
+        state["sources"].add_tool_result(tool.name, result)
+        reply = answer_medicine_list(
+            entries, intent, state["tier"], lead=care_team_lead(deps.profile)
+        )
+        return reply, [e.id for e in selected_entries(entries, intent)]
 
     def paper_list(state: QuestionState) -> dict[str, Any]:
         tool = READ_ORIGINAL_MEDICINE_ENTRIES
@@ -543,6 +579,16 @@ def build_question_graph(deps: QuestionDeps):
         return {"messages": messages}
 
     def fallback(state: QuestionState) -> dict[str, Any]:
+        # A plain list question never needed the model: the original rows answer it (ADR-0061).
+        listed = code_list(state, None) if settings.answer_release == "model" else None
+        if listed is not None:
+            return {
+                "outcome": "answered",
+                "route": "PAPER_LIST",
+                "reply": listed[0],
+                "followups": [],
+                "cited": listed[1],
+            }
         return {
             "outcome": "fallback",
             "fallback_reason": state.get("stop") or "validators",
@@ -569,17 +615,23 @@ def build_question_graph(deps: QuestionDeps):
             if not said_911
             else None
         )
+        listed = None
+        if excerpt is not None and settings.answer_release == "model":
+            # A list question: keep the model's wording only if it names every medicine.
+            listed = code_list(state, None if excerpt.blocked else plain_text(parsed.visible))
+        incomplete = listed is not None and not excerpt.blocked
         return {
             "outcome": "emergency" if said_911 else "answered",
-            "reply": TIER1_MESSAGE if said_911 else excerpt.text,
+            "reply": TIER1_MESSAGE if said_911 else (listed[0] if listed else excerpt.text),
             "followups": []
-            if said_911
+            if said_911 or listed
             else [q for q in parsed.followups if q in SAFE_FOLLOWUPS][:3],
-            "cited": cited if said_911 else excerpt.cited,
-            "evidence": [] if said_911 else excerpt.evidence,
+            "cited": cited if said_911 else (listed[1] if listed else excerpt.cited),
+            "evidence": [] if said_911 or listed else excerpt.evidence,
             "failed_checks": [
                 *state["failed_checks"],
                 *([Check.UNSUPPORTED_CLAIM.value] if excerpt and excerpt.blocked else []),
+                *(["INCOMPLETE_LIST"] if incomplete else []),
             ],
         }
 
