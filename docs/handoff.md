@@ -1,8 +1,8 @@
 # Handoff: what is done, what remains, and what to check first
 
-**Refreshed 2026-12-01** against `main` at commit `4c7f142` (PR #56) by Nikhil (with Claude Code). The
+**Refreshed 2026-12-01** against `main` at commit `b405288` (PR #59) by Nikhil (with Claude Code). The
 second handoff (2026-11-13) said nothing connected the safety gate, tools, retriever and validators to a
-question. That is no longer true: Ask is built, and a lot has been added since (PRs #24 to #56). Where this
+question. That is no longer true: Ask is built, and a lot has been added since (PRs #24 to #59). Where this
 page says "built", the code was checked. A statement that could not be checked is marked **unverified**.
 Items under "Things to know" marked *(carried over)* were written earlier and were not re-checked.
 
@@ -14,14 +14,15 @@ statements in it are as of its own date).
 
 ## Do these first
 
-1. **Review ADR-0049 to ADR-0061** (and ADR-0048). Each says "Teammate review is still needed". They were
+1. **Review ADR-0049 to ADR-0062** (and ADR-0048). Each says "Teammate review is still needed". They were
    all accepted on the project owner's request or instruction. Two of them, ADR-0059 and ADR-0061, change what Ask may show
    and have **not had their live evaluation**. Read those two before anything else.
 2. **Run the live evaluation of model-written answers**, under the spending limit (next section). One run
    has been done and it found problems.
-3. **Know that two other pieces of work are in progress** in other sessions: **patient data deletion with
-   the 30-day expiry**, and **hardening of the aide invites**. Do not start either one; check their branches
-   and pull requests first.
+3. **Two pieces of work that were in progress are now merged:** aide invite hardening (PR #58) and patient
+   data deletion with the 30-day expiry (PR #59, ADR-0062). One piece is **built and awaiting review and
+   merge**: the "Delete my data" screen (a "My data" page in the owner's navigation). It is not in `main`
+   (checked: `ui/pages/` has no such page). Look at its pull request before you touch the navigation.
 4. **Make review a habit.** With three people on a public repo, every pull request needs a second reader
    (see H1 below).
 
@@ -74,8 +75,10 @@ plain-language summary, a medicine schedule and a downloadable calendar file. Th
 paper-support check and a last gate in code. The model's answer is shown with the original wording of the
 papers beneath it; if any check fails the patient gets a fixed "could not verify" reply. They can invite an
 **aide** by email; the aide sees the schedule and, if the patient chose it, gets an email when a question
-may be an emergency. All of it runs on synthetic data only. Nothing here is ready for real patients: data
-deletion is in progress, there is no encryption plan, and no spending or request limits exist yet.
+may be an emergency. All of it runs on synthetic data only. A patient can delete their data on request, and papers
+expire 30 days after discharge when the cleanup run is switched on (it is off by default). Nothing here is
+ready for real patients: there is no encryption plan, the automatic cleanup is off by default, and no
+spending or request limits exist yet.
 
 ## Done
 
@@ -103,13 +106,14 @@ deletion is in progress, there is no encryption plan, and no spending or request
 | Retriever | Chunks made on confirm; BM25 plus optional FAISS embeddings merged by reciprocal rank fusion; filter by patient in code; the embedding model and the patient's index are warmed up in the background; two-patient leak tests ([ADR-0043](decisions/0043-retriever-implementation.md)) | `app/qa/` |
 | Validators | After every answer: cited IDs were retrieved, every fact sentence is cited, doses/times/names match the profile or the cited sources, no dose-change advice, no diagnosis, length and reading level, Tier 2 care-team line, the fixed Tier 1 text; `fallback_message()` for two failures | `app/qa/validators.py`, `answer_text.py` |
 | Session memory | The last turns of a conversation, kept in memory, cleared at logout and when an aide is revoked | `app/memory/session.py` |
-| Aide access | Invite by email (7 days, up to 5 people), accept, cancel, remove; the aide sees the schedule only; emergency alert emails the patient chooses, by SMTP or the `outbox/` folder; a test email; audit events; the **People** page ([ADR-0060](decisions/0060-aide-invites-and-emergency-alerts.md)) | `app/auth/invites.py`, `app/alerts/`, `ui/pages/access.py` |
+| Aide access | Invite by email (7 days, up to 5 people; at most 10 open invitations and 20 invitations in 24 hours, then a 429; two accepts at once give one winner and a 409), accept, cancel, remove; the aide sees the schedule only; emergency alert emails the patient chooses, by SMTP or the `outbox/` folder; a test email; audit events; the **People** page ([ADR-0060](decisions/0060-aide-invites-and-emergency-alerts.md)) | `app/auth/invites.py`, `app/alerts/`, `ui/pages/access.py` |
 | Tools | One registry, six tools; the medication agent is given three. `search_fda_label` and `lookup_rxnorm` exist but are not given to the agent (the label is read by code for the purpose reply; the RxNorm tool is off in Ask) | `app/tools/`, `app/enrichment/` |
 | Answer eval runner | 35 cases, 3 runs each, scores action, facts, forbidden patterns, validators, optional claims check, a spending cap; `--full-path` goes through the whole graph | `tests/eval/run_eval.py`, `full_path.py` |
 | Retrieval tests | Right source in the top 4, keywords vs. keywords plus meaning | `python -m tests.eval.retrieval`, `tests.eval.retrieval_chunks` |
 | Web UI | Midnight-glass theme; pages: home, upload, confirm, summary, schedule, recommendations, ask, access (People) | `ui/` |
 | Test helpers | `FakeLLM`, typed profiles for the synthetic patients, PDF maker, sign-in helpers | `tests/fakes.py`, `tests/samples.py`, `tests/eval/profiles.py` |
 | Demo without a key | Real backend with a fake model | `scripts/demo_backend.py` |
+| Data deletion and expiry | `DELETE /patients/{id}?confirm=true` (owner only) removes every row that has the patient's ID, their files and search index, and their conversations in memory, and gives the owner a blank patient to upload into. `expire_old_patients` applies the 30-day rule (details under "Still to do", row P1); `python -m app.jobs.cleanup` runs it once; finished aide invitations are purged by the same run ([ADR-0062](decisions/0062-patient-data-deletion-and-expiry.md)) | `app/jobs/cleanup.py`, `app/jobs/cleanup_routes.py` |
 | Decisions | One ADR per decision, numbered; read the ones near your task (index in `docs/decisions/README.md`) | `docs/decisions/` |
 
 ## Still to do, in the order to build it
@@ -120,8 +124,9 @@ backend items are described in more detail in [`backend-scope.md`](backend-scope
 | # | Task | State | Done when |
 |---|---|---|---|
 | **E1** | **Run the live evaluation** of model-written answers (ADR-0059) and list answers (ADR-0061): 3 runs per case, `ANSWER_RELEASE=model` against `excerpts`, v11 against v12. The first run (2026-12-01) sent 7 of 22 to the fallback | Not run in full | A results row in `prompts/PROMPT_LOG.md`; a decision on v12; the medicine-list cases added |
-| **P1** | **Patient data deletion and the 30-day expiry** (group A) | **In progress**, another session | See that session's pull request |
-| **P2** | **Aide invite hardening** | **In progress**, another session | See that session's pull request |
+| **P1** | **Patient data deletion and the 30-day expiry** (group A). Built in `main`: expiry deletes a patient only when the discharge date plus 30 days **and** the newest upload plus 30 days are both past; a patient with no discharge date or no document is never expired. The date comes from the newest **confirmed** profile version, because `Patient.discharge_date` is still never written. The automatic run is `CLEANUP_INTERVAL_HOURS` (default 0 = off) | **Built, merged** (PR #59). Open for the owner: turn the automatic run on for the demo? | Decision recorded |
+| **P2** | **The "Delete my data" screen**: a "My data" page in the owner's navigation, calling `DELETE /patients/{id}?confirm=true` | **Built, awaiting review and merge** (not in `main`) | Merged, and the screen checked in a browser |
+| ~~P3~~ | Aide invite hardening: the double-accept race (now a 409) and per-patient invite limits (a 429; `MAX_OPEN_INVITES_PER_PATIENT` 10, `MAX_INVITES_PER_DAY` 20) | **Done, merged** (PR #58, ADR-0060 update) | |
 | S1 | Run the `security-reviewer` skill on the aide access code and `/ask`. `docs/assignment/security-review.md` was last checked against an older commit; re-audit F5, F6 and F10 | Not recorded as done (**unverified**) | Findings fixed or recorded |
 | D1 | **Long-term memory and logs**: symptom, dose and saved-question records, visit prep, `GET\|DELETE memory`. Needs the encryption plan (an ADR) first | Not started | Order in [`roadmap.md`](roadmap.md), sprint 7 |
 | G1 | **Other agents**: orchestrator, schedule agent, summary and diet answers. Needs a decision first (below): the last gate accepts only paper passages | Not built; open decision | A decision, then an ADR |
@@ -130,7 +135,7 @@ backend items are described in more detail in [`backend-scope.md`](backend-scope
 | A3 | Optional guard: say "this doesn't look like discharge papers" when an upload has no medicines or care-team details. Also: a PDF made with Windows "Print to PDF" is rejected with the "scan or photo" message | Neither is built (checked in `app/ingestion/pdf_reader.py`) | Test with a non-medical PDF |
 | RA | A **read-aloud** button for answers (in the MVP list in `CLAUDE.md` section 2) | Not built (no code for it in `ui/`) | Button on the Ask page |
 | H1 | **Team hygiene:** fill the `_name_` track owners in `CONTRIBUTING.md` (still placeholders); one issue per open row here; add the third teammate to the repo (**unverified** who is a collaborator now); review each other's pull requests | Open | Every PR has a second reviewer |
-| Later | The 30-day cleanup job is part of P1. After that: S3 for a hosted demo (ADR-0020), Postgres, rate limits on sign-in | Hosting phase | |
+| Later | S3 for a hosted demo (ADR-0020), Postgres, rate limits on sign-in | Hosting phase | |
 
 **Closed since the second handoff** (kept here so nobody rebuilds it): the question workflow, `QALog`, the
 profile-to-prompt renderer, source IDs for the validators, session memory, the Ask page with source tags
@@ -144,7 +149,7 @@ section 2 is a decision (below).
 
 ## Decisions waiting for a teammate
 
-1. **Review of ADR-0049 to ADR-0061** (and ADR-0048). Each is accepted on the owner's request and says
+1. **Review of ADR-0049 to ADR-0062** (and ADR-0048). Each is accepted on the owner's request and says
    teammate review is still needed.
 2. **Adopt answer prompt v12?** Decide from the evaluation (E1): v12 is drafted, not adopted, and has
    never been run. Also: which cases and how many runs, under the $2 limit.
@@ -192,6 +197,14 @@ section 2 is a decision (below).
   (ADR-0058). A brief network blip now gives the safe fallback because there is no retry inside a question.
 - **No limits on how much a person can use the app.** No spending cap, request limit or upload quota, on
   purpose until the app is shared (see L1).
+- **Data deletion is merged, with limits the owner has not decided** (ADR-0062): the automatic cleanup run is
+  **off by default**, so nothing expires until it is switched on or `python -m app.jobs.cleanup` is run by hand;
+  alert files in `outbox/` keep an aide's email address, sit outside `storage/` and are **not deleted**; a
+  sweep of orphan folders in `storage/` was **deliberately not built**, because run against the wrong
+  database it would delete everyone's papers; a question or upload running at the moment of deletion can
+  still write a log row or a file afterwards; usage and question-log rows are deleted with the patient, not
+  anonymised; a patient with no discharge date is kept indefinitely. If the files cannot be removed the
+  database rows are already gone and an error names the folder to remove by hand.
 - **Alert emails depend on a mail account** the team has not chosen (decision 6); with no `SMTP_*` settings
   they are only written to the `outbox/` folder.
 - **Results are not committed:** `tests/eval/results/` is gitignored. Put the numbers in
@@ -245,8 +258,10 @@ section 2 is a decision (below).
   `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `ALERT_FROM`; without them they go to `outbox/`.
 - **Aide role (ADR-0060):** the aide sees the schedule only, and the server refuses every other patient
   route with 403. The summary, Recommendations, calendar file and Ask are the patient's own.
-- **Deleting a patient's data is in progress** in another session. Until it lands, `app/storage.py` can delete
-  a patient's files but nothing deletes the database rows.
+- **Deleting a patient's data** is `delete_patient_data` in `app/jobs/cleanup.py`; `app/storage.py` only removes
+  files and now raises if it cannot. New `.env` settings: `PATIENT_RETENTION_DAYS` (30), `INVITE_RETENTION_DAYS`
+  (30), `CLEANUP_INTERVAL_HOURS` (0). A new table with a `patient_id` column must be added to `PATIENT_TABLES`
+  in that file; a test fails until it is.
 - **The UI does not reload itself.** Restart `python -m ui.main` after editing UI code. *(carried over)*
 - **Branch protection** asks for one review. The repo owner has been merging with the bypass option; with
   three people, review each other's pull requests. *(carried over)*
