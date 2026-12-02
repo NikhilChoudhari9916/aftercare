@@ -8,7 +8,7 @@ The overview diagram is in the [README](../README.md#architecture-at-a-glance). 
 
 ## Question pipeline
 
-Checked against `app/agents/question_graph.py` on `main` at commit `4c7f142` (2026-12-01). The first version of this page drew an orchestrator with schedule and summary agents and a memory step. Those are not built (see [`backend-scope.md`](backend-scope.md), group E): today there is a router and **one** tool-using agent.
+Checked against `app/agents/question_graph.py` on `main` at commit `b405288` (2026-12-01). The first version of this page drew an orchestrator with schedule and summary agents and a memory step. Those are not built (see [`backend-scope.md`](backend-scope.md), group E): today there is a router and **one** tool-using agent.
 
 ```mermaid
 flowchart TD
@@ -69,6 +69,7 @@ Fixed steps, no agents:
 ## Trust and privacy boundaries
 
 - **Sign-in:** Google, identity only. Every request needs a signed-in user with a role on the patient: the patient (owner), or an invited aide who can see the schedule only (ADR-0021, ADR-0060).
+- **Deletion:** a patient can delete their data (`DELETE /patients/{id}?confirm=true`), and a cleanup run (off by default) deletes it 30 days after discharge (ADR-0062).
 - **Storage:** local disk and SQLite for development; nothing leaves the machine except calls to Claude, openFDA, and the mail server that sends an aide's alert email (and RxNorm only if its tool is switched on, which it is not in Ask). S3 only for the final demo (ADR-0013, ADR-0020).
 - **Every query filters by `patient_id` first**, so one patient's question can never retrieve another patient's papers.
 - **Synthetic data only.** No real patient data, keys, or secrets in the repository (ADR-0017).

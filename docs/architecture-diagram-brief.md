@@ -2,7 +2,7 @@
 
 Paste everything below the line into the diagram tool. Attach the icon files if it accepts uploads.
 
-*Refreshed 2026-12-01 against `main` at commit `4c7f142`. The first version drew a schedule agent, a label tool in the answer agent and a step trail; none of them is in the code, so they were removed. Aide invites and the model-written answer with its checks are built and were added.*
+*Refreshed 2026-12-01 against `main` at commit `b405288`. The first version drew a schedule agent, a label tool in the answer agent and a step trail; none of them is in the code, so they were removed. Aide invites and the model-written answer with its checks are built and were added.*
 
 ---
 
@@ -55,7 +55,7 @@ Draw two numbered flows. Put **Flow A: Upload** on top and **Flow B: Question** 
 
 ## Data and outside services (lane 4)
 - **Database (SQLite):** profiles, search chunks, reminder plans, aide invitations and access, and two logs that store IDs and counts only and no patient text: a question log and a model-usage record (tokens and estimated cost per call).
-- **File storage:** uploaded PDFs and the per-patient search index.
+- **File storage:** uploaded PDFs and the per-patient search index. A cleanup job (off by default) deletes a patient's rows, files and index on request (`DELETE /patients/{id}?confirm=true`) and 30 days after discharge; draw it as a small side box on this lane if there is room, labelled "delete on request or after 30 days".
 - **Per-patient hybrid search:** keyword search (BM25) plus meaning search (local embedding model with FAISS), merged by reciprocal rank fusion; always filtered to the one patient.
 - **openFDA** (drug labels): a public API, cached for a week, called only for a plain "what is it for?" question about one of the patient's confirmed medicines. **RxNorm** (drug names) has a client and a tool in the code, but the RxNorm tool is switched off in Ask, so do not draw it as part of the question flow.
 - Technology labels to show (with icons if provided): NiceGUI (web UI), FastAPI (backend), LangGraph (orchestration), Claude (Anthropic), SQLite, FAISS, PyMuPDF, Google sign-in, and an email (SMTP) box for the aide alert.
@@ -64,7 +64,7 @@ Draw two numbered flows. Put **Flow A: Upload** on top and **Flow B: Question** 
 **"Agents decide HOW to answer. Fixed code decides WHETHER the safety checks run."**
 
 ## Do NOT draw
-Voice or speech input, photo or OCR upload, long-term memory (symptom and dose logs, visit prep), an orchestrator agent, a schedule agent, a summary agent, a read-aloud button, deletion of a patient's data and the 30-day expiry (in progress), cloud hosting, Postgres, or any real patient data. These are not built (or not merged).
+Voice or speech input, photo or OCR upload, long-term memory (symptom and dose logs, visit prep), an orchestrator agent, a schedule agent, a summary agent, a read-aloud button, a "Delete my data" screen (awaiting merge), cloud hosting, Postgres, or any real patient data. These are not built (or not merged).
 
 ## Output
 1. A PNG at 1920x1080 with a white background.
