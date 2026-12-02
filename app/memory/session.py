@@ -103,6 +103,17 @@ class SessionMemory:
         with self._lock:
             self._items.pop((session_key, patient_id), None)
 
+    def forget_patient(self, patient_id: str) -> int:
+        """Drop every login session's conversation about one patient, when their data is deleted.
+
+        Returns how many conversations were dropped.
+        """
+        with self._lock:
+            keys = [key for key in self._items if key[1] == patient_id]
+            for key in keys:
+                del self._items[key]
+            return len(keys)
+
     def _drop_idle(self) -> None:
         now = self._clock()
         for key in [k for k, e in self._items.items() if now - e.last_used > self._idle_seconds]:
