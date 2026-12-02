@@ -15,6 +15,10 @@ SIGN_IN_ERRORS = {
         "Google says your email address isn't verified. "
         "Please verify it with Google, then try again."
     ),
+    "google_not_configured": (
+        "Google sign-in isn't set up on this copy of AfterCare yet. "
+        "For testing, use a test patient button below."
+    ),
 }
 
 

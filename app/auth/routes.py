@@ -103,7 +103,10 @@ async def login(
     next_path: Annotated[str, Query(alias="next")] = "/",
 ) -> Response:
     if not settings.google_client_id:
-        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+        # A browser follows this link, so send it back to the home page with a friendly message
+        # instead of showing raw JSON.
+        ui = settings.ui_url.rstrip("/")
+        return RedirectResponse(f"{ui}/?error=google_not_configured", status_code=303)
     request.session["next"] = safe_next(next_path)
     redirect_uri = f"{settings.backend_url.rstrip('/')}/auth/callback"
     return await provider.start_login(request, redirect_uri)
