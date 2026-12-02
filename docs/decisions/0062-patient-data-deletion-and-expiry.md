@@ -87,6 +87,16 @@ in the UI yet**.
 - **The boundary.** With discharge date D and `patient_retention_days` N (default 30), the last day the
   data is kept is **D + N**; it is deleted from **D + N + 1**. So "day 30" is kept and "day 31" is
   deleted. Both sides are tested.
+- **The guard on recent uploads (the owner's decision, 2026-12-01).** A discharge date comes from
+  the model and the patient confirmed it, but a misread one that was confirmed by mistake would
+  otherwise delete papers the patient uploaded last week. So a patient is expired only if **both**
+  hold: (1) D + N is before today, as above, **and** (2) the newest `Document` of the patient was
+  uploaded on a day U with **U + N before today**: day 30 after the upload is kept, day 31 is
+  deleted, the same style as the discharge rule. The newest upload decides, so a patient who
+  uploaded again is judged by the new upload. A patient with no document is kept ("when in doubt,
+  keep"). The patients the guard held back are counted as `skipped_recent_upload` (in the result, the
+  log line and the command's JSON). It reuses `patient_retention_days`; no new setting. The guard
+  does **not** apply to `DELETE /patients/{id}`: that is the patient's own explicit choice.
 - **Invitations.** `purge_old_invites` deletes finished invitations, for living patients as well, once
   they are older than `invite_retention_days` (default 30): accepted or cancelled ones by their creation
   time, and ones never accepted by the time they expired. A pending invitation that can still be
@@ -119,6 +129,8 @@ allowlist in the test, with a reason.
 - **Sweep `storage/patients/` for folders with no `Patient` row.** It would also clean up after a
   failed file deletion or a race, but run against the wrong database (an empty one from another working
   directory) it would delete every patient's papers as "orphans". Not built; see below.
+- **Judge only by the discharge date.** It was the first version. A wrongly confirmed past date
+  would delete freshly uploaded papers on the next run, so the upload-age guard above was added.
 - **Use the draft's discharge date when nothing is confirmed.** It would expire papers that were
   uploaded and never confirmed, but the date is unconfirmed model output, and a wrong one deletes early.
 - **Write `Patient.discharge_date` when a profile is confirmed.** A cleaner source of truth, but it
@@ -129,14 +141,19 @@ allowlist in the test, with a reason.
 - Deletion is permanent. The endpoint needs `confirm=true`, and expiry is off until
   `CLEANUP_INTERVAL_HOURS` is set or the command is run.
 - A patient who confirmed a profile with no discharge date is kept indefinitely, until the date is
-  known. The owner may want an upload-date fallback (decision below).
+  known. The owner has not asked for an upload-date fallback.
+- Because of the guard, the data of a patient who uploads papers is kept for at least N days after
+  the newest upload, whatever date was confirmed. A patient who really was discharged long ago and
+  uploaded their papers late is kept a little longer; that is the cost of not deleting early.
 - **Known limits:** (1) a question or upload that is in flight while a patient is deleted can write a
   `QALog`/`LLMUsage` row or a file afterwards (those tables have no foreign key), and nothing sweeps it;
   (2) a failed file deletion must be finished by hand or by running `delete_patient_data` again for that
   ID; (3) alert emails written to the `outbox/` folder when SMTP is not set contain the aide's email
   address and are outside `storage/`, so they are not deleted; (4) denied-request `AccessEvent` rows
   written after a patient is deleted (IDs only) stay until the next deletion for that ID.
-- **For the owner to decide:** keep `LLMUsage` and `QALog` with the IDs removed; an upload-date fallback
-  for patients with no discharge date; an orphan-folder sweep guarded against a wrong database; a
-  "Delete my data" button in the UI; cleaning `outbox/`; and whether turning on the periodic run is part
-  of the demo setup.
+- **Decided by the owner, 2026-12-01:** keep deleting `LLMUsage` and `QALog` (not anonymised);
+  leave orphan folders unswept; the guard above; the "Delete my data" button is built in a separate
+  change.
+- **Still open for the owner:** an upload-date fallback for patients with no discharge date; cleaning
+  `outbox/`; and whether turning on the periodic run is part of the demo setup.
+
