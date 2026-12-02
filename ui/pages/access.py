@@ -33,6 +33,7 @@ from ui.content import (
     INVITE_SENT,
     NO_AIDES,
     REMOVE_AIDE,
+    SERVER_DOWN,
     TEST_BUTTON,
     TEST_FAILED,
     TEST_SENT,
@@ -40,8 +41,6 @@ from ui.content import (
     expires_note,
 )
 from ui.layout import show_server_down, signed_in_owner
-
-SERVER_DOWN = "AfterCare can't reach its server right now. Please try again."
 
 
 @ui.page("/access")
