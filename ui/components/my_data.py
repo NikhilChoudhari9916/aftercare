@@ -30,7 +30,7 @@ from ui.content import (
 def _what_happens() -> None:
     """The same plain words on the card and in the dialog, so nothing is a surprise."""
     ui.label("This deletes:").classes("font-bold")
-    with ui.element("ul").classes("m-0 pl-5"):
+    with ui.element("ul").classes("m-0 pl-5 list-disc"):
         for line in MY_DATA_WILL_DELETE:
             with ui.element("li"):
                 ui.label(line)
@@ -54,7 +54,7 @@ def my_data_card(patient_id: str, token: str | None) -> None:
 
 def _build_dialog(patient_id: str, token: str | None) -> Callable[[], None]:
     """Build the dialog once, and return the function that opens it empty."""
-    with ui.dialog() as dialog, ui.card().classes("ac-delete-dialog"):
+    with ui.dialog() as dialog, ui.card().classes("ac-card"):
         with ui.column().classes("gap-2 w-full") as ask:
             ui.label(DELETE_DIALOG_TITLE).classes("ac-h2")
             _what_happens()
