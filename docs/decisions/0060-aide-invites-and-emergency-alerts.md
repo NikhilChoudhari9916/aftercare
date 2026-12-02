@@ -128,3 +128,16 @@ records of ADR-0029 and ADR-0030 are the patient's own. The server refuses every
 - **Sending health-related alerts by email** is a privacy trade-off. The email carries no health details,
   and the patient decides who is told.
 - The screens, the alert settings, the mailer and the alert itself are separate changes.
+
+## Update 2026-12-01
+
+Two of the limits listed under Consequences are fixed. Accepting an invite now claims it with one
+conditional update (`status = PENDING` to `ACCEPTED`); of two accepts at the same moment exactly one
+wins and the other gets a 409 ("This invitation was just used or cancelled"), never a 500, and the
+database's unique row on access stays as the last check. Invite creation is also limited per patient:
+at most `max_open_invites_per_patient` (10) invitations open at once and `max_invites_per_day` (20)
+created in any 24 hours, counting cancelled and expired ones for the daily figure. Over either limit
+the request is refused with a 429 and a plain sentence, nothing is created, and the refusal is
+recorded as a `DENIED` access event with IDs only. `max_aides_per_patient` still applies first; while
+it is 5 the open-invite limit of 10 cannot be reached, so the daily limit is the one that stops
+cancel-and-reinvite loops.
