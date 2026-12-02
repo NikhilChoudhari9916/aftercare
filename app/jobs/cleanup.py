@@ -93,6 +93,7 @@ class DeletionResult(BaseModel):
 class ExpiryResult(BaseModel):
     patients_deleted: int
     skipped_no_discharge_date: int
+    skipped_recent_upload: int
     file_failures: int
     invites_purged: int
 
@@ -235,6 +236,16 @@ def purge_old_invites(db: Session, settings: Settings, today: date) -> int:
     return result.rowcount
 
 
+def newest_upload_date(db: Session, patient_id: str) -> date | None:
+    """The day the patient's newest document was uploaded, or None if there is none."""
+    uploaded = db.exec(
+        select(Document.uploaded_at)
+        .where(Document.patient_id == patient_id)
+        .order_by(Document.uploaded_at.desc())
+    ).first()
+    return uploaded.date() if uploaded is not None else None
+
+
 def expire_old_patients(
     db: Session,
     settings: Settings,
@@ -244,12 +255,14 @@ def expire_old_patients(
 ) -> ExpiryResult:
     """Delete patients whose retention time is over, and purge old finished invitations.
 
-    The boundary: with a discharge date D and N retention days, the last day the data is kept is
-    D + N days, and it is deleted from the day after (day 31 for the default of 30). A patient
-    with no discharge date is never deleted by this rule, because inventing a date could delete
-    papers that are still in use.
+    A patient is deleted only when BOTH hold, with N = `patient_retention_days`:
+    1. discharge date D + N days is before today (the last day kept is D + N; day 31 is deleted);
+    2. the newest document was uploaded on a day U with U + N days before today, so a discharge
+       date the patient confirmed by mistake cannot delete papers they only just uploaded.
+    A patient with no discharge date is never deleted by this rule, because inventing a date could
+    delete papers that are still in use, and one with no document (or no upload time) is kept too.
     """
-    deleted = skipped = file_failures = 0
+    deleted = skipped = skipped_recent = file_failures = 0
     for patient in db.exec(select(Patient)).all():
         discharged = discharge_date_of(db, patient)
         if discharged is None:
@@ -262,12 +275,17 @@ def expire_old_patients(
             continue
         if last_day_kept >= today:
             continue
+        uploaded = newest_upload_date(db, patient.id)
+        if uploaded is None or uploaded + timedelta(days=settings.patient_retention_days) >= today:
+            skipped_recent += 1
+            continue
         result = delete_patient_data(db, settings, patient.id, memory=memory)
         deleted += 1
         file_failures += 0 if result.files_removed else 1
     return ExpiryResult(
         patients_deleted=deleted,
         skipped_no_discharge_date=skipped,
+        skipped_recent_upload=skipped_recent,
         file_failures=file_failures,
         invites_purged=purge_old_invites(db, settings, today),
     )
@@ -306,10 +324,12 @@ def run_cleanup(settings: Settings | None = None) -> ExpiryResult:
     with Session(get_engine()) as db:
         result = expire_old_patients(db, settings, date.today())
     logger.info(
-        "Cleanup run: patients_deleted=%d skipped_no_discharge_date=%d file_failures=%d "
+        "Cleanup run: patients_deleted=%d skipped_no_discharge_date=%d skipped_recent_upload=%d "
+        "file_failures=%d "
         "invites_purged=%d",
         result.patients_deleted,
         result.skipped_no_discharge_date,
+        result.skipped_recent_upload,
         result.file_failures,
         result.invites_purged,
     )
