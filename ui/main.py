@@ -9,7 +9,6 @@ from ui.api_client import BackendUnavailable, Me, NotSignedIn, Rejected
 from ui.backend import BACKEND_URL, backend, session_token
 from ui.components.art import preview_card
 from ui.components.basics import alert, button, chip, icon_bubble
-from ui.components.my_data import my_data_card
 from ui.components.shell import app_shell
 from ui.content import (
     ACCEPT_BUTTON,
@@ -21,7 +20,6 @@ from ui.content import (
     dev_sign_in_form,
     error_message,
     helps_with,
-    owner_patient,
     pending_invite_text,
     sign_in_url,
 )
@@ -30,6 +28,7 @@ from ui.pages import (  # noqa: F401  (importing registers the pages)
     access,
     ask,
     confirm,
+    my_data,
     recommendations,
     schedule,
     summary,
@@ -144,8 +143,7 @@ async def signed_in(me: Me, token: str | None) -> None:
         ui.label(describe_role(me)).classes("ac-lead")
     await invitations(token)
     helping(me)
-    owned = owner_patient(me.patients)
-    is_owner = owned is not None
+    is_owner = any(patient.role == "OWNER" for patient in me.patients)
     owner_actions = (
         ("upload_file", "Upload your papers", "Start with your discharge PDF", "/upload", False),
         (
@@ -183,8 +181,6 @@ async def signed_in(me: Me, token: str | None) -> None:
                     ui.label(text).classes("ac-small")
                 with ui.element("span").classes("ac-arrow"):
                     ui.icon("arrow_forward").classes("text-lg")
-    if owned is not None:  # only the patient may delete; the backend refuses an aide too
-        my_data_card(owned.id, token)
 
 
 async def invitations(token: str | None) -> None:

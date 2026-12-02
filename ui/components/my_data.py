@@ -9,6 +9,7 @@ from ui.backend import backend
 from ui.components.basics import alert, button, tip
 from ui.content import (
     DELETE_CANCEL_BUTTON,
+    DELETE_CARD_TITLE,
     DELETE_DIALOG_TITLE,
     DELETE_DONE_BUTTON,
     DELETE_DONE_TITLE,
@@ -19,7 +20,6 @@ from ui.content import (
     MY_DATA_CANNOT_UNDO,
     MY_DATA_LEAD,
     MY_DATA_SIGN_IN_STAYS,
-    MY_DATA_TITLE,
     MY_DATA_WILL_DELETE,
     SERVER_DOWN,
     delete_word_matches,
@@ -41,7 +41,7 @@ def _what_happens() -> None:
 def my_data_card(patient_id: str, token: str | None) -> None:
     with ui.column().classes("ac-card fade-up w-full gap-2"):
         open_dialog = _build_dialog(patient_id, token)
-        ui.label(MY_DATA_TITLE).classes("ac-h2")
+        ui.label(DELETE_CARD_TITLE).classes("ac-h2")
         ui.label(MY_DATA_LEAD)
         _what_happens()
         button(

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from html import escape
 from typing import Literal
 
-from ui.api_client import Me, PatientRef
+from ui.api_client import Me
 
 GENERIC_SIGN_IN_ERROR = "Something went wrong signing you in. Please try again."
 
@@ -376,6 +376,10 @@ def helps_with(patients: Sequence) -> list:
 SERVER_DOWN = "AfterCare can't reach its server right now. Please try again."
 DELETE_CONFIRM_WORD = "DELETE"
 MY_DATA_TITLE = "My data"
+MY_DATA_INTRO = "This is where you manage the information AfterCare holds about you."
+CHECK_DETAILS_BUTTON = "Check or change your details"
+UPLOAD_NEW_BUTTON = "Upload new papers"
+DELETE_CARD_TITLE = "Delete your data"
 MY_DATA_LEAD = "You can ask AfterCare to delete everything it holds about you, whenever you like."
 MY_DATA_WILL_DELETE = (
     "The papers you uploaded",
@@ -406,13 +410,6 @@ def deleted_message(files_removed: bool) -> str:
     """What to tell the person after a deletion. Never the raw error: they cannot act on it."""
     done = "Your papers and records were deleted. You can upload new papers whenever you like."
     return done if files_removed else f"{done} {DELETE_FILES_LEFT}"
-
-
-def owner_patient(patients: Sequence[PatientRef]) -> PatientRef | None:
-    """The patient this person owns, or None for someone who only helps as an aide.
-
-    Only the owner sees the delete control; the backend refuses an aide anyway."""
-    return next((patient for patient in patients if patient.role == "OWNER"), None)
 
 
 def visit_when(when: str, with_whom: str | None) -> str:

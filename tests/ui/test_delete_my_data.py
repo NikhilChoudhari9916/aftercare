@@ -7,23 +7,26 @@ the text, the checks and the backend call the dialog makes.
 
 import asyncio
 import json
-from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from tests.ui.test_api_client import TOKEN, client_with
-from ui.api_client import BackendUnavailable, NotSignedIn, PatientRef, Rejected
+from ui.api_client import BackendUnavailable, Me, NotSignedIn, PatientRef, Rejected, UserInfo
+from ui.components.shell import _links
 from ui.content import (
+    CHECK_DETAILS_BUTTON,
+    DELETE_CARD_TITLE,
     DELETE_CONFIRM_WORD,
     DELETE_FILES_LEFT,
     MY_DATA_CANNOT_UNDO,
+    MY_DATA_INTRO,
     MY_DATA_SIGN_IN_STAYS,
     MY_DATA_WILL_DELETE,
     SERVER_DOWN,
+    UPLOAD_NEW_BUTTON,
     delete_word_matches,
     deleted_message,
-    owner_patient,
 )
 
 RESULT = {
@@ -38,6 +41,13 @@ RESULT = {
 
 def run(client, method: str, *args):
     return asyncio.run(getattr(client, method)(*args))
+
+
+def person(*roles: str) -> Me:
+    return Me(
+        user=UserInfo(id="u1", email="ada@example.com", display_name="Ada Lovelace"),
+        patients=[PatientRef(id=f"p{index}", role=role) for index, role in enumerate(roles)],
+    )
 
 
 # --- the typed word ---
@@ -61,6 +71,10 @@ def test_the_word_the_person_is_asked_to_type_is_the_word_that_is_checked():
 
 
 # --- the wording ---
+
+
+def test_the_card_has_its_own_heading_so_it_does_not_repeat_the_page_title():
+    assert DELETE_CARD_TITLE == "Delete your data"
 
 
 def test_the_card_says_what_goes_that_it_cannot_be_undone_and_that_sign_in_stays():
@@ -89,21 +103,64 @@ def test_if_some_files_remain_the_records_are_still_reported_deleted_plus_one_pl
     assert "Error" not in message and "files_removed" not in message
 
 
-# --- only the patient gets the control ---
+# --- the page: only the patient gets it (ADR-0062) ---
 
 
-def test_a_patient_gets_the_control_for_their_own_patient():
-    mine = PatientRef(id="own", role="OWNER")
-    helped = PatientRef(id="theirs", role="AIDE")
+def test_the_patient_gets_my_data_in_the_menu_right_after_review():
+    links = _links(person("OWNER"))
+    texts = [text for text, _ in links]
 
-    assert owner_patient([helped, mine]) == mine
+    assert texts[texts.index("Review") + 1] == "My data"
+    assert ("My data", "/my-data") in links
 
 
-def test_a_person_who_only_helps_as_an_aide_does_not_get_the_control():
-    helped = SimpleNamespace(role="AIDE", id="theirs")
+def test_a_person_who_only_helps_as_an_aide_gets_no_my_data_link():
+    assert all(target != "/my-data" for _, target in _links(person("AIDE")))
+    assert all(target != "/my-data" for _, target in _links(None))
 
-    assert owner_patient([helped]) is None
-    assert owner_patient([]) is None
+
+def test_the_page_points_at_review_and_upload_and_says_what_it_is_for():
+    assert MY_DATA_INTRO == "This is where you manage the information AfterCare holds about you."
+    assert CHECK_DETAILS_BUTTON == "Check or change your details"
+    assert UPLOAD_NEW_BUTTON == "Upload new papers"
+    # The routes the page links to are real ones: the shell's own links name them.
+    targets = {target for _, target in _links(person("OWNER"))}
+    assert {"/confirm", "/upload"} <= targets
+
+
+def test_the_page_is_registered_and_guarded_like_the_other_owner_pages():
+    import inspect
+
+    from ui.main import my_data  # importing ui.main registers every page
+    from ui.pages import my_data as page
+
+    assert my_data is page
+    source = inspect.getsource(page.my_data_page)
+    assert "signed_in_owner(request)" in source
+    assert '@ui.page("/my-data")' in inspect.getsource(page)
+
+
+def test_an_aide_who_opens_the_page_is_refused_and_no_delete_control_is_built(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from ui import layout
+
+    shown = MagicMock()
+    monkeypatch.setattr(layout, "ui", shown)
+    monkeypatch.setattr(layout, "apply_theme", lambda: None)
+    monkeypatch.setattr(layout, "app_shell", lambda *args, **kwargs: MagicMock())
+    monkeypatch.setattr(layout, "button", MagicMock())
+
+    async def me(token):
+        return person("AIDE")
+
+    monkeypatch.setattr(layout.backend, "me", me)
+    monkeypatch.setattr(layout, "session_token", lambda request: TOKEN)
+
+    assert asyncio.run(layout.signed_in_owner(MagicMock())) is None
+    labels = [call.args[0] for call in shown.label.call_args_list]
+    assert "Only the patient can do this" in labels
+    assert MY_DATA_INTRO not in labels
 
 
 # --- the call ---
