@@ -391,6 +391,124 @@ def test_a_patient_with_no_discharge_date_is_skipped_and_counted(db: Session, cf
     assert result.skipped_no_discharge_date == 4
 
 
+# --- the guard: papers uploaded recently are not deleted on the strength of a date alone ---
+
+
+def _at(day: date) -> datetime:
+    return datetime.combine(day, time(12, 0), tzinfo=UTC)
+
+
+def test_an_old_date_with_a_recent_upload_is_kept_and_counted(db: Session, cfg, memory):
+    """The date was misread (or mistyped) and confirmed; the papers were uploaded last week."""
+    kept = populate(
+        db,
+        cfg.storage_dir,
+        memory,
+        "alice",
+        discharge=(TODAY - timedelta(days=400)).isoformat(),
+        uploaded=_at(TODAY - timedelta(days=7)),
+    )
+
+    result = expire_old_patients(db, cfg, TODAY, memory=memory)
+
+    assert result.patients_deleted == 0 and result.skipped_recent_upload == 1
+    assert db.get(Patient, kept.patient_id) is not None
+    assert patient_dir(cfg.storage_dir, kept.patient_id).exists()
+
+
+def test_a_recent_date_with_an_old_upload_is_kept_and_not_counted_as_guarded(
+    db: Session, cfg, memory
+):
+    kept = populate(
+        db,
+        cfg.storage_dir,
+        memory,
+        "alice",
+        discharge=(TODAY - timedelta(days=5)).isoformat(),
+        uploaded=_at(TODAY - timedelta(days=400)),
+    )
+
+    result = expire_old_patients(db, cfg, TODAY, memory=memory)
+
+    assert result.patients_deleted == 0 and result.skipped_recent_upload == 0
+    assert db.get(Patient, kept.patient_id) is not None
+
+
+def test_an_old_date_and_an_old_upload_is_deleted(db: Session, cfg, memory):
+    gone = populate(
+        db,
+        cfg.storage_dir,
+        memory,
+        "alice",
+        discharge=(TODAY - timedelta(days=400)).isoformat(),
+        uploaded=_at(TODAY - timedelta(days=400)),
+    )
+
+    result = expire_old_patients(db, cfg, TODAY, memory=memory)
+
+    assert result.patients_deleted == 1 and result.skipped_recent_upload == 0
+    assert db.get(Patient, gone.patient_id) is None
+
+
+def test_the_upload_boundary_day_30_is_kept_and_day_31_is_deleted(db: Session, cfg, memory):
+    old_date = (TODAY - timedelta(days=400)).isoformat()
+    on_day_30 = populate(
+        db, cfg.storage_dir, memory, "alice", discharge=old_date,
+        uploaded=_at(TODAY - timedelta(days=30)),
+    )  # fmt: skip
+    on_day_31 = populate(
+        db, cfg.storage_dir, memory, "bob", discharge=old_date,
+        uploaded=_at(TODAY - timedelta(days=31)),
+    )  # fmt: skip
+
+    result = expire_old_patients(db, cfg, TODAY, memory=memory)
+
+    assert db.get(Patient, on_day_30.patient_id) is not None
+    assert db.get(Patient, on_day_31.patient_id) is None
+    assert (result.patients_deleted, result.skipped_recent_upload) == (1, 1)
+
+
+def test_a_patient_with_no_document_is_kept_when_the_date_says_delete(db: Session, cfg, memory):
+    _, patient = make_owner(db, "alice")
+    patient.discharge_date = TODAY - timedelta(days=400)  # set on the patient, with no papers
+    db.add(patient)
+    db.commit()
+
+    result = expire_old_patients(db, cfg, TODAY, memory=memory)
+
+    assert db.get(Patient, patient.id) is not None
+    assert result.patients_deleted == 0 and result.skipped_recent_upload == 1
+
+
+def test_the_newest_upload_decides_not_the_first(db: Session, cfg, memory):
+    """An old first upload, then a new one: the patient is still using the app."""
+    data = populate(
+        db,
+        cfg.storage_dir,
+        memory,
+        "alice",
+        discharge=(TODAY - timedelta(days=400)).isoformat(),
+        uploaded=_at(TODAY - timedelta(days=400)),
+    )
+    db.add(Document(patient_id=data.patient_id, page_count=1, uploaded_at=_at(TODAY)))
+    db.commit()
+
+    result = expire_old_patients(db, cfg, TODAY, memory=memory)
+
+    assert db.get(Patient, data.patient_id) is not None
+    assert result.patients_deleted == 0 and result.skipped_recent_upload == 1
+
+
+def test_the_guard_does_not_apply_to_a_deletion_the_patient_asks_for(db: Session, cfg, memory):
+    data = populate(
+        db, cfg.storage_dir, memory, "alice", discharge=TODAY.isoformat(), uploaded=_at(TODAY)
+    )
+
+    result = delete_patient_data(db, cfg, data.patient_id, memory=memory)
+
+    assert result.patient_found and db.get(Patient, data.patient_id) is None
+
+
 def test_an_absurdly_late_date_does_not_crash_or_delete(db: Session, cfg, memory):
     far = populate(db, cfg.storage_dir, memory, "alice", discharge="9999-12-31")
 
@@ -547,6 +665,7 @@ def test_the_command_prints_counts_only(db: Session, cfg, memory, capsys, monkey
     assert set(printed) == {
         "patients_deleted",
         "skipped_no_discharge_date",
+        "skipped_recent_upload",
         "file_failures",
         "invites_purged",
     }

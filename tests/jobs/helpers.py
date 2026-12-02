@@ -1,7 +1,7 @@
 """Builds a patient with a row in every table that holds patient data, plus files and memory."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlmodel import Session, select
@@ -44,6 +44,8 @@ from app.models import (
 from app.storage import save_index_file, save_pdf
 
 # Text that stands in for patient data. A test fails if it ever shows up in a log or a response.
+# Uploaded long before any test "today", so the expiry guard on recent uploads does not apply.
+OLD_UPLOAD = datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
 SECRET_TEXT = "ZEBRA-WARFARIN-5MG-secret"
 AIDE_EMAIL = "private.aide@example.com"
 
@@ -72,10 +74,11 @@ def populate(
     name: str,
     *,
     discharge: str | None = "2026-01-01",
+    uploaded: datetime = OLD_UPLOAD,
 ) -> Populated:
     """One new patient with an aide and at least one row in every table that holds patient data."""
     owner, patient = make_owner(db, name)
-    return fill(db, storage_dir, memory, owner, patient, name, discharge)
+    return fill(db, storage_dir, memory, owner, patient, name, discharge, uploaded)
 
 
 def populate_existing(
@@ -86,11 +89,19 @@ def populate_existing(
     name: str = "signed-in",
     *,
     discharge: str | None = "2026-01-01",
+    uploaded: datetime = OLD_UPLOAD,
 ) -> Populated:
     """The same, for a patient who already exists (one made by signing in through the app)."""
     patient = db.get(Patient, patient_id)
     return fill(
-        db, storage_dir, memory, db.get(User, patient.owner_user_id), patient, name, discharge
+        db,
+        storage_dir,
+        memory,
+        db.get(User, patient.owner_user_id),
+        patient,
+        name,
+        discharge,
+        uploaded,
     )
 
 
@@ -102,6 +113,7 @@ def fill(
     patient: Patient,
     name: str,
     discharge: str | None,
+    uploaded: datetime = OLD_UPLOAD,
 ) -> Populated:
     aide, _aide_own_patient = make_owner(db, f"{name}-aide", AIDE_EMAIL)
     pid = patient.id
@@ -122,7 +134,7 @@ def fill(
     )
     db.add(AccessEvent(kind=AccessEventKind.DENIED, patient_id=pid, user_id=aide.id))
 
-    document = Document(patient_id=pid, page_count=1)
+    document = Document(patient_id=pid, page_count=1, uploaded_at=uploaded)
     db.add(document)
     db.flush()
     db.add(DocumentPage(document_id=document.id, patient_id=pid, number=1, text=SECRET_TEXT))
