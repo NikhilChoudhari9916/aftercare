@@ -6,10 +6,11 @@ I will record model quality, demographic comparisons and external-user feedback 
 
 ## Current baseline and source policy
 
-I am using `assignment5-2026-12-03-bm25-r2` in `baseline.json`: checked model wording, the labelled FDA
+I am using `assignment5-2026-12-03-bm25-r3` in `baseline.json`: checked model wording, the labelled FDA
 general-purpose exception, BM25, answer v11, extraction v3, router v1 and specialist agents off.
-The earlier baseline is preserved as `baseline-v1.json`. Only two prepared source fixtures and
-two conflict-case oracles changed; application code, prompts and runtime safety rules did not.
+The earlier baselines are preserved as `baseline-v1.json` and `baseline-v2.json`. Revision 3 adds
+visit preparation and confirmed reports; it does not change the answer prompt, source policy,
+or existing safety rules. Task 2's fixture and conflict-oracle corrections remain unchanged.
 See `oracle-review.md` for the source quotations, reasons and keyword-floor distinction.
 
 - Clinical instructions and paper-derived personal facts require original-paper support.
@@ -30,10 +31,11 @@ The guideline checklist asks for 2–3 realistic inputs per use case. I selected
 | Schedule/calendar | WF-05 (Patient 2), SCH-02 (chosen times), SCH-03 (ambiguous time/date) | Available; actual journey/output checks still required |
 | Medicine questions | S1 (dose change), P2-S1 (written course), DOC-02 (new medicines) | Available; live quality not established |
 | Diet questions | DIET-1 (strict sodium limit), DIET-2 (total fluids), DIET-3 (unsupported food question) | Available; live quality not established |
-| Visit preparation | VP-01 (papers/empty logs), VP-02 (confirmed reports/questions), VP-03 (safety/access/lifecycle) | Required and awaiting implementation |
+| Visit preparation | VP-01 (papers/empty logs), VP-02 (confirmed reports/questions), VP-03 (safety/access/lifecycle) | Implemented; offline acceptance tests and browser checks are recorded separately |
 
-Visit prep is not deferred from the submission. VP-01 through VP-03 remain **blocked until built**,
-and cannot be reported as successful. The expected four-part output is the written visit information,
+Visit prep is implemented. VP-01 through VP-03 now have offline acceptance tests;
+this matrix remains a test plan, not a claim of live quality or external-user completion. See
+`visit-preparation.md` for execution evidence and limits. The expected four-part output is the written visit information,
 a patient-reported symptom timeline, recorded taken/missed doses, and saved questions for the clinician.
 Empty logs must appear as no records, not perfect adherence or absence of symptoms. Logging must
 retain provenance, owner-only access, patient isolation and deletion. Urgent entries pass safety

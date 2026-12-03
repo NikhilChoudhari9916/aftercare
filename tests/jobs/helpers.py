@@ -26,8 +26,10 @@ from app.models import (
     JobType,
     LLMUsage,
     MedicinePlan,
+    MemoryConfirmation,
     Patient,
     PatientAccess,
+    PatientMemoryEntry,
     PossibleMissedLine,
     ProfileChange,
     ProfileItem,
@@ -204,6 +206,23 @@ def fill(
             model="m",
             input_tokens=1,
             output_tokens=1,
+        )
+    )
+    db.add(
+        MemoryConfirmation(
+            id=f"receipt-{name}", patient_id=pid, expires_at=int(utc_now().timestamp()) + 600
+        )
+    )
+    db.add(
+        PatientMemoryEntry(
+            patient_id=pid,
+            user_id=owner.id,
+            profile_version_id=version.id,
+            kind="SYMPTOM",
+            occurred_at=utc_now(),
+            text=SECRET_TEXT,
+            safety_tier=3,
+            confirmation_id=f"preview-{name}",
         )
     )
     db.add(

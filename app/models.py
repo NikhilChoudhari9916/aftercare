@@ -329,6 +329,37 @@ class LLMUsage(SQLModel, table=True):
     duration_ms: int = 0
 
 
+class MemoryConfirmation(SQLModel, table=True):
+    """A used preview ID until it expires. No report text; prevents replay after forget/edit."""
+
+    id: str = Field(primary_key=True)
+    patient_id: str = Field(foreign_key="patient.id", index=True)
+    expires_at: int
+
+
+class PatientMemoryEntry(SQLModel, table=True):
+    """A confirmed patient report, separate from paperwork and the question/search pipeline.
+
+    Contains patient text: never put it in console/audit logs. The document version scopes the
+    discharge episode. A correction replaces a report only after a new safety preview.
+    """
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    patient_id: str = Field(foreign_key="patient.id", index=True)
+    user_id: str = Field(foreign_key="user.id")
+    profile_version_id: str = Field(foreign_key="profileversion.id", index=True)
+    kind: str
+    occurred_at: datetime
+    text: str = ""
+    medicine_item_id: str | None = None
+    medicine_name: str | None = None
+    dose_status: str | None = None
+    safety_tier: int
+    confirmation_id: str = Field(unique=True)
+    confirmed_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
 class QALog(SQLModel, table=True):
     """One row per question: IDs, names, counts and timings. Never the question or the answer.
 

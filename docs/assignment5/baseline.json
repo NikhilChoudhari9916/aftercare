@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-2026-12-03-bm25-r2",
-  "captured_at_utc": "2026-12-03T21:49:15.288530+00:00",
+  "baseline_id": "assignment5-2026-12-03-bm25-r3",
+  "captured_at_utc": "2026-12-03T23:00:02.751295+00:00",
   "source": {
-    "commit": "d122faabd5fff25e0a8e33b8df3230089b8934ac",
+    "commit": "ff2d17d16abcf911008efd273a6c77012e490df1",
     "branch_at_capture": "vinayarekha",
     "paths": [
       "app",
@@ -17,12 +17,21 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 166,
-    "sha256": "6227f28fa44376bac55b7f2f600c5e200847648694229d70ecd534b1338356ef",
+    "file_count": 171,
+    "sha256": "f7f0940d4f6046fc61829303d7d9cd25b9a06de3803efb0e5bd7d709ce8af3b0",
     "working_tree_changes": [
-      "data/synthetic/patient1_sources.txt",
-      "data/synthetic/patient2_sources.txt",
-      "tests/eval/eval_cases.json"
+      "app/memory/confirmation.py",
+      "app/memory/records.py",
+      "app/memory/routes.py",
+      "app/memory/visit_prep.py",
+      "ui/pages/visit_prep.py",
+      "app/config.py",
+      "app/jobs/cleanup.py",
+      "app/main.py",
+      "app/models.py",
+      "ui/api_client.py",
+      "ui/components/shell.py",
+      "ui/main.py"
     ]
   },
   "python_major_minor": [
@@ -61,7 +70,9 @@
     "external_timeout_seconds": 5.0,
     "external_total_seconds": 10.0,
     "external_cache_days": 7,
-    "label_section_chars": 1500
+    "label_section_chars": 1500,
+    "memory_preview_seconds": 600,
+    "memory_max_entries": 300
   },
   "selected_prompts": {
     "answer": {
@@ -190,33 +201,15 @@
     "sentence-transformers": null
   },
   "verification": {
-    "date": "2026-12-03",
-    "status": "offline checks passed; live quality not measured",
-    "base_commit": "d122faabd5fff25e0a8e33b8df3230089b8934ac",
-    "working_tree_description": "Task 2 fixture/oracle corrections and test-matrix tooling, uncommitted at verification",
-    "offline_tests": {
-      "passed": 2014,
-      "warnings": 7,
-      "seconds": 38.58,
-      "targeted_checks_passed": 202,
-      "real_model_calls": 0
-    },
-    "lint": "passed: ruff 0.8.4",
-    "format": "passed: 259 files formatted",
-    "baseline_checker": "passed: 166 frozen files and 38 cases",
-    "matrix_checker": "passed: 38 core cases, 34 supplemental scenarios, 4 demographic pairs, 5 required use cases",
-    "open_oracle_reviews": 0,
-    "required_use_cases_awaiting_implementation": [
-      "visit_prep"
-    ],
+    "status": "offline checks passed; live quality and external sessions remain pending",
+    "offline_tests_passed": 2093,
+    "existing_warnings": 7,
+    "duration_seconds": 45.86,
+    "ruff": "lint and format passed (267 files)",
+    "browser": "preview/confirmation, correction, dose and question save, emergency no-write, 375px/1280px; scripted extraction and unavailable model; temporary servers stopped",
     "new_paid_spend_usd": 0,
-    "pre_commit_normalization": "Required final newlines added to the two repaired source fixtures; fingerprint refreshed before final verification.",
-    "final_precommit_tests": {
-      "passed": 2014,
-      "warnings": 7,
-      "seconds": 37.97,
-      "real_model_calls": 0
-    }
+    "reference": "docs/assignment5/visit-preparation.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v1.json"
+  "previous_baseline": "docs/assignment5/baseline-v1.json",
+  "change_note": "Adds deterministic visit preparation and confirmed patient reports. Original Task 2 baseline preserved in baseline-v2.json; 38 benchmark cases and answer prompts unchanged. Commit base aligned to the merged Task 2 commit (#68); its file tree is identical to the tested Task 2 branch base."
 }

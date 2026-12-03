@@ -32,6 +32,7 @@ from ui.pages import (  # noqa: F401  (importing registers the pages)
     schedule,
     summary,
     upload,
+    visit_prep,
 )
 from ui.security import SecurityHeadersMiddleware
 from ui.theme import apply_theme
@@ -152,7 +153,20 @@ async def signed_in(me: Me, token: str | None) -> None:
             True,
         ),
     )
-    actions = (*(owner_actions if is_owner else ()), *READ_ACTIONS)
+    visit_actions = (
+        (
+            "assignment",
+            "Prepare for your visit",
+            "Your reports and questions for your care team",
+            "/visit-prep",
+            False,
+        ),
+    )
+    actions = (
+        *(owner_actions if is_owner else ()),
+        *READ_ACTIONS,
+        *(visit_actions if is_owner else ()),
+    )
     for index, (icon, title, text, target, warm) in enumerate(actions):
         with (
             ui.link(target=target)

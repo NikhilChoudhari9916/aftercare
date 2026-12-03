@@ -52,6 +52,8 @@ SETTING_NAMES = (
     "answer_max_tokens",
     "router_max_tokens",
     "max_question_chars",
+    "memory_preview_seconds",
+    "memory_max_entries",
     "max_answer_words",
     "max_reading_grade",
     "llm_timeout_seconds",
