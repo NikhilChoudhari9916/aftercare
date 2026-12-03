@@ -1,11 +1,13 @@
 # Assignment 5 evaluation baseline
 
-Task 1 freezes the inputs for later evaluation. This records a reproducible starting point;
+Task 1 froze the first evaluation inputs. Task 2 records a revised baseline after document-backed
+fixture/oracle corrections; the first capture remains in `baseline-v1.json`. This is a reproducible starting point;
 it is not a live-model quality result, completed user study or clinical validation.
 
 ## Source and agreed policy
 
-- Source: `9f0eb512587a7fb718969939fd0e700a7871ba98` from main, reviewed 3 December 2026.
+- Current base checkout: `d122faabd5fff25e0a8e33b8df3230089b8934ac`, with the three evaluation-input changes listed in the manifest.
+- Application code remains unchanged from the first source commit `9f0eb51`; the content fingerprint identifies the revised test inputs.
 - Working branch: `vinayarekha`. Application code, prompts and defaults were not changed here.
 - Patient-specific facts must be supported by the patient's uploaded papers. Checked model
   rewording is allowed, but unsupported additions fail evaluation.
@@ -81,7 +83,7 @@ No commit, push, PR or main-branch change is authorized by this document.
 
 ## Task 1 verification
 
-Executed locally on 3 December 2026 with Python 3.12.16 and ruff 0.8.4:
+Historical Task 1 results for the first baseline, executed on 3 December 2026 with Python 3.12.16 and ruff 0.8.4 (not results for revision 2):
 
 - Full offline suite: **1,978 passed**, including 12 new baseline-checker tests; seven existing
   SWIG deprecation warnings; 38.30 seconds. The API key was empty and models/services were fakes.
@@ -102,3 +104,12 @@ python -m tests.eval.run_eval --full-path --dry-run --runs 3 --workers 1 --budge
 Keep `--dry-run`: removing it changes this into a real-model evaluation. This document does not
 approve that run. Existing Assignment 4 results and earlier prompt-log entries remain separate
 historical evidence and are not presented as results for this new baseline.
+
+## Current Task 2 material
+
+- `baseline.json` is revision 2; `baseline-v1.json` preserves the original record byte-for-byte.
+- `oracle-review.md` records the two PDF-backed fixture repairs and the agreed conflict handling.
+- `evaluation-plan.md` and `test-matrix.json` define all five use cases, three scenarios each,
+  the 38-case core benchmark, additional security/source/memory checks and four demographic pairs.
+- Required visit preparation and its logs are not built yet; their acceptance cases remain blocked.
+- Task 2 verification is recorded in `evaluation-plan.md` after the revised checks complete.
