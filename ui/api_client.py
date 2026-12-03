@@ -111,6 +111,17 @@ class Draft(BaseModel):
     items: list[DraftItem]
 
 
+class DeletionOutcome(BaseModel):
+    """What "delete my data" did. Counts and flags only; the UI never shows `file_error`."""
+
+    patient_found: bool
+    rows_deleted: dict[str, int] = {}
+    conversations_forgotten: int = 0
+    files_removed: bool
+    file_error: str | None = None
+    blank_patient_created: bool = False
+
+
 GENERIC_REJECTION = "Something went wrong. Please try again."
 UPLOAD_TIMEOUT_SECONDS = 60.0
 ASK_TIMEOUT_SECONDS = 90.0  # a question may use a few tool calls, one model call each
@@ -486,3 +497,14 @@ class BackendClient:
         if response.status_code != 200:
             raise BackendUnavailable(f"status {response.status_code}")
         return self._parse(Answer, response)
+
+    async def delete_my_data(self, session_token: str | None, patient_id: str) -> DeletionOutcome:
+        """Delete everything held for this patient. Owner only; it cannot be undone (ADR-0062)."""
+        response = await self._send(
+            "DELETE", f"/patients/{patient_id}", session_token, params={"confirm": "true"}
+        )
+        if response.status_code in (400, 403, 404):
+            raise Rejected(_rejection_message(response))
+        if response.status_code != 200:
+            raise BackendUnavailable(f"status {response.status_code}")
+        return self._parse(DeletionOutcome, response)

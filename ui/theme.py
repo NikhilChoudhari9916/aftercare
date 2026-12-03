@@ -143,7 +143,8 @@ h1, h2, h3, p { margin: 0; }
 .ac-nav-links { display: flex; gap: 4px; margin-right: auto; margin-left: 20px; }
 a.ac-nav-link {
   color: var(--muted); padding: 8px 14px; border-radius: 999px; text-decoration: none;
-  font-weight: 600; font-size: 0.95rem; transition: background 0.2s ease, color 0.2s ease;
+  font-weight: 600; font-size: 0.95rem; white-space: nowrap;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 a.ac-nav-link:hover { color: var(--white); background: rgba(255, 255, 255, 0.10); }
 a.ac-nav-link.is-current { color: var(--white); }

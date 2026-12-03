@@ -28,6 +28,7 @@ from ui.pages import (  # noqa: F401  (importing registers the pages)
     access,
     ask,
     confirm,
+    my_data,
     recommendations,
     schedule,
     summary,

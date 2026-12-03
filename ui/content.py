@@ -371,6 +371,47 @@ def helps_with(patients: Sequence) -> list:
     return [patient for patient in patients if patient.role == "AIDE"]
 
 
+# --- "My data": delete everything held for the patient (ADR-0062) ---
+
+SERVER_DOWN = "AfterCare can't reach its server right now. Please try again."
+DELETE_CONFIRM_WORD = "DELETE"
+MY_DATA_TITLE = "My data"
+MY_DATA_INTRO = "This is where you manage the information AfterCare holds about you."
+CHECK_DETAILS_BUTTON = "Check or change your details"
+UPLOAD_NEW_BUTTON = "Upload new papers"
+DELETE_CARD_TITLE = "Delete your data"
+MY_DATA_LEAD = "You can ask AfterCare to delete everything it holds about you, whenever you like."
+MY_DATA_WILL_DELETE = (
+    "The papers you uploaded",
+    "The medicines and details you confirmed",
+    "Your answers, notes and logs",
+    "The search index built from your papers",
+    "Any aide's access and invitations",
+)
+MY_DATA_CANNOT_UNDO = "This cannot be undone. AfterCare cannot get your data back."
+MY_DATA_SIGN_IN_STAYS = "You stay signed in, so you can upload your papers again and start fresh."
+MY_DATA_BUTTON = "Delete my data"
+DELETE_DIALOG_TITLE = "Delete all of your data?"
+DELETE_TYPE_LABEL = f"Type {DELETE_CONFIRM_WORD} to go ahead"
+DELETE_FINAL_BUTTON = "Delete everything"
+DELETE_CANCEL_BUTTON = "Cancel"
+DELETE_WORKING = "Deleting..."
+DELETE_DONE_TITLE = "Your data was deleted"
+DELETE_DONE_BUTTON = "Go to home"
+DELETE_FILES_LEFT = "Some files could not be removed. The team has been told and will remove them."
+
+
+def delete_word_matches(typed: str | None) -> bool:
+    """True when the person typed the confirmation word, in any letter case, spaces ignored."""
+    return (typed or "").strip().upper() == DELETE_CONFIRM_WORD
+
+
+def deleted_message(files_removed: bool) -> str:
+    """What to tell the person after a deletion. Never the raw error: they cannot act on it."""
+    done = "Your papers and records were deleted. You can upload new papers whenever you like."
+    return done if files_removed else f"{done} {DELETE_FILES_LEFT}"
+
+
 def visit_when(when: str, with_whom: str | None) -> str:
     return f"{when}, with {with_whom}" if with_whom else when
 
