@@ -35,7 +35,8 @@ from app.memory.session import Recall
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.care_lead import care_team_lead
 from app.qa.excerpts import Evidence, release_answer, release_excerpts
-from app.qa.grounding import CLARIFY_MEDICINE, SAFE_FOLLOWUPS, check_paper_support
+from app.qa.followups import choose_followups
+from app.qa.grounding import CLARIFY_MEDICINE, check_paper_support
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
 from app.qa.medicine_answers import (
     answer_medicine_list,
@@ -624,8 +625,10 @@ def build_question_graph(deps: QuestionDeps):
             "outcome": "emergency" if said_911 else "answered",
             "reply": TIER1_MESSAGE if said_911 else (listed[0] if listed else excerpt.text),
             "followups": []
-            if said_911 or listed
-            else [q for q in parsed.followups if q in SAFE_FOLLOWUPS][:3],
+            if said_911 or listed or excerpt.blocked
+            else choose_followups(
+                state["question"], tier=state["tier"], focus_medicine=state.get("focus_medicine")
+            ),
             "cited": cited if said_911 else (listed[1] if listed else excerpt.cited),
             "evidence": [] if said_911 or listed else excerpt.evidence,
             "failed_checks": [

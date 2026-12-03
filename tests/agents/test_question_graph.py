@@ -15,6 +15,7 @@ from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.memory.session import Recall, Turn
 from app.prompts import load_prompt
 from app.qa.care_lead import care_team_lead
+from app.qa.followups import ONE_MEDICINE
 from app.qa.grounding import CLARIFY_MEDICINE
 from app.qa.profile_text import render_profile_text
 from app.qa.prompts import load_answer_prompt
@@ -253,7 +254,7 @@ def test_the_agent_uses_a_tool_then_answers_with_a_citation():
     assert result.tool_names == ["search_patient_document"]
     assert [c.id for c in result.citations] == ["D1"]
     assert result.citations[0].label == "From your papers, page 1"
-    assert result.followups == ["What changed?"]
+    assert result.followups == list(ONE_MEDICINE)  # chosen by code, not the model
     assert D1 in result.reply
     assert "Your discharge papers say to take" not in result.reply
     assert "<analysis>" not in result.reply
@@ -574,7 +575,9 @@ def test_generated_followup_buttons_cannot_add_an_unverified_medical_assumption(
     llm = scripted(routes=[route()], replies=[use_tool(), say(answer)])
     result = run_question(make_deps(llm), "What dose of furosemide is listed?")
     assert result.outcome == "answered"
-    assert result.followups == ["What dose is listed?"]
+    # The model's buttons are ignored altogether; code picks from the fixed list.
+    assert "Why does furosemide treat diabetes?" not in result.followups
+    assert result.followups == list(ONE_MEDICINE)
 
 
 def test_a_spent_time_budget_cannot_start_an_additional_paid_paper_review():
