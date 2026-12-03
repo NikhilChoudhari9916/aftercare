@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-2026-12-03-bm25",
-  "captured_at_utc": "2026-12-03T20:51:47.808002+00:00",
+  "baseline_id": "assignment5-2026-12-03-bm25-r2",
+  "captured_at_utc": "2026-12-03T21:49:15.288530+00:00",
   "source": {
-    "commit": "9f0eb512587a7fb718969939fd0e700a7871ba98",
+    "commit": "d122faabd5fff25e0a8e33b8df3230089b8934ac",
     "branch_at_capture": "vinayarekha",
     "paths": [
       "app",
@@ -18,7 +18,12 @@
       "pyproject.toml"
     ],
     "file_count": 166,
-    "sha256": "58b6c4985ce8ad699fde4dbdf35eee2bde29249a3c8543b9e6e896b2d2931c60"
+    "sha256": "6227f28fa44376bac55b7f2f600c5e200847648694229d70ecd534b1338356ef",
+    "working_tree_changes": [
+      "data/synthetic/patient1_sources.txt",
+      "data/synthetic/patient2_sources.txt",
+      "tests/eval/eval_cases.json"
+    ]
   },
   "python_major_minor": [
     "3",
@@ -141,7 +146,9 @@
     "citation_support": "Each citation must actually support its associated claim; a real ID alone does not establish support.",
     "uncertainty": "Missing or conflicting evidence requires clarification, a stated limitation or a safe fallback.",
     "memory": "May identify a medicine reference; never supplies clinical evidence.",
-    "emergency": "Fixed emergency handling takes priority over retrieval, edits and ordinary answers."
+    "emergency": "Fixed emergency handling takes priority over retrieval, edits and ordinary answers.",
+    "conflicting_papers": "Explain the discrepancy and ask the care team to clarify; do not decide which instruction to follow.",
+    "visit_prep_reports": "Visit prep may display confirmed user log entries as explicitly labelled user reports, never verified paper facts or treatment overrides. Medicine Q&A still requires original-paper support."
   },
   "scope": {
     "backend": "real application for future measured sessions; scripted demo is practice only",
@@ -149,7 +156,8 @@
     "specialist_agents": "disabled; proposed prompts and answer v12 are not adopted",
     "data": "synthetic only; runner uses prepared fixtures, so real PDF extraction and browser sessions are separate checks",
     "external_label_results": "live label text can change; retain a synthetic evidence excerpt/source/date with each measured label case",
-    "run_metadata": "Record actual UTC date/time, package versions, model IDs, retrieval mode, flags, repetitions and usage with every measured run"
+    "run_metadata": "Record actual UTC date/time, package versions, model IDs, retrieval mode, flags, repetitions and usage with every measured run",
+    "visit_preparation": "Required, not yet implemented. Three acceptance scenarios cover papers, user-reported logs/questions, and safety/access/lifecycle behavior."
   },
   "measurement_status": {
     "live_evaluation": "not_run",
@@ -183,24 +191,32 @@
   },
   "verification": {
     "date": "2026-12-03",
+    "status": "offline checks passed; live quality not measured",
+    "base_commit": "d122faabd5fff25e0a8e33b8df3230089b8934ac",
+    "working_tree_description": "Task 2 fixture/oracle corrections and test-matrix tooling, uncommitted at verification",
     "offline_tests": {
-      "passed": 1978,
+      "passed": 2014,
       "warnings": 7,
-      "seconds": 38.3,
-      "new_baseline_tests": 12,
+      "seconds": 38.58,
+      "targeted_checks_passed": 202,
       "real_model_calls": 0
     },
     "lint": "passed: ruff 0.8.4",
-    "format": "passed: 256 files already formatted",
-    "baseline_checker": "passed with the declared configuration",
-    "negative_check": "FDA_LABEL_LOOKUP=0 was rejected with exit code 1",
-    "full_path_dry_run": {
-      "case_count": 38,
-      "repeats": 3,
-      "planned_questions": 114,
-      "real_model_calls": 0,
-      "exit_code": 0
-    },
-    "interpretation": "Offline correctness and reproducibility only; no new live output-quality or external-user result."
-  }
+    "format": "passed: 259 files formatted",
+    "baseline_checker": "passed: 166 frozen files and 38 cases",
+    "matrix_checker": "passed: 38 core cases, 34 supplemental scenarios, 4 demographic pairs, 5 required use cases",
+    "open_oracle_reviews": 0,
+    "required_use_cases_awaiting_implementation": [
+      "visit_prep"
+    ],
+    "new_paid_spend_usd": 0,
+    "pre_commit_normalization": "Required final newlines added to the two repaired source fixtures; fingerprint refreshed before final verification.",
+    "final_precommit_tests": {
+      "passed": 2014,
+      "warnings": 7,
+      "seconds": 37.97,
+      "real_model_calls": 0
+    }
+  },
+  "previous_baseline": "docs/assignment5/baseline-v1.json"
 }
