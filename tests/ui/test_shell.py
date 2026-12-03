@@ -22,6 +22,7 @@ def test_a_patient_gets_every_page():
         "Schedule",
         "Recommendations",
         "Ask",
+        "Visit prep",
         "People",
     ]
     assert [target for _, target in _links(person("OWNER"))] == [
@@ -32,6 +33,7 @@ def test_a_patient_gets_every_page():
         "/schedule",
         "/recommendations",
         "/ask",
+        "/visit-prep",
         "/access",
     ]
 

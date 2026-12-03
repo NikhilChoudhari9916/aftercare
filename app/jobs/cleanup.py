@@ -36,8 +36,10 @@ from app.models import (
     Job,
     LLMUsage,
     MedicinePlan,
+    MemoryConfirmation,
     Patient,
     PatientAccess,
+    PatientMemoryEntry,
     PossibleMissedLine,
     ProfileChange,
     ProfileItem,
@@ -56,6 +58,8 @@ logger = logging.getLogger(__name__)
 # keys (enforced by SQLite) are never broken half-way. tests/jobs/test_cleanup.py fails if a new
 # table with a `patient_id` is added to the models and not listed here.
 PATIENT_TABLES: tuple[type[SQLModel], ...] = (
+    MemoryConfirmation,  # used preview IDs; never health text
+    PatientMemoryEntry,  # -> profileversion; contains confirmed patient reports
     MedicinePlan,  # -> profileitem
     VisitPlan,  # -> profileitem
     ProfileChange,  # -> profileversion

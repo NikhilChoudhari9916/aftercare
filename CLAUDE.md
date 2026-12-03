@@ -1,3 +1,16 @@
+**Visit preparation implementation (2026-12-03, existing ADR-0029/0030/0031/0060/0062):**
+`/visit-prep` is an owner-only screen with exact original-page visit quotations and separately
+labelled confirmed patient reports. `PatientMemoryEntry` stores symptom, taken/missed-dose and
+saved-question records, bound to a confirmed profile version. They never enter search, model answer
+evidence, the medicine profile or reminder calculations. `/memory/preview` runs the existing safety
+gate; a short-lived signed token binds confirmation to the exact entry, owner and version. Nothing
+is persisted until a separate confirmation. Corrections require a fresh preview. Old-version
+reports remain in history but are excluded from current visit prep. Individual/all-report deletion
+and existing patient deletion/expiry include these records. Short-lived `MemoryConfirmation` IDs
+prevent used previews restoring reports after deletion or correction; they contain no report text. Aides cannot access them. Synthetic
+data only: field encryption and deployment security are not established by this feature. No new
+model prompt or dependency. Implementation/tests: `docs/assignment5/visit-preparation.md`.
+
 # AfterCare: project context for Claude Code
 
 **Current answer policy (ADR-0059, user-directed 2026-11-30; it replaces the release rule of ADR-0046):**

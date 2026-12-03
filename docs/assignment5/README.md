@@ -1,3 +1,8 @@
+**Current implementation update:** Visit preparation and confirmed symptom/dose/question reports
+are now implemented. The active baseline is revision 3; `baseline-v2.json` preserves Task 2's
+pre-feature record. See [visit preparation](visit-preparation.md) for the implementation, tests and
+limits. Historical Task 1/2 statements below describe their original snapshots.
+
 # Assignment 5 evaluation baseline
 
 Task 1 froze the first evaluation inputs. Task 2 records a revised baseline after document-backed

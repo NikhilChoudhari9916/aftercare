@@ -74,6 +74,7 @@ def test_evidence_cannot_point_outside_the_repository():
 
 def test_an_unbuilt_required_use_case_cannot_be_presented_as_executable(data):
     case = next(c for c in data["supplemental_cases"] if c["id"] == "VP-01")
+    case["availability"] = "not_implemented"
     case["mode"] = "browser"
 
     assert any("blocked until built" in issue for issue in problems(data))
@@ -131,7 +132,7 @@ def test_every_required_use_case_has_three_defined_inputs(data):
     assert len(matrix.use_cases) == 5
     assert all(len(set(case.case_ids)) >= 3 for case in matrix.use_cases)
     visit = next(case for case in matrix.use_cases if case.id == "visit_prep")
-    assert visit.readiness == "implementation_required"
+    assert visit.readiness == "available"
 
 
 def test_a_required_use_case_cannot_be_omitted(data):
@@ -140,6 +141,9 @@ def test_a_required_use_case_cannot_be_omitted(data):
 
 
 def test_unbuilt_visit_preparation_cannot_be_reported_as_available(data):
+    next(case for case in data["supplemental_cases"] if case["id"] == "VP-01")["availability"] = (
+        "not_implemented"
+    )
     next(case for case in data["use_cases"] if case["id"] == "visit_prep")["readiness"] = (
         "available"
     )

@@ -235,6 +235,57 @@ def _rejection_message(response: httpx.Response) -> str:
     return detail if isinstance(detail, str) else GENERIC_REJECTION
 
 
+class MemoryEntry(BaseModel):
+    id: str
+    profile_version_id: str
+    kind: str
+    occurred_at: str
+    text: str
+    medicine_item_id: str | None
+    medicine_name: str | None
+    dose_status: str | None
+    safety_tier: int
+    confirmed_at: str
+    updated_at: str
+    provenance: str
+
+
+class EntryPreview(BaseModel):
+    entry: dict[str, Any]
+    medicine_name: str | None
+    tier: int
+    message: str
+    preview_token: str
+
+
+class PaperVisit(BaseModel):
+    item_id: str
+    text: str
+    page: int
+
+
+class ChosenVisit(BaseModel):
+    item_id: str
+    choice: dict[str, Any]
+    provenance: str
+
+
+class MedicineOption(BaseModel):
+    item_id: str
+    name: str
+
+
+class VisitPrep(BaseModel):
+    profile_version_id: str
+    paper_visits: list[PaperVisit]
+    visit_choices: list[ChosenVisit]
+    symptoms: list[MemoryEntry]
+    doses: list[MemoryEntry]
+    questions: list[MemoryEntry]
+    medicines: list[MedicineOption]
+    review_notices: list[str]
+
+
 class BackendClient:
     """The only place in ui/ that talks to the backend (ADR-0003, ADR-0033)."""
 
@@ -486,3 +537,46 @@ class BackendClient:
         if response.status_code != 200:
             raise BackendUnavailable(f"status {response.status_code}")
         return self._parse(Answer, response)
+
+    async def get_visit_prep(self, session_token: str | None, patient_id: str) -> VisitPrep | None:
+        return await self._get_confirmed(
+            VisitPrep, session_token, f"/patients/{patient_id}/visit-prep"
+        )
+
+    async def get_memory(self, session_token: str | None, patient_id: str) -> list[MemoryEntry]:
+        response = await self._change(
+            "GET", f"/patients/{patient_id}/memory", session_token, (200,)
+        )
+        try:
+            return [MemoryEntry.model_validate(entry) for entry in response.json()]
+        except (ValueError, TypeError) as error:
+            raise BackendUnavailable("unreadable reports") from error
+
+    async def preview_memory(
+        self, session_token: str | None, patient_id: str, entry: dict[str, Any]
+    ) -> EntryPreview:
+        response = await self._change(
+            "POST",
+            f"/patients/{patient_id}/memory/preview",
+            session_token,
+            (200,),
+            json=entry,
+            timeout=ASK_TIMEOUT_SECONDS,
+        )
+        return self._parse(EntryPreview, response)
+
+    async def save_memory(
+        self, session_token: str | None, patient_id: str, section: str, entry: dict[str, Any]
+    ) -> MemoryEntry:
+        if section not in ("symptoms", "doses", "questions"):
+            raise ValueError("Unknown report category")
+        response = await self._change(
+            "POST", f"/patients/{patient_id}/{section}", session_token, (201,), json=entry
+        )
+        return self._parse(MemoryEntry, response)
+
+    async def delete_memory(
+        self, session_token: str | None, patient_id: str, entry_id: str | None = None
+    ) -> None:
+        path = f"/patients/{patient_id}/memory" + (f"/{entry_id}" if entry_id else "")
+        await self._change("DELETE", path, session_token, (204,), params={"confirm": "true"})

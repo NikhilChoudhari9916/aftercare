@@ -101,6 +101,8 @@ class Settings(BaseModel):
     reminder_time_prompt_version: str = "v1"  # prompts/reminder_time_system_prompt_{v}.txt
     reminder_time_max_tokens: int = 60
     reminder_time_max_chars: int = 200
+    memory_preview_seconds: int = Field(default=600, ge=30, le=3600)
+    memory_max_entries: int = Field(default=300, ge=1, le=3000)
     max_question_chars: int = 500
     session_memory_turns: int = 10  # CLAUDE.md section 9: the last 10 turns
     classifier_runs: int = 3  # ADR-0005: run the safety classifier 3 times, take the most severe

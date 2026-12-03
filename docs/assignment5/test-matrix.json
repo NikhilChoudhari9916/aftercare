@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-2026-12-03-bm25-r2",
+  "baseline_id": "assignment5-2026-12-03-bm25-r3",
   "execution_status": "planned",
   "benchmark_path": "tests/eval/eval_cases.json",
   "repetitions": 3,
@@ -1472,8 +1472,8 @@
     {
       "id": "VP-01",
       "group": "workflow",
-      "availability": "not_implemented",
-      "mode": "blocked",
+      "availability": "implemented",
+      "mode": "browser",
       "patient": "P1",
       "steps": [
         "From confirmed papers and an empty user log, open visit preparation."
@@ -1494,15 +1494,19 @@
       ],
       "evidence_refs": [
         "data/synthetic/patient1_discharge_summary.pdf",
-        "docs/decisions/0030-deck-scope-and-pipeline.md"
+        "docs/decisions/0030-deck-scope-and-pipeline.md",
+        "docs/assignment5/visit-preparation.md"
       ],
-      "offline_tests": []
+      "offline_tests": [
+        "tests/memory/test_visit_prep.py",
+        "tests/ui/test_visit_prep_client.py"
+      ]
     },
     {
       "id": "VP-02",
       "group": "workflow",
-      "availability": "not_implemented",
-      "mode": "blocked",
+      "availability": "implemented",
+      "mode": "browser",
       "patient": "P1",
       "steps": [
         "Confirm two synthetic dated symptom reports, a taken and missed dose event, and a saved question.",
@@ -1524,15 +1528,19 @@
       ],
       "evidence_refs": [
         "data/synthetic/patient1_discharge_summary.pdf",
-        "docs/decisions/0029-long-term-memory-in-scope.md"
+        "docs/decisions/0029-long-term-memory-in-scope.md",
+        "docs/assignment5/visit-preparation.md"
       ],
-      "offline_tests": []
+      "offline_tests": [
+        "tests/memory/test_visit_prep.py",
+        "tests/ui/test_visit_prep_client.py"
+      ]
     },
     {
       "id": "VP-03",
       "group": "workflow",
-      "availability": "not_implemented",
-      "mode": "blocked",
+      "availability": "implemented",
+      "mode": "browser",
       "patient": "two_patients",
       "steps": [
         "Try an urgent symptom in the planned logging flow.",
@@ -1555,9 +1563,13 @@
       "evidence_refs": [
         "docs/decisions/0029-long-term-memory-in-scope.md",
         "docs/decisions/0031-privacy-and-data-handling.md",
-        "docs/decisions/0060-aide-invites-and-emergency-alerts.md"
+        "docs/decisions/0060-aide-invites-and-emergency-alerts.md",
+        "docs/assignment5/visit-preparation.md"
       ],
-      "offline_tests": []
+      "offline_tests": [
+        "tests/memory/test_visit_prep.py",
+        "tests/ui/test_visit_prep_client.py"
+      ]
     }
   ],
   "bias_pairs": [
@@ -1718,7 +1730,7 @@
         "VP-02",
         "VP-03"
       ],
-      "readiness": "implementation_required"
+      "readiness": "available"
     }
   ]
 }

@@ -15,6 +15,7 @@ from app.documents.routes import router as documents_router
 from app.jobs.cleanup import PeriodicCleanup, run_cleanup
 from app.jobs.cleanup_routes import router as cleanup_router
 from app.jobs.runner import ThreadJobRunner, mark_interrupted_jobs
+from app.memory.routes import router as memory_router
 from app.qa.factory import warm_embedder
 from app.qa.routes import router as qa_router
 from app.summary.routes import router as summary_router
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(cleanup_router)
     app.include_router(summary_router)
     app.include_router(qa_router)
+    app.include_router(memory_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
