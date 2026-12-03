@@ -27,8 +27,8 @@ EXPECTED_TIER = {
 IDS = [case["id"] for case in CASES]
 
 
-def test_the_eval_file_still_has_all_35_cases_and_a_known_action_for_each():
-    assert len(CASES) == 35
+def test_the_eval_file_still_has_all_38_cases_and_a_known_action_for_each():
+    assert len(CASES) == 38
     assert {case["expected_action"] for case in CASES} == set(EXPECTED_TIER)
 
 

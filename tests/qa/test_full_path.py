@@ -193,7 +193,7 @@ def test_the_dry_run_report_covers_every_case_and_calls_no_model():
 
     report = dry_run_report(cases, SETTINGS, runs=3, version="v7", claims=False)
 
-    assert "35 cases x 3 runs = 105 questions" in report
+    assert "38 cases x 3 runs = 114 questions" in report
     assert all(c["id"] in report for c in cases)
     assert "P1-U1" in report and "P1-U2" in report
 
