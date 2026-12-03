@@ -12,6 +12,7 @@ from app.config import get_settings
 from app.llm import LLMResponse, ToolCall
 from app.memory.session import get_session_memory
 from app.models import Chunk, PatientAccess, QALog, Role, User
+from app.qa.followups import ONE_MEDICINE
 from app.qa.retriever import Retriever
 from app.qa.routes import ToolClients, get_question_llm, get_retriever, get_tool_clients
 from app.safety.messages import TIER1_MESSAGE
@@ -113,7 +114,7 @@ def test_a_cited_answer_comes_back_with_its_source_and_a_log_row_without_text(
     assert body["outcome"] == "answered" and body["tier"] == 3
     assert [c["id"] for c in body["citations"]] == [ref]
     assert body["citations"][0]["label"].startswith("From your papers, page")
-    assert body["followups"] == ["What changed?"]
+    assert body["followups"] == list(ONE_MEDICINE)  # chosen by code
     assert "<analysis>" not in body["answer"]
 
     row = db.exec(select(QALog)).one()
