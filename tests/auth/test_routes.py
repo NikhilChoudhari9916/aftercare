@@ -147,7 +147,9 @@ def test_login_says_so_when_google_sign_in_is_not_configured(
     make_app: Callable[[Settings], FastAPI],
 ):
     client = TestClient(make_app(make_settings(google_client_id="")), follow_redirects=False)
-    assert client.get("/auth/login").status_code == 503
+    response = client.get("/auth/login")
+    assert response.status_code == 303
+    assert response.headers["location"] == f"{UI_URL}/?error=google_not_configured"
 
 
 def test_a_safe_next_path_is_kept(client: TestClient, provider: FakeProvider):

@@ -41,6 +41,7 @@ def me_with(*roles: str) -> Me:
 def test_known_error_codes_get_a_friendly_sentence():
     assert "couldn't sign you in" in error_message("sign_in_failed")
     assert "isn't verified" in error_message("email_not_verified")
+    assert "isn't set up" in error_message("google_not_configured")
 
 
 @pytest.mark.parametrize("code", [None, ""])
