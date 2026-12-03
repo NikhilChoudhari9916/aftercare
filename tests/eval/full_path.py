@@ -27,7 +27,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.agents.question_graph import (
-    MEDICATION_TOOLS,
+    ALL_AGENT_TOOLS,
     QuestionDeps,
     QuestionResult,
     run_question,
@@ -52,7 +52,7 @@ from app.prompts import load_prompt
 from app.qa.answer_text import plain_text
 from app.qa.factory import build_retriever
 from app.qa.profile_text import render_profile_text
-from app.qa.prompts import load_answer_prompt
+from app.qa.prompts import load_answer_prompt, specialist_templates
 from app.qa.retriever import Retriever
 from app.qa.validators import _names_care_team
 from app.safety.context import safety_context
@@ -249,7 +249,7 @@ def _deps(
         profile_text=render_profile_text(profile),
         answer_template=load_answer_prompt(settings.answer_prompt_version),
         router_prompt=load_prompt(f"router_system_prompt_{settings.router_prompt_version}.txt"),
-        registry=default_registry().only(MEDICATION_TOOLS),
+        registry=default_registry().only(ALL_AGENT_TOOLS),
         tools=ToolContext(
             db=db,
             patient_id=patient_id,
@@ -259,6 +259,7 @@ def _deps(
         ),
         gate=gate,
         recall=Recall(),  # every question is asked fresh, as in the prompt-only eval
+        **specialist_templates(settings),
     )
 
 

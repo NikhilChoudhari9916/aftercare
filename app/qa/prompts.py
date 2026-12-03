@@ -1,21 +1,36 @@
 import re
 
-from app.config import PROMPTS_DIR
+from app.config import PROMPTS_DIR, Settings
 
 PLACEHOLDERS = ("patient_profile", "retrieved_sources", "user_question")
 _PLACEHOLDER = re.compile(r"\{(" + "|".join(PLACEHOLDERS) + r")\}")
 _VERSION = re.compile(r"v\d+")
 
 
-def load_answer_prompt(version: str) -> str:
-    """The answer prompt template for one version, such as "v7". Prompts are files, never code."""
+def load_answer_prompt(version: str, agent: str = "answer") -> str:
+    """An agent's prompt template for one version, such as "v7". Prompts are files, never code.
+
+    `agent` picks the file: "answer" (the medication agent), "summary" or "schedule" (ADR-0063).
+    """
     if not _VERSION.fullmatch(version):
         raise ValueError("A prompt version looks like v7")
-    text = (PROMPTS_DIR / f"answer_agent_system_prompt_{version}.txt").read_text(encoding="utf-8")
+    if agent not in ("answer", "summary", "schedule"):
+        raise ValueError("Unknown agent prompt")
+    text = (PROMPTS_DIR / f"{agent}_agent_system_prompt_{version}.txt").read_text(encoding="utf-8")
     missing = [name for name in PLACEHOLDERS if "{" + name + "}" not in text]
     if missing:
         raise ValueError(f"The prompt is missing its placeholders: {', '.join(missing)}")
     return text
+
+
+def specialist_templates(settings: Settings) -> dict[str, str]:
+    """The summary and schedule agents' prompts, loaded only when those agents are on."""
+    if not settings.specialist_agents:
+        return {}
+    return {
+        "summary_template": load_answer_prompt(settings.summary_prompt_version, "summary"),
+        "schedule_template": load_answer_prompt(settings.schedule_prompt_version, "schedule"),
+    }
 
 
 def fill_prompt(

@@ -342,7 +342,7 @@ class QALog(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
     tier: int  # 1, 2 or 3, from the safety gate
     decided_by: str  # rules, classifier or nothing_to_check
-    task: str  # MEDICINE, SCHEDULE, OUT_OF_SCOPE, or NONE when the gate stopped it
+    task: str  # MEDICINE, SCHEDULE, SUMMARY, OUT_OF_SCOPE, or NONE when the gate stopped it
     outcome: str  # emergency, answered, redirect, out_of_scope or fallback
     cited_ids: str = "[]"  # JSON list such as ["D1", "L1"]
     tool_names: str = "[]"  # JSON list of tool names, in the order they were called
