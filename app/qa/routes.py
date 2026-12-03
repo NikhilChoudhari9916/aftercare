@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.question_graph import (
-    MEDICATION_TOOLS,
+    ALL_AGENT_TOOLS,
     Citation,
     QuestionDeps,
     QuestionResult,
@@ -42,7 +42,7 @@ from app.qa.answer_text import plain_text
 from app.qa.excerpts import Evidence
 from app.qa.factory import build_openfda_client, build_retriever
 from app.qa.profile_text import render_profile_text
-from app.qa.prompts import load_answer_prompt
+from app.qa.prompts import load_answer_prompt, specialist_templates
 from app.qa.retriever import Retriever
 from app.safety.context import PatientSafetyContext, safety_context
 from app.safety.gate import run_gate
@@ -272,7 +272,7 @@ def ask(
             profile_text=render_profile_text(profile),
             answer_template=load_answer_prompt(settings.answer_prompt_version),
             router_prompt=load_prompt(f"router_system_prompt_{settings.router_prompt_version}.txt"),
-            registry=default_registry().only(MEDICATION_TOOLS),
+            registry=default_registry().only(ALL_AGENT_TOOLS),
             tools=ToolContext(
                 db=db,
                 patient_id=patient_id,  # fixed by the server: the model cannot ask for anyone else
@@ -282,6 +282,7 @@ def ask(
             ),
             gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
             recall=memory.recall(session_key, patient_id),
+            **specialist_templates(settings),
         )
     except Exception:
         # A missing or broken prompt, or a profile that cannot be turned into text, must not

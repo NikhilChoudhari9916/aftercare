@@ -83,6 +83,12 @@ class Settings(BaseModel):
     # the agent's 30. A call that would run past it is cut short, and no new one starts.
     question_deadline_seconds: float = 40.0
     router_prompt_version: str = "v1"  # prompts/router_system_prompt_{version}.txt
+    # The summary and schedule agents (ADR-0063). Off until their prompts have had the real-model
+    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v2 (v2 adds the SUMMARY
+    # route). Off, a schedule question gets the fixed Schedule-page reply, as before.
+    specialist_agents: bool = False
+    summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
+    schedule_prompt_version: str = "v1"  # prompts/schedule_agent_system_prompt_{version}.txt
     # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049),
     # v3 adds allergies, pending results and alerts (ADR-0050). v3 became the default after three
     # real-model runs on the four test PDFs (prompts/PROMPT_LOG.md).

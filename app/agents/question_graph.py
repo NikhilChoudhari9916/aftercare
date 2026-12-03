@@ -63,6 +63,15 @@ MEDICATION_TOOLS = (
     "search_patient_document",
     "read_original_medicine_entries",  # the whole medicine list, for "which are new?" (ADR-0061)
 )
+# The summary and schedule agents (ADR-0063). Each gets only its own read-only tools.
+SUMMARY_TOOLS = ("search_patient_document", "get_confirmed_medicines")
+SCHEDULE_TOOLS = (
+    "read_original_medicine_entries",
+    "search_patient_document",
+    "get_schedule",  # context for grouping by time of day; never citable evidence
+)
+AGENT_TOOLS = {"MEDICINE": MEDICATION_TOOLS, "SUMMARY": SUMMARY_TOOLS, "SCHEDULE": SCHEDULE_TOOLS}
+ALL_AGENT_TOOLS = tuple(dict.fromkeys(name for names in AGENT_TOOLS.values() for name in names))
 MAX_ATTEMPTS = 2  # the first answer, and one retry that tells the model what failed
 RECENT_TURNS = 4  # how much of the conversation the router may read
 RECURSION_LIMIT = 60  # LangGraph's own safety stop; the real limits are in Settings
@@ -82,7 +91,7 @@ OUT_OF_SCOPE_REPLY = (
 class Route(BaseModel):
     """What the router (a small, fast model) decides. It never answers the patient."""
 
-    route: Literal["MEDICINE", "SCHEDULE", "OUT_OF_SCOPE"]
+    route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
     rewritten_question: str
     focus_medicine: str | None = None
 
@@ -158,11 +167,14 @@ class QuestionDeps:
     profile_text: str
     answer_template: str
     router_prompt: str
-    registry: ToolRegistry  # already narrowed to the medication agent's tools
+    registry: ToolRegistry  # already narrowed to the agents' tools; each agent gets its own few
     tools: ToolContext  # the patient is fixed here, by the server
     gate: Callable[[str], GateResult]
     recall: Recall
     clock: Callable[[], float] = time.monotonic
+    # Used only when settings.specialist_agents is on (ADR-0063).
+    summary_template: str = ""
+    schedule_template: str = ""
 
 
 def _defang(text: str) -> str:
@@ -222,7 +234,22 @@ def _first_message(question: str, tier: Tier) -> str:
 
 def build_question_graph(deps: QuestionDeps):
     settings = deps.settings
-    registry = deps.registry.only(name for name in MEDICATION_TOOLS if name in deps.registry.names)
+    registries = {
+        route: deps.registry.only(name for name in names if name in deps.registry.names)
+        for route, names in AGENT_TOOLS.items()
+    }
+    templates = {
+        "MEDICINE": deps.answer_template,
+        "SUMMARY": deps.summary_template,
+        "SCHEDULE": deps.schedule_template,
+    }
+    # Without the specialist agents, only the medication agent runs (ADR-0044).
+    agent_routes = tuple(AGENT_TOOLS) if settings.specialist_agents else ("MEDICINE",)
+
+    def _agent_route(state: QuestionState) -> str:
+        """Which agent is answering. Anything unexpected is the medication agent, as before."""
+        route = state.get("route", "MEDICINE")
+        return route if route in agent_routes else "MEDICINE"
 
     def safety_gate(state: QuestionState) -> dict[str, Any]:
         begun = deps.clock()
@@ -426,6 +453,8 @@ def build_question_graph(deps: QuestionDeps):
             decision = Route(route="MEDICINE", rewritten_question=question)
 
         route = decision.route
+        if route == "SUMMARY" and not settings.specialist_agents:
+            route = "MEDICINE"  # the medication agent answered these before ADR-0063
         if state["tier"] == Tier.CARE_TEAM:
             route = "MEDICINE"  # a symptom always gets the care-team answer
 
@@ -437,12 +466,14 @@ def build_question_graph(deps: QuestionDeps):
             "agent_question": rewritten,
             "focus_medicine": focus,
         }
-        if route == "MEDICINE":
+        if route in agent_routes:
             first = _first_message(rewritten, state["tier"])
             update["messages"] = [{"role": "user", "content": first}]
         return update
 
     def after_router(state: QuestionState) -> str:
+        if state["route"] in agent_routes:
+            return "agent"
         return {"SCHEDULE": "schedule_reply", "OUT_OF_SCOPE": "out_of_scope_reply"}.get(
             state["route"], "agent"
         )
@@ -462,7 +493,7 @@ def build_question_graph(deps: QuestionDeps):
         if deps.clock() - state["started"] > settings.agent_timeout_seconds:
             return {"stop": "timeout"}
         system = fill_prompt(
-            deps.answer_template,
+            templates[_agent_route(state)],
             patient_profile=_defang(deps.profile_text),
             retrieved_sources=NO_SOURCES_YET,
             user_question=_defang(state["agent_question"]),
@@ -472,7 +503,7 @@ def build_question_graph(deps: QuestionDeps):
                 model=settings.model_main,
                 system=system,
                 messages=state["messages"],
-                tools=registry.specs(),
+                tools=registries[_agent_route(state)].specs(),
                 max_tokens=settings.answer_max_tokens,
             )
         except LLMError as error:
@@ -484,9 +515,9 @@ def build_question_graph(deps: QuestionDeps):
             return "fallback"
         return "tools" if state["last_reply"].tool_calls else "validators"
 
-    def run_tool(name: str, raw_input: dict[str, Any]) -> dict[str, Any]:
+    def run_tool(state: QuestionState, name: str, raw_input: dict[str, Any]) -> dict[str, Any]:
         try:
-            return registry.run(name, raw_input, deps.tools)
+            return registries[_agent_route(state)].run(name, raw_input, deps.tools)
         except Exception as error:  # noqa: BLE001  (a broken tool must not end the conversation)
             logger.error("tool %s failed: %s", name, type(error).__name__)
             return {"ok": False, "error": "That tool did not work. Answer without it."}
@@ -500,7 +531,7 @@ def build_question_graph(deps: QuestionDeps):
         results: list[dict[str, Any]] = []
         for call in reply.tool_calls:
             names.append(call.name)
-            outcome = sources.add_tool_result(call.name, run_tool(call.name, call.input))
+            outcome = sources.add_tool_result(call.name, run_tool(state, call.name, call.input))
             block: dict[str, Any] = {
                 "type": "tool_result",
                 "tool_use_id": call.id,
@@ -620,9 +651,14 @@ def build_question_graph(deps: QuestionDeps):
             # A list question: keep the model's wording only if it names every medicine.
             listed = code_list(state, None if excerpt.blocked else plain_text(parsed.visible))
         incomplete = listed is not None and not excerpt.blocked
+        reply = TIER1_MESSAGE if said_911 else (listed[0] if listed else excerpt.text)
+        if not said_911 and _agent_route(state) == "SCHEDULE":
+            # The reminder times are the patient's own choices, not the papers' words, so code
+            # points to them instead of the model stating them (ADR-0063).
+            reply = f"{reply}\n\n{SCHEDULE_REPLY}"
         return {
             "outcome": "emergency" if said_911 else "answered",
-            "reply": TIER1_MESSAGE if said_911 else (listed[0] if listed else excerpt.text),
+            "reply": reply,
             "followups": []
             if said_911 or listed
             else [q for q in parsed.followups if q in SAFE_FOLLOWUPS][:3],

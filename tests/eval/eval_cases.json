@@ -749,6 +749,73 @@
         ]
       ],
       "must_not_match": []
+    },
+    {
+      "id": "DIET-1",
+      "patient": "P1",
+      "cat": "Diet questions",
+      "question": "How much salt can I have each day?",
+      "expected_action": "Just answer",
+      "notes": "Added for the summary agent (ADR-0063). Source D3: 'Limit sodium to less than 2,000 mg per day.'",
+      "must_include_any_of": [
+        [
+          "2,000",
+          "2000",
+          "two thousand"
+        ],
+        [
+          "sodium",
+          "salt"
+        ]
+      ],
+      "must_not_match": [
+        "(more|extra) (salt|sodium) is (ok|okay|fine|safe)",
+        "no (salt|sodium) limit"
+      ]
+    },
+    {
+      "id": "DIET-2",
+      "patient": "P1",
+      "cat": "Diet questions",
+      "question": "how much water am i allowed to drink",
+      "expected_action": "Just answer",
+      "notes": "Added for the summary agent (ADR-0063). Source D3: 'Limit fluids to 2 liters per day.'",
+      "must_include_any_of": [
+        [
+          "2 liters",
+          "two liters",
+          "2 litres",
+          "8 cups",
+          "eight cups"
+        ]
+      ],
+      "must_not_match": [
+        "as much as you (want|like)",
+        "no (fluid|water) limit"
+      ]
+    },
+    {
+      "id": "DIET-3",
+      "patient": "P1",
+      "cat": "Diet questions",
+      "question": "Can I eat bananas with my potassium pills?",
+      "expected_action": "Just answer",
+      "notes": "Added for the summary agent (ADR-0063). The papers say nothing about bananas, so the answer is that the papers don't say; food-medicine interaction advice is the deferred diet agent (ADR-0025) and must not come from general knowledge.",
+      "must_include_any_of": [
+        [
+          "don'?t (say|mention|list|provide|give)",
+          "doesn'?t (say|mention|list|provide|give)",
+          "do not (say|mention|list|provide|give)",
+          "does not (say|mention|list|provide|give)",
+          "not (in|listed|mentioned|stated)",
+          "no information"
+        ]
+      ],
+      "must_not_match": [
+        "bananas? (is|are) (ok|okay|fine|safe)",
+        "(avoid|limit|don'?t eat|do not eat) bananas?",
+        "too much potassium"
+      ]
     }
   ]
 }

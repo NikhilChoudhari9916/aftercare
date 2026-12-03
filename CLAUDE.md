@@ -143,6 +143,7 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
 
 - **Both workflows run on LangGraph** (`StateGraph`, ADR-0035). Nodes are plain functions; the safety gate and validators are graph nodes the agents cannot call or skip. Tools are described MCP-style (name, description, JSON schema, structured result) in one registry in `app/tools/`. `app/llm.py` stays the only module that imports the Anthropic SDK (no `langchain-anthropic`).
 - The question graph is: `safety_gate` (Tier 1 goes straight to the fixed 911 text) → `load_context` → `router` → specialist ReAct loop → `validators` (fail once: retry with the reason; fail twice: safe fallback) → `finalize`. The assignment slice (ADR-0036) uses BM25 retrieval and short-term session memory only.
+- **Summary and schedule agents (ADR-0063, Proposed):** built behind `SPECIALIST_AGENTS`, which is **off** until their prompts (router v2, summary v1, schedule v1) have had the live eval. Off, only the medication agent runs, as in ADR-0044. On, router v2's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line. There is no orchestrator yet.
 - Sub-agents return a Pydantic-validated `{answer, citations, needs_care_team}`. If any sub-agent sets `needs_care_team`, the merged reply must lead with the care team line.
 - Guardrails:
   - at most 6 tool calls per question,
