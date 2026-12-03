@@ -130,7 +130,12 @@ def test_a_summary_question_goes_to_the_summary_agent_with_its_own_prompt_and_to
     assert result.outcome == "answered"
     assert D4 in result.reply
     assert [c.id for c in result.citations] == ["D4"]
-    assert result.followups == ["What follow-up visits are listed?"]
+    # Code picks the buttons and ignores the model's <followups> block (#65).
+    assert result.followups == [
+        "What changed?",
+        "Which medicine was stopped?",
+        "What follow-up visits are listed?",
+    ]
     assert agent_calls(llm)[0]["system"].startswith("You are AfterCare's summary agent.")
     assert sorted(offered_tools(llm)) == sorted(SUMMARY_TOOLS)
 
