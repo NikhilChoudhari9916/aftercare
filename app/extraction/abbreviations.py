@@ -1,6 +1,6 @@
 import re
 
-from app.extraction.schema import ExtractedProfile
+from app.extraction.schema import ExtractedProfile, MedStatus
 
 # Case-sensitive on purpose: these are written in capitals on prescriptions.
 ABBREVIATIONS = {
@@ -30,6 +30,10 @@ def normalize_profile(profile: ExtractedProfile) -> ExtractedProfile:
     medicines = [
         medicine.model_copy(
             update={
+                "status": MedStatus.AS_NEEDED
+                if medicine.as_needed
+                and medicine.status not in {MedStatus.STOPPED, MedStatus.PAUSED}
+                else medicine.status,
                 "frequency": expand_abbreviations(medicine.frequency)
                 if medicine.frequency
                 else None,

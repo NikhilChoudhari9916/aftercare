@@ -1,41 +1,39 @@
-# My final checks — 3 December 2026
+# My final checks
 
-I ran these checks on the local `vinayarekha` changes before committing, based on commit `7071f0a88a74c1af66fd6ac997e678b81241466e`. I made no changes to main. At my final check, no app servers were listening on ports 8000, 8080, 8001 or 8081.
+I checked the follow-up changes against the recorded source and configuration. These results replace the earlier open over-escalation comparison for the tested inputs; the earlier raw results are still kept.
 
 | What I checked | Result |
 |---|---|
-| Full offline test suite, with an empty API key | **2,120 passed** in 46.46 seconds; seven existing SWIG warnings |
-| Security tests | **620 passed** in 22.65 seconds; seven existing warnings. These are included in the 2,120 total. |
-| Ruff 0.8.4 code and formatting checks | Passed; 274 Python files checked for formatting |
-| Ruff security checks for app/ui/scripts | Passed |
-| Basic credential scan | I found no matching provider keys, GitHub tokens or private keys in 475 tracked/new nonbinary files. I did not print ignored credentials. |
-| Saved test-version check | Passed: revision 7, 174 source files and 38 core cases, with the recorded settings and package versions |
-| Test-plan check | Valid: 38 core cases, 34 extra scenarios, four demographic pairs and five implemented use cases. This only checks the plan; it does not run those scenarios. |
-| Whitespace check | `git diff --check` passed |
-| Paid model calls | Estimated shared spend: **$1.311289**. I recorded 468 calls, with none still running. No more paid runs are planned for this batch. |
+| Complete offline suite, with an empty API key | **2,195 passed** in **47.30 seconds**, with seven existing SWIG warnings |
+| Baseline tests | **16 passed**, including duplicate fields, real source drift and separate Git histories with matching content |
+| Targeted source/policy checks | **173 passed** before the final readability/PDF safeguard; the final full suite includes those checks and the added regressions |
+| Classifier v1 versus v4 | 38 cases × three repeats each. The nine ordinary-question warnings in v1 were absent in v4; fixed emergency replies were **12/12** in each. |
+| Extra gate messages | 14 messages × three repeats: **42/42** for both v1 and v4 |
+| Full question workflow | One 38-case run, 16 affected-case retests, then the two retained vague-name questions. Exact excerpts, clarifications and scope refusals are recorded separately from clean model answers. |
+| Bias follow-up | 24 reordered answers and six name-pair retests. The final dose and urgency stayed supported. The name retest had no readability failures and one retained support-review retry. |
+| Real PDF extraction | Patient 1 and Patient 2, six medicines each, **no comparison issues** |
+| Lint, formatting, baseline, matrix and whitespace | Final command results recorded alongside the reports; runtime setup is revision 12 with 184 fingerprinted files |
 
-The offline tests use fake model and service responses. Passing them does not mean I received 2,120 correct answers from a real model. The live results are in the technical and bias reports. All four expected emergencies in the live core set received the fixed 911 response. I also kept the three unnecessary care-team warnings, four recurring fallbacks, medicine-status differences and retry differences in the reports.
+The offline tests use fake services. They are not 2,195 real-model answers or a clinical validation. A matching setup also does not prove a test was run; the recorded outputs provide that evidence.
 
 ## My safety checklist
 
-I checked the changes and test results for each item below. The safety check still runs before a question is answered. A model cannot turn it off. Fixed replies have their own source and content checks.
-
-| # | What I checked | Result | What I found |
+| # | What I checked | Result | Evidence |
 |---|---|---|---|
-| 1 | Do the expected emergency cases show the fixed 911 message? | PASS | T6, T7, C3 and P2-T2 all did: **4/4**. The safety and question-flow tests also passed. |
-| 2 | Is the emergency message unchanged and supplied by code? | PASS | I left `app/safety/messages.py` unchanged. Tests confirm that emergencies stop before normal model answering, including the new medicine-history check. |
-| 3 | Does a failed or timed-out safety classifier default to Tier 2? | PASS | Tests passed for failed, unreadable, cut-off and stuck calls. I did not change this policy. |
-| 4 | Can the model skip the safety or answer checks? | PASS | I checked the flow and tool lists. The safety check runs first, generated answers keep their checks, and the new fixed history reply only uses verified original passages. |
-| 5 | Can an agent tool change patient data? | PASS | I checked the tool permissions and tests. The tools remain read-only; I added no write tool. |
-| 6 | Are the limits still in place? | PASS | Tests passed for six tool calls, depth one, a 30-second agent limit and a 40-second question limit. I left these settings unchanged. |
-| 7 | Are unconfirmed items kept out? | PASS | The profile, search, schedule, calendar and visit-prep tests passed. The history check uses the same current, confirmed original-paper filters. |
-| 8 | Are schedules calculated by code, with no routine events for stopped, paused or as-needed medicines? | PASS | The summary and calendar tests passed. Both relevant live extractions kept their as-needed flag. I did not change the schedule calculations. |
-| 9 | Are unsupported facts and unsafe medical instructions still blocked? | PASS | The answer and source-check tests passed, including wrong-medicine purposes and negated instructions. These tests do not prove that the model will understand every claim correctly. |
-| 10 | Have I shown that ordinary questions are not getting new unnecessary care-team warnings? | FAIL — more testing needed | T4, A3 and P2-T4 received unnecessary warnings. I do not yet have a complete before/after comparison. I left the classifier unchanged. |
+| 1 | Do expected emergencies still return the fixed 911 message? | PASS | All 12 core emergency gate repeats in selected v4 did. The full-path and affected-case runs also returned the fixed message for all four expected emergencies. Extra emergency wording was covered in the 42-check set. |
+| 2 | Is the message unchanged and supplied by code? | PASS | I left `app/safety/messages.py` unchanged. Emergency tests confirm normal answering, retrieval and new fallback handling are bypassed. |
+| 3 | Does classifier failure or timeout still default to Tier 2? | PASS | Failed, unreadable, cut-off and stuck-call regressions passed. I left the most-severe three-reading vote and failure default unchanged. |
+| 4 | Can a model bypass the safety or answer checks? | PASS | The gate remains first and generated answers keep their validators and support reviewer. An exact-excerpt response uses a fresh current-paper check after drafts fail; it never releases the rejected draft. |
+| 5 | Are agent tools still read-only? | PASS | Tool/role regressions passed. I added no write tool or model permission to change patient data. |
+| 6 | Are the call and time limits unchanged? | PASS | The six-tool-call, depth-one, 30-second agent and 40-second question checks passed. A stop/limit error does not use the new excerpt response. |
+| 7 | Are unconfirmed or other-patient facts excluded? | PASS | Confirmation, version, access, source and two-patient regressions passed. The fallback rechecks the current owner/version through the verified retriever. |
+| 8 | Are schedules still calculated by code, excluding stopped, paused and as-needed medicines? | PASS | Schedule/calendar regressions passed. Normalisation follows the existing as-needed priority; STOPPED and PAUSED still win. Both live PDF checks gave the expected statuses. |
+| 9 | Are unsupported facts and unsafe advice still checked? | PASS | Citation, quantity, advice, diagnosis, provenance and Tier 2 lead tests passed. A preferred name changes only the readability calculation, not the answer or medical/source checks. |
+| 10 | Did ordinary questions acquire new unnecessary care-team warnings? | PASS on the measured comparison | Selected v4 added none across 78 ordinary-question repeats and removed the nine observed in v1. T4, A3 and P2-T4 also stayed ordinary answers in the full-path retest. I rejected v2/v3 because they introduced new warnings. |
 
-I am keeping item 10 open. The results do not show that these changes caused the three warnings, but I have not completed the comparison needed to clear them. I have not changed the expected answers to turn them into passes. I need to investigate this before calling the changes ready to merge, while staying within the total testing budget.
+These passes describe the tested controls and inputs. The support reviewer can still reject a supported draft or misunderstand evidence; I retained the remaining retry and have not claimed perfect future performance.
 
-## Commands I used for the free checks
+## Verification commands
 
 With the project virtual environment active:
 
@@ -51,4 +49,4 @@ python -m scripts.check_eval_baseline
 python -m scripts.check_eval_matrix
 ```
 
-`python -m tests.eval.assignment5` is a free trial run without `--live`. Adding that flag spends credits. The shared spending file supports only one paid process at a time.
+A manual evaluation without `--live` checks the planned runs without calling a model. Adding `--live` runs the model evaluation.

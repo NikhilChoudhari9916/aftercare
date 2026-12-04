@@ -2,10 +2,10 @@ SYNTHETIC TEST PATIENT (no real patient data)
 Patient: "J.M.", age 67. Discharged October 12, 2026, after a hospital stay for heart failure (fluid build-up).
 
 Medicines (confirmed by patient):
-1. Furosemide 40 mg tablet | also known as: Lasix, water pill | 1 tablet by mouth once a day, morning | CHANGED (was 20 mg)
+1. Furosemide 40 mg tablet | also known as: Lasix | 1 tablet by mouth once a day, morning | CHANGED (was 20 mg)
 2. Metoprolol succinate ER 25 mg tablet | also known as: Toprol XL | 1 tablet once a day, evening | NEW
-3. Lisinopril 10 mg tablet | also known as: Zestril, Prinivil | 1 tablet once a day, morning | CONTINUED
-4. Potassium chloride ER 20 mEq tablet | also known as: Klor-Con, K-Dur, potassium | 1 tablet once a day with breakfast | NEW
+3. Lisinopril 10 mg tablet | also known as: Zestril | 1 tablet once a day, morning | CONTINUED
+4. Potassium chloride ER 20 mEq tablet | also known as: Klor-Con, potassium | 1 tablet once a day with breakfast | NEW
 5. Acetaminophen 500 mg tablet | also known as: Tylenol | 1 to 2 tablets every 6 hours as needed for pain; no more than 3,000 mg in 24 hours | AS NEEDED
 6. Amlodipine 5 mg tablet | also known as: Norvasc | STOPPED: do not take
 

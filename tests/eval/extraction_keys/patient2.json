@@ -5,7 +5,8 @@
   "notes": [
     "New/Changed/Continued is stated in a separate sentence after the medicine sentences.",
     "Rivaroxaban's last dose date is stated, so end_date is expected. The other medicines have no end date.",
-    "Ibuprofen, naproxen and aspirin appear only as drugs to avoid."
+    "Ibuprofen, naproxen and aspirin appear only as drugs to avoid.",
+    "The conditional stop while taking rivaroxaban is PAUSED under ADR-0049 and extraction prompt v3; it is not a permanent stop."
   ],
   "medicines": [
     {
@@ -57,7 +58,7 @@
       "name": "meloxicam",
       "quote": "Stop meloxicam (Mobic) 15 mg while taking rivaroxaban",
       "page": 1,
-      "status": "STOPPED",
+      "status": "PAUSED",
       "dose": "15 mg",
       "as_needed": false,
       "end_date": null

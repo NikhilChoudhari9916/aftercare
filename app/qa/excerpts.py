@@ -242,3 +242,68 @@ def release_excerpts(
 def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
     # The care team's name and number are ones the patient confirmed (CLAUDE.md section 5).
     return f"{care_team_lead(profile)}\n\n{text}" if tier == Tier.CARE_TEAM else text
+
+
+def verified_fallback(
+    *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+) -> ExcerptAnswer | None:
+    """After rejected drafts, quote one relevant verified passage without rewording it.
+
+    A model's rejected text is never reused. Whole passages preserve qualifications and
+    negations; edited/profile-only, unrelated and injected passages are not eligible.
+    """
+    if not sources.paper_search_completed:
+        return None
+    requested = named_medicines(profile, question)
+    names = [
+        name
+        for medicine in profile.medicines
+        if medicine.name_as_written in requested
+        for name in (medicine.name_as_written, *medicine.other_names)
+    ]
+    words = set(re.findall(r"[a-z]{4,}", question.casefold())) - {
+        "what",
+        "when",
+        "where",
+        "your",
+        "have",
+        "this",
+        "that",
+        "they",
+        "with",
+        "does",
+    }
+    for cid in _verified_originals(list(sources.texts), sources):
+        text = sources.texts[cid]
+        if PURPOSE.search(question) and not _explicit_purpose(text, question, profile, text):
+            continue
+        if len(text) > 4000:
+            continue  # never crop away a qualification to fit a quote
+        if names:
+            section = str(sources.meta[cid].get("section", "")).casefold()
+            if not re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section) or any(
+                label in section for label in ("history", "hospital course")
+            ):
+                continue  # an inpatient dose is not today's discharge instruction
+            relevant = any(
+                re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I) for name in names
+            )
+        else:
+            section = str(sources.meta[cid].get("section", "")).casefold()
+            relevant = (
+                tier == Tier.CARE_TEAM
+                and any(label in section for label in ("when to call", "warning"))
+                and bool(words & set(re.findall(r"[a-z]{4,}", text.casefold())))
+            )
+        if relevant:
+            evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
+            limitation = "I couldn't verify a fuller answer."
+            if re.search(r"\bwhy\b", question, re.I) and re.search(
+                r"\b(?:chang\w*|different|increas\w*|decreas\w*)\b", question, re.I
+            ):
+                limitation = "I couldn't verify a reason for the change from these passages."
+            reply = (
+                f"{limitation} Here are the original words from your papers:\n\n" f"{text} [{cid}]"
+            )
+            return ExcerptAnswer(_lead(reply, tier, profile), [cid], evidence=[evidence])
+    return None

@@ -16,7 +16,7 @@ from app.prompts import load_prompt
 from app.safety.context import PatientSafetyContext
 from app.safety.rules import Tier
 
-CLASSIFIER_PROMPT = "safety_classifier_system_prompt_v1.txt"
+CLASSIFIER_PROMPT = "safety_classifier_system_prompt_v4.txt"
 # The reply is one line, but the model's own thinking counts toward this limit. A reply cut off at
 # the limit is a failed reading (Tier 2), and on the real model 200 cut off a calm two-part
 # question. It is only a ceiling: tokens the model does not write are not paid for.

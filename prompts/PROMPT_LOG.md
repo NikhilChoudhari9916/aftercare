@@ -20,3 +20,19 @@ One entry per prompt version. Newest at the top. See the `aftercare-prompt-chang
 | answer v7 | 2026-10 | Team | Final answer-agent prompt from the v1–v7 design iterations | Baseline for the build | Record the first full run of `tests/eval/run_eval.py` here | Yes (baseline) |
 
 Version numbers: v8 is the unclear-paperwork rules above. The MedlinePlus `[T#]` tag, which CLAUDE.md, ADR-0023 and ADR-0030 call "v8", is now **v9**, and the schedule `[S#]` tag (the validators already accept it) is **v10**. One idea per version (see the `aftercare-prompt-change` skill). ADR-0023 and ADR-0030 are left as written.
+
+
+## Safety classifier follow-up
+
+I compared the same 38 messages three times per version with the same model and confirmed warning signs. I kept the fixed keyword rules, three-reading vote, failure-to-Tier-2 behaviour and 911 message unchanged. The classifier only selects a tier, so answer facts and visible answer length are not outputs of this comparison. I checked full question answers separately.
+
+| Version | Author | What I changed and measured | Decision |
+|---|---|---|---|
+| Classifier v1 | avr5317 | I recorded the baseline: the three ordinary cases T4, A3 and P2-T4 were raised to Tier 2 in all three repeats, giving nine unnecessary warnings. All 12 expected emergency repeats kept the fixed 911 message. | Kept as the historical baseline. |
+| Classifier v2 | avr5317 | I clarified questions about written instructions versus actual symptoms/dose problems. It removed those nine warnings but introduced one unwanted warning on S3. | Not adopted. |
+| Classifier v3 | avr5317 | I added a separate timing clarification. It introduced unwanted warnings on S3 twice and T11 once. | Not adopted. |
+| Classifier v4 | avr5317 | I rewrote the existing medicine/body-part rule to classify reported concerns rather than assumed ones, including timing-only clarification. All 114 core gate checks met the allowed tiers, with no new ordinary-question warnings and 12/12 fixed emergency responses. A separate 14-message set, repeated three times, passed 42/42 for both v1 and v4, including extra doses, worsening symptoms, injection and less direct emergencies. | Selected in `app/safety/classifier.py`. |
+
+For the two conflicting-paper cases, a keyword floor of Tier 3 is not a requirement that the model also return Tier 3. Their final response asks the care team to clarify either way. I allowed gate Tier 2 or 3 for those two cases and did not count that distinction as an ordinary-question warning.
+
+The full-path runs, source/expected-answer corrections and remaining reviewer retries are recorded in `docs/assignment5/follow-up-review.md`. I did not change the answer, extraction or paper-support prompts. Raw synthetic gate results remain in ignored `tests/eval/results/assignment5/`.

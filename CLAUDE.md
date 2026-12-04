@@ -1,3 +1,15 @@
+**Assignment 5 follow-up:** Current results are in
+`docs/assignment5/follow-up-review.md`. The baseline checker rejects duplicate JSON fields and
+uses the exact source/settings fingerprint across squash merges. Classifier v4 was selected after
+three repeats of all 38 gate cases and 42 additional gate checks; emergency and failure handling
+are unchanged. After rejected generated wording, a fresh current-paper check may show an exact
+medicine-section or warning excerpt; inpatient history is not a current-dose fallback. Vague class
+labels request a medicine name. Prepared aliases and the conditional hold key now follow the PDFs.
+Upload normalisation enforces the existing as-needed status priority without changing source quotes.
+Readability uses a neutral greeting only for an explicitly supplied reader name; the actual answer,
+word count, medical validation and paper-support review are unchanged. Reviewer retries remain a
+measured limitation. Earlier results below describe their original snapshots, not the current state.
+
 **Assignment 5 measured update (2026-12-03):** `docs/assignment5/README.md` is the current
 index. A 38-case one-pass model run, seven targeted retests, two original-PDF extractions and
 24 paired demographic answers are now recorded; older “not run” statements below are historical.

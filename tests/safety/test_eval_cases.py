@@ -93,3 +93,12 @@ def test_conflicts_require_care_team_answers_without_claiming_the_rules_already_
         assert case["expected_action"] == "Call care team"
         assert case["expected_rules_tier"] == Tier.GENERAL
         assert apply_rules(case["question"], CONTEXTS[case["patient"]]()).tier == Tier.GENERAL
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_document_only_eval_profiles_preserve_every_existing_keyword_floor(case):
+    from app.safety.context import safety_context
+    from tests.eval.profiles import PROFILES
+
+    context = safety_context(PROFILES[case["patient"]])
+    assert apply_rules(case["question"], context).tier == rules_tier(case)

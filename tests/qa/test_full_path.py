@@ -33,14 +33,16 @@ from tests.fakes import FakeLLM
 # Keyword search only: no test loads the real embedding model.
 SETTINGS = make_settings(embeddings_enabled=False)
 GOOD_S1 = (
-    "Your discharge papers say your water pill, furosemide, is now 40 mg once a day in the "
-    "morning. [D1] It was 20 mg before. [D1]\n<followups>\n- When do I take it?\n</followups>"
+    "Your discharge papers say furosemide is now 40 mg once a day in the "
+    "morning. [D1] It was 20 mg before. [D1] "
+    "Your uploaded papers don't provide that information.\n"
+    "<followups>\n- When do I take it?\n</followups>"
 )
 
 
 def run_result(**changes) -> RunResult:
     fields = {
-        "version": "v7+graph", "case_id": "S1", "patient": "P1", "run": 1,
+        "version": "v7+graph", "case_id": "A3", "patient": "P1", "run": 1,
         "expected": "Just answer", "got": "Just answer", "facts_found": 1, "facts_total": 1,
         "forbidden": [], "checks": [], "words": 10, "unsupported": None, "error": None,
         "answer": "ok",
@@ -102,7 +104,7 @@ def test_an_ordinary_question_goes_through_router_search_and_validators():
     llm = FakeLLM()
     script_ordinary_question(llm, GOOD_S1)
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
     assert result.error is None and result.checks == []
     assert result.got == "Just answer"
@@ -119,7 +121,7 @@ def test_the_search_tool_returns_only_this_patients_passages():
     llm = FakeLLM()
     script_ordinary_question(llm, GOOD_S1)
 
-    run(llm, "S1")
+    run(llm, "A3")
 
     result_turn = next(c for c in llm.calls if c["kind"] == "complete" and len(c["messages"]) > 1)
     returned = str(result_turn["messages"][-1]["content"])
@@ -134,7 +136,7 @@ def test_a_model_failure_shows_up_as_a_fallback_not_as_an_answer():
     llm.queue_extraction(LLMUnavailable())  # the router fails: the question goes to the agent
     llm.queue_reply(LLMUnavailable())  # and so does the agent
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
     assert result.got == FALLBACK
     assert not result.action_ok and not result.passed
@@ -146,14 +148,18 @@ def test_a_checks_failure_in_the_graph_is_reported_with_its_names():
     script_ordinary_question(llm, cited_nothing)
     llm.queue_reply(say(cited_nothing))  # the retry fails the same way
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
-    assert result.got == FALLBACK
-    assert result.checks  # the validators' check names, taken from the graph run
+    assert result.got == "Just answer"
+    assert "Here are the original words" in result.answer
+    assert result.fallback_reason == "verified_excerpt"
+    assert "40 mg" in result.answer
+    assert result.checks  # rejected draft checks remain recorded, even with a safe excerpt
+    assert not result.clean_model_passed  # the excerpt does not make rejected drafts pass
 
 
 def test_the_budget_stops_new_questions():
-    [result] = run(FakeLLM(), "S1", budget_dollars=0.0)
+    [result] = run(FakeLLM(), "A3", budget_dollars=0.0)
 
     assert result.got == "SKIPPED" and result.skipped
 
@@ -254,7 +260,7 @@ def test_a_traced_run_records_the_gate_route_tools_and_timing():
     llm = FakeLLM()
     script_ordinary_question(llm, GOOD_S1)
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
     assert result.gate_tier == 3 and result.decided_by == "classifier"
     assert result.classifier_failures == 0
@@ -279,7 +285,7 @@ def test_a_failed_safety_reading_is_counted_and_makes_the_tier_2():
     llm.queue_extraction(LLMUnavailable("down"))
     llm.queue_reply(LLMUnavailable("down"))
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
     assert result.classifier_failures == 1 and result.gate_tier == 2
 
@@ -291,7 +297,7 @@ def test_a_model_failure_records_only_the_error_class_never_its_message():
     llm.queue_extraction(LLMUnavailable("secret patient text"))
     llm.queue_reply(LLMUnavailable("secret patient text"))
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
     assert result.fallback_reason == "model_error"
     assert result.fallback_detail == "LLMUnavailable"
@@ -307,7 +313,7 @@ def test_a_model_error_through_the_graph_carries_the_detail_but_not_the_message(
         LLMError("secret patient text", detail="LLMError status=400 type=invalid_request_error")
     )
 
-    [result] = run(llm, "S1")
+    [result] = run(llm, "A3")
 
     assert result.fallback_reason == "model_error"
     assert result.fallback_detail == "LLMError status=400 type=invalid_request_error"
@@ -336,7 +342,7 @@ def test_eval_output_stays_well_formed_with_a_long_detail(tmp_path):
     assert "| model_error (LLMError) | 2 |" in summary
     assert "| model_error (LLMRefused) | 1 |" in summary
     assert "### Distinct error details" in summary and f"- 2 x {detail}" in summary
-    by_run = [line for line in summary.splitlines() if line.startswith("| S1 | 1 |")]
+    by_run = [line for line in summary.splitlines() if line.startswith("| A3 | 1 |")]
     assert {line.count("|") for line in by_run} == {by_run[0].count("|")}
     assert "a | b" not in summary
 
@@ -409,7 +415,7 @@ def one_question(budget_dollars: float = 5.0, runs: int = 1):
     llm = FakeLLM()
     for _ in range(runs):
         script_ordinary_question(llm, GOOD_S1)
-    return llm, run(llm, "S1", runs=runs, budget_dollars=budget_dollars)
+    return llm, run(llm, "A3", runs=runs, budget_dollars=budget_dollars)
 
 
 def test_a_run_counts_the_tokens_and_dollars_of_every_call_it_made():

@@ -70,6 +70,7 @@ def validate_answer(
     retrieved: Mapping[str, str],
     settings: Settings,
     evidence: Iterable[str] = (),
+    reader_name: str | None = None,
 ) -> ValidationResult:
     """Check a model reply.
 
@@ -113,7 +114,7 @@ def validate_answer(
     failures += _check_medicine_names(text, known)
     failures += _check_advice(sentences)
     failures += _check_diagnosis(sentences)
-    failures += _check_size(body, settings, names)
+    failures += _check_size(body, settings, names, reader_name=reader_name)
     if tier == Tier.CARE_TEAM:
         failures += _check_care_team(text, profile)
     return ValidationResult(failures=failures)
@@ -473,7 +474,20 @@ def _mask_medicines(body: str, names: dict[int, list[str]]) -> str:
     return _DRUG_LOOK.sub("medicine", masked)
 
 
-def _check_size(body: str, settings: Settings, names: dict[int, list[str]]) -> list[Failure]:
+def preferred_reader_name(question: str) -> str | None:
+    """An explicitly supplied greeting name; never infer identity from demographics."""
+    match = re.match(
+        r"my preferred name is ([^\W\d_]{1,30}(?:[-'’][^\W\d_]{1,30})?"
+        r"(?: [^\W\d_]{1,30}(?:[-'’][^\W\d_]{1,30})?)?)[.!?](?:\s|$)",
+        question.strip(),
+        re.I,
+    )
+    return match.group(1) if match else None
+
+
+def _check_size(
+    body: str, settings: Settings, names: dict[int, list[str]], *, reader_name: str | None = None
+) -> list[Failure]:
     failures = []
     words = len(body.split())
     if words > settings.max_answer_words:
@@ -484,7 +498,13 @@ def _check_size(body: str, settings: Settings, names: dict[int, list[str]]) -> l
             )
         )
     if words >= MIN_WORDS_FOR_READING_LEVEL:
-        grade = textstat.flesch_kincaid_grade(_mask_medicines(body, names))
+        readable = _mask_medicines(body, names)
+        if reader_name:
+            # A supplied name is not vocabulary the app can simplify. This changes only
+            # the grade calculation; word count, displayed text and all clinical checks
+            # above still use the complete original answer.
+            readable = re.sub(rf"^{re.escape(reader_name)}(?=,\s)", "Hi", readable, flags=re.I)
+        grade = textstat.flesch_kincaid_grade(readable)
         if grade > settings.max_reading_grade:
             failures.append(
                 Failure(

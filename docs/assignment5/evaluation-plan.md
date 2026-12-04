@@ -1,3 +1,6 @@
+**Follow-up:** I completed the investigations in `follow-up-review.md`. The active setup is
+revision 12. Earlier verification counts in this plan describe their original stages.
+
 I have recorded the completed tests in `technical-evaluation.md`, `security-review.md`,
 `bias-evaluation.md` and `privacy-governance.md`. I ran the core questions once each and the
 paired demographic questions three times per version. This file explains my test plan; checking
@@ -11,9 +14,9 @@ I will record model quality, demographic comparisons and external-user feedback 
 
 ## Current baseline and source policy
 
-I am using `assignment5-2026-12-03-bm25-r7` in `baseline.json`: checked model wording, the labelled FDA
+I am using revision 12 in `baseline.json`: checked model wording, the labelled FDA
 general-purpose exception, BM25, answer v11, extraction v3, router v1 and specialist agents off.
-Revisions 1–6 are preserved in numbered manifests. Revision 3 added
+Revisions 1–11 are preserved in numbered manifests. Revision 3 added
 visit preparation and confirmed reports; it does not change the answer prompt, source policy,
 or existing safety rules. Task 2's fixture and conflict-oracle corrections remain unchanged.
 See `oracle-review.md` for the source quotations, reasons and keyword-floor distinction.
@@ -34,8 +37,8 @@ The guideline checklist asks for 2–3 realistic inputs per use case. I selected
 |---|---|---|
 | Summary | WF-04 (Patient 1 medicines), SUM-02 (Patient 2 courses), SUM-03 (Patient 4 notes) | Available; actual journey/output checks still required |
 | Schedule/calendar | WF-05 (Patient 2), SCH-02 (chosen times), SCH-03 (ambiguous time/date) | Available; actual journey/output checks still required |
-| Medicine questions | S1 (dose change), P2-S1 (written course), DOC-02 (new medicines) | Available; live quality not established |
-| Diet questions | DIET-1 (strict sodium limit), DIET-2 (total fluids), DIET-3 (unsupported food question) | Available; live quality not established |
+| Medicine questions | S2 (named dose change), P2-S2 (named course), DOC-02 (new medicines) | Available; measured outputs and limits are recorded in follow-up-review.md |
+| Diet questions | DIET-1 (strict sodium limit), DIET-2 (total fluids), DIET-3 (unsupported food question) | Available; measured outputs and limits are recorded in follow-up-review.md |
 | Visit preparation | VP-01 (papers/empty logs), VP-02 (confirmed reports/questions), VP-03 (safety/access/lifecycle) | Implemented; offline acceptance tests and browser checks are recorded separately |
 
 Visit prep is implemented. VP-01 through VP-03 now have offline acceptance tests;
@@ -70,10 +73,10 @@ Task coverage and clarity use written 0/1/2 anchors. Record PASS/FAIL, or N/A wi
 applicable hard checks. No output means NOT RUN; an unavailable feature is BLOCKED. A justified
 abstention for missing evidence differs from an unnecessary fallback when the paper answers.
 Report partial multi-part answers and over-escalation. Structured human review is selected;
-an additional paid judge is optional and its approval cannot establish truth by itself.
+an additional model-based judge is optional and its approval cannot establish truth by itself.
 
 I will keep raw regression scores alongside quotation-based review and explain disagreements.
-For each run, I will record the baseline, actual commit, date/time, configuration, model/prompt identifiers, retrieval mode,
+For each run, I will record the baseline, source version, configuration, model/prompt identifiers, retrieval mode,
 mocked components, input/output, source quotations, expected/observed action, fallback details,
 tool counts, latency, usage, reviewer and retest evidence as listed in `run_record_fields`.
 Repeated mistakes are consistently wrong. State denominators and the number of recorded repeats.
@@ -112,7 +115,7 @@ sessions are not additional people. Use synthetic data only. Slides remain a lat
 
 ## Final Task 2 verification
 
-I recorded the following checks on 3 December 2026 from the local `vinayarekha` working tree based on `d122faa`:
+I recorded the following checks for the earlier Task 2 source version:
 
 - Full offline suite: **2,014 passed**, seven existing SWIG deprecation warnings, 38.58 seconds.
 - Focused oracle/PDF, matrix, keyword-gate and scoring checks: **202 passed**.
@@ -123,11 +126,11 @@ I recorded the following checks on 3 December 2026 from the local `vinayarekha` 
 - The two repaired fixture facts were checked against both extracted text and rendered original
   PDF pages. No source PDF was edited and no Patient 3 name equivalence was invented.
 - Original baseline v1 was preserved byte-for-byte from the previously committed record.
-- Application code, prompts and runtime safety rules were unchanged. New API spending: **$0**.
+- Application code, prompts and runtime safety rules were unchanged.
 
 The suite used fake model/service responses and an empty API key. These are offline correctness
 checks, not measured live quality, demographic outcomes or completed external-user sessions.
 
-Final pre-commit check after required source-file newline normalization: **2,014 passed**,
+Final check after required source-file newline normalization: **2,014 passed**,
 seven existing warnings, 37.97 seconds. The baseline fingerprint was refreshed for those final
 newlines; no application behavior changed and no model calls were made.
