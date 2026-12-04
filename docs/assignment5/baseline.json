@@ -68,7 +68,9 @@
     "external_timeout_seconds": 5.0,
     "external_total_seconds": 10.0,
     "external_cache_days": 7,
-    "label_section_chars": 1500
+    "label_section_chars": 1500,
+    "memory_preview_seconds": 600,
+    "memory_max_entries": 300
   },
   "selected_prompts": {
     "answer": {
