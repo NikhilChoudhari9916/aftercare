@@ -27,12 +27,12 @@ import uvicorn  # noqa: E402
 
 from app.documents.deps import get_llm_or_503  # noqa: E402
 from app.main import create_app  # noqa: E402
-from tests.fakes import FakeLLM  # noqa: E402
+from tests.demo_llm import DemoLLM  # noqa: E402
 from tests.samples import patient1_profile  # noqa: E402
 
 UPLOADS_BEFORE_RESTART = 50
 
-llm = FakeLLM()
+llm = DemoLLM()
 for _ in range(UPLOADS_BEFORE_RESTART):
     llm.queue_extraction(patient1_profile())
 

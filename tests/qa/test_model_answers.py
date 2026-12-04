@@ -245,3 +245,31 @@ def test_an_emergency_never_carries_evidence():
     result = run_question(make_deps(llm, tier=Tier.EMERGENCY), "my chest hurts")
 
     assert result.outcome == "emergency" and result.evidence == []
+
+
+def test_a_paper_explicitly_naming_pain_relief_answers_a_broad_question():
+    passage = "Do not take ibuprofen. Use acetaminophen (Tylenol) as directed for pain."
+    result = release(
+        "Your papers say to use acetaminophen (Tylenol) as directed for pain. [D1]",
+        passage,
+        question="What can I take for pain?",
+    )
+    assert not result.blocked and result.evidence[0].text == passage
+
+
+def test_a_broad_pain_question_cannot_borrow_another_medicines_purpose():
+    result = release(
+        "Your papers say furosemide is for pain. [D1]",
+        "Use acetaminophen (Tylenol) as directed for pain. Take furosemide in the morning.",
+        question="What can I take for pain?",
+    )
+    assert result.blocked and result.text == NO_VERIFIED_PURPOSE
+
+
+def test_a_negated_pain_instruction_does_not_establish_a_positive_purpose():
+    result = release(
+        "Your papers say acetaminophen is for pain. [D1]",
+        "Do not use acetaminophen (Tylenol) for pain.",
+        question="What can I take for pain?",
+    )
+    assert result.blocked

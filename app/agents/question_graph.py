@@ -37,6 +37,7 @@ from app.qa.care_lead import care_team_lead
 from app.qa.excerpts import Evidence, release_answer, release_excerpts
 from app.qa.followups import choose_followups
 from app.qa.grounding import CLARIFY_MEDICINE, check_paper_support
+from app.qa.history_gap import find_history_gap
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
 from app.qa.medicine_answers import (
     answer_medicine_list,
@@ -156,6 +157,7 @@ class QuestionState(TypedDict, total=False):
     followups: list[str]
     cited: list[str]
     evidence: list[Evidence]
+    historical_gap: bool
 
 
 @dataclass(frozen=True)
@@ -284,7 +286,29 @@ def build_question_graph(deps: QuestionDeps):
             "cited": [],
         }
 
-    def load_context(_state: QuestionState) -> dict[str, Any]:
+    def load_context(state: QuestionState) -> dict[str, Any]:
+        # This fixed check runs after the safety gate, on verified originals only.
+        gap = find_history_gap(state["question"], deps.tools)
+        if gap is not None:
+            sources = SourceBook()
+            passages = [gap.history, gap.discharge_list]
+            sources.add_tool_result(
+                "search_patient_document",
+                {
+                    "ok": True,
+                    "data": {"passages": [p.model_dump() for p in passages]},
+                },
+            )
+            return {
+                "historical_gap": True,
+                "sources": sources,
+                "outcome": "conflict",
+                "route": "NONE",
+                "reply": gap.answer(deps.profile),
+                "followups": [],
+                "cited": [p.id for p in passages],
+                "evidence": gap.evidence(),
+            }
         # Short-term memory was loaded by the endpoint into deps.recall; start a clean run.
         return {
             "messages": [],
@@ -296,6 +320,8 @@ def build_question_graph(deps: QuestionDeps):
         }
 
     def after_context(state: QuestionState) -> str:
+        if state.get("historical_gap"):
+            return END
         _, focus = resolve_reference(deps.profile, state["question"], deps.recall)
         if (
             REFERENCE.search(state["question"])
@@ -711,6 +737,7 @@ def build_question_graph(deps: QuestionDeps):
         "load_context",
         after_context,
         {
+            END: END,
             "paper_list": "paper_list",
             "label_purpose": "label_purpose",
             "clarify_reference": "clarify_reference",

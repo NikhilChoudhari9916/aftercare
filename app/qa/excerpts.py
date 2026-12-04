@@ -90,8 +90,16 @@ class ExcerptAnswer:
     evidence: list[Evidence] = field(default_factory=list)
 
 
-def _explicit_purpose(text: str, question: str, profile: ConfirmedProfile) -> bool:
+def _explicit_purpose(
+    text: str, question: str, profile: ConfirmedProfile, answer: str = ""
+) -> bool:
     requested = named_medicines(profile, question)
+    # A paper-based treatment question may name the symptom rather than a medicine. Check
+    # the medicine the answer actually names; never borrow another medicine's indication.
+    if not requested and re.search(
+        r"\bwhat (?:can|may|should) i (?:take|use) for\b", question, re.I
+    ):
+        requested = named_medicines(profile, answer)
     if not requested and not re.search(
         r"\b(?:each|all|my)\b.*\b(?:medicines|medications)\b", question, re.I
     ):
@@ -103,9 +111,19 @@ def _explicit_purpose(text: str, question: str, profile: ConfirmedProfile) -> bo
             escaped = re.escape(name)
             # These select literal statements, not an inferred relationship between a time,
             # medicine and condition. The whole source passage remains visible, with negation.
+            aliases = "|".join(re.escape(alias) for alias in medicine.other_names)
+            parenthetical = rf"(?: \((?:{aliases})\))?" if aliases else ""
+            literal_instruction = re.search(
+                rf"(?:^|[.!?]\s+)(?:Use|Take) {escaped}{parenthetical} "
+                r"(?:as (?:needed|directed) )?for ",
+                text,
+                re.I,
+            )
             if re.search(
                 rf"\b{escaped}\b (?:is (?:used|prescribed) for|treats) ", text, re.I
             ) or re.search(rf"\bFor [^.;!?]{{1,60}}, (?:use|take) {escaped}\b", text, re.I):
+                return True
+            if literal_instruction:
                 return True
     return False
 
@@ -150,7 +168,9 @@ def release_answer(
     verified = _verified_originals(ids, sources)
     if PURPOSE.search(question) and ids:
         backed = [
-            cid for cid in verified if _explicit_purpose(sources.texts[cid], question, profile)
+            cid
+            for cid in verified
+            if _explicit_purpose(sources.texts[cid], question, profile, visible)
         ]
         if not backed:
             return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
@@ -196,7 +216,9 @@ def release_excerpts(
     ]
     if PURPOSE.search(question):
         verified = [
-            cid for cid in verified if _explicit_purpose(sources.texts[cid], question, profile)
+            cid
+            for cid in verified
+            if _explicit_purpose(sources.texts[cid], question, profile, visible)
         ]
         if not verified:
             text = NO_VERIFIED_PURPOSE if sources.paper_search_completed else NO_VERIFIED_TEXT

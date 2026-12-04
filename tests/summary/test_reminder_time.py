@@ -186,3 +186,10 @@ def test_an_aide_a_stranger_and_a_signed_out_visitor_are_refused(
         read(Anonymous(app, follow_redirects=False), confirmed_patient, "7:30").status_code == 401
     )
     assert len(llm.calls) == calls_before  # nobody refused reached the model
+
+
+@pytest.mark.parametrize(
+    "value", ["05:80", "06:99", "-1:480", "07:-01", "7:30", " 07:30", "07:30 "]
+)
+def test_malformed_model_clock_times_never_become_valid_reminders(value):
+    assert snap_to_option(Slot.MORNING, value) is None

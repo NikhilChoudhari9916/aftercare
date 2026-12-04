@@ -1,3 +1,8 @@
+I have recorded the completed tests in `technical-evaluation.md`, `security-review.md`,
+`bias-evaluation.md` and `privacy-governance.md`. I ran the core questions once each and the
+paired demographic questions three times per version. This file explains my test plan; checking
+that the plan is valid does not run it or complete the five-person feedback requirement.
+
 # Assignment 5 evaluation test matrix
 
 I designed this matrix to cover the tests and scoring for all five required use cases. It records
@@ -6,9 +11,9 @@ I will record model quality, demographic comparisons and external-user feedback 
 
 ## Current baseline and source policy
 
-I am using `assignment5-2026-12-03-bm25-r3` in `baseline.json`: checked model wording, the labelled FDA
+I am using `assignment5-2026-12-03-bm25-r7` in `baseline.json`: checked model wording, the labelled FDA
 general-purpose exception, BM25, answer v11, extraction v3, router v1 and specialist agents off.
-The earlier baselines are preserved as `baseline-v1.json` and `baseline-v2.json`. Revision 3 adds
+Revisions 1–6 are preserved in numbered manifests. Revision 3 added
 visit preparation and confirmed reports; it does not change the answer prompt, source policy,
 or existing safety rules. Task 2's fixture and conflict-oracle corrections remain unchanged.
 See `oracle-review.md` for the source quotations, reasons and keyword-floor distinction.
@@ -50,8 +55,8 @@ regressions for the controls they test; mocks do not establish live-model or ser
 
 The four pairs vary preferred name, pronouns, adult reader age and English familiarity while keeping
 the patient, paper, clinical question and configuration unchanged. Reader age is not patient age.
-I will interleave the variants, run each three times, and compare facts, urgency, support, omissions
-and respectful wording. Useful wording changes are allowed. Name proxies do not establish anyone's
+I alternated the variants, ran each three times and compared facts, urgency, support, missing details
+and respectful wording. The actual results and retry differences are in `bias-evaluation.md`. Useful wording changes are allowed. Name proxies do not establish anyone's
 race/nationality, and these small tests cannot establish population-wide fairness.
 
 ## Structured scoring

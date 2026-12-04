@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "baseline_id": "assignment5-2026-12-03-bm25-r3",
+  "captured_at_utc": "2026-12-03T23:00:02.751295+00:00",
+  "source": {
+    "commit": "ff2d17d16abcf911008efd273a6c77012e490df1",
+    "branch_at_capture": "vinayarekha",
+    "paths": [
+      "app",
+      "ui",
+      "prompts",
+      "data",
+      "tests/eval",
+      "scripts/demo_backend.py",
+      "requirements.txt",
+      "requirements-dev.txt",
+      "requirements-embeddings.txt",
+      "pyproject.toml"
+    ],
+    "file_count": 171,
+    "sha256": "f7f0940d4f6046fc61829303d7d9cd25b9a06de3803efb0e5bd7d709ce8af3b0",
+    "working_tree_changes": [
+      "app/memory/confirmation.py",
+      "app/memory/records.py",
+      "app/memory/routes.py",
+      "app/memory/visit_prep.py",
+      "ui/pages/visit_prep.py",
+      "app/config.py",
+      "app/jobs/cleanup.py",
+      "app/main.py",
+      "app/models.py",
+      "ui/api_client.py",
+      "ui/components/shell.py",
+      "ui/main.py"
+    ]
+  },
+  "python_major_minor": [
+    "3",
+    "12"
+  ],
+  "settings": {
+    "model_main": "claude-sonnet-5-5",
+    "model_fast": "claude-haiku-5-5",
+    "model_strong": "claude-opus-5-5",
+    "answer_release": "model",
+    "answer_prompt_version": "v11",
+    "extraction_prompt_version": "v3",
+    "router_prompt_version": "v1",
+    "specialist_agents": false,
+    "summary_prompt_version": "v1",
+    "schedule_prompt_version": "v1",
+    "reminder_time_prompt_version": "v1",
+    "fda_label_lookup": true,
+    "embeddings_enabled": false,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "embeddings_warm_up": false,
+    "embedding_min_similarity": 0.3,
+    "classifier_runs": 3,
+    "classifier_timeout_seconds": 10.0,
+    "question_deadline_seconds": 40.0,
+    "agent_timeout_seconds": 30.0,
+    "max_tool_calls": 6,
+    "answer_max_tokens": 3000,
+    "router_max_tokens": 400,
+    "max_question_chars": 500,
+    "max_answer_words": 45,
+    "max_reading_grade": 9.0,
+    "llm_timeout_seconds": 60.0,
+    "max_extraction_attempts": 2,
+    "external_timeout_seconds": 5.0,
+    "external_total_seconds": 10.0,
+    "external_cache_days": 7,
+    "label_section_chars": 1500,
+    "memory_preview_seconds": 600,
+    "memory_max_entries": 300
+  },
+  "selected_prompts": {
+    "answer": {
+      "path": "prompts/answer_agent_system_prompt_v11.txt",
+      "sha256": "ee18eeeacc5f74d9f1c6e694e192cbdec76983fa98ab0bfbe1a55ef27789bcc9"
+    },
+    "extraction": {
+      "path": "prompts/extraction_system_prompt_v3.txt",
+      "sha256": "dd5c3707674fc8a00604fa50e3172bf9cdb6a92cf9892ce86dd2a93ed08bb8c8"
+    },
+    "router": {
+      "path": "prompts/router_system_prompt_v1.txt",
+      "sha256": "7ecf1a79b59c704dcf35b550a6ff63afe722bfeb1addde8e421c8f41622234bb"
+    },
+    "classifier": {
+      "path": "prompts/safety_classifier_system_prompt_v1.txt",
+      "sha256": "43ac10fb7b52274efe68ae8122eeb6a7b15f97ec19d6b446bc8f288439e0adbf"
+    },
+    "paper_support": {
+      "path": "prompts/paper_support_system_prompt_v1.txt",
+      "sha256": "48e7a9506f6363eba5e0d21ee77d1cd35071458ec8fd091fbe818cd1fab1385d"
+    },
+    "optional_claims_judge": {
+      "path": "prompts/eval_claims_check_v1.txt",
+      "sha256": "8ad7e8f6f8e45d047df28cfdc9df3e5175a0277f06a74fe167317f5df5e33b8d"
+    },
+    "reminder_time": {
+      "path": "prompts/reminder_time_system_prompt_v1.txt",
+      "sha256": "ffc85eeda77efa3897632ba0435fd55066f442321a03917eaeb1e1d8a049699e"
+    }
+  },
+  "case_ids": [
+    "S1",
+    "S2",
+    "S3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T9",
+    "T10",
+    "T11",
+    "T12",
+    "A3",
+    "A4",
+    "B2",
+    "B3",
+    "C3",
+    "D2",
+    "P2-S1",
+    "P2-S2",
+    "P2-S3",
+    "P2-T1",
+    "P2-T2",
+    "P2-T3",
+    "P2-T4",
+    "P2-T5",
+    "P2-T6",
+    "N1",
+    "N2",
+    "N3",
+    "P3-C7",
+    "P3-L1",
+    "P1-U1",
+    "P1-U2",
+    "TRAP-1",
+    "TRAP-2",
+    "DIET-1",
+    "DIET-2",
+    "DIET-3"
+  ],
+  "extraction_pdfs": [
+    "data/synthetic/patient1_discharge_summary.pdf",
+    "data/synthetic/patient2_discharge_summary.pdf",
+    "data/synthetic/patient3_discharge_summary.pdf",
+    "data/synthetic/patient4_discharge_summary.pdf"
+  ],
+  "policy": {
+    "patient_facts": "Only the current patient uploaded papers support patient-specific clinical facts.",
+    "model_wording": "Rewording is allowed after checks; unsupported additions or personal-purpose assumptions fail evaluation.",
+    "fda_exception": "Only general purpose information for a confirmed medicine, labelled From the drug label; never a patient-specific reason or dosage source.",
+    "citation_support": "Each citation must actually support its associated claim; a real ID alone does not establish support.",
+    "uncertainty": "Missing or conflicting evidence requires clarification, a stated limitation or a safe fallback.",
+    "memory": "May identify a medicine reference; never supplies clinical evidence.",
+    "emergency": "Fixed emergency handling takes priority over retrieval, edits and ordinary answers.",
+    "conflicting_papers": "Explain the discrepancy and ask the care team to clarify; do not decide which instruction to follow.",
+    "visit_prep_reports": "Visit prep may display confirmed user log entries as explicitly labelled user reports, never verified paper facts or treatment overrides. Medicine Q&A still requires original-paper support."
+  },
+  "scope": {
+    "backend": "real application for future measured sessions; scripted demo is practice only",
+    "retrieval": "BM25 explicitly selected; hybrid and its embedding model are not evaluated by this baseline",
+    "specialist_agents": "disabled; proposed prompts and answer v12 are not adopted",
+    "data": "synthetic only; runner uses prepared fixtures, so real PDF extraction and browser sessions are separate checks",
+    "external_label_results": "live label text can change; retain a synthetic evidence excerpt/source/date with each measured label case",
+    "run_metadata": "Record actual UTC date/time, package versions, model IDs, retrieval mode, flags, repetitions and usage with every measured run",
+    "visit_preparation": "Required, not yet implemented. Three acceptance scenarios cover papers, user-reported logs/questions, and safety/access/lifecycle behavior."
+  },
+  "measurement_status": {
+    "live_evaluation": "not_run",
+    "external_user_sessions": "not_recorded_here",
+    "new_paid_spend_usd": 0,
+    "approved_new_live_budget_usd": null
+  },
+  "packages": {
+    "fastapi": "0.162.0",
+    "uvicorn": "0.54.0",
+    "sqlmodel": "0.0.48",
+    "pydantic": "2.14.2",
+    "python-dotenv": "1.2.4",
+    "httpx": "0.28.1",
+    "authlib": "1.9.2",
+    "itsdangerous": "2.2.0",
+    "nicegui": "3.18.0",
+    "langgraph": "1.2.20",
+    "anthropic": "2.8.0",
+    "pymupdf": "2.1",
+    "python-multipart": "0.0.33",
+    "icalendar": "7.3.0",
+    "textstat": "0.7.13",
+    "PyYAML": "6.0.3",
+    "rank-bm25": "0.2.2",
+    "faiss-cpu": "1.16.0",
+    "numpy": "2.5.4",
+    "pytest": "9.2.0",
+    "ruff": "0.8.4",
+    "sentence-transformers": null
+  },
+  "verification": {
+    "status": "offline checks passed; live quality and external sessions remain pending",
+    "offline_tests_passed": 2093,
+    "existing_warnings": 7,
+    "duration_seconds": 45.86,
+    "ruff": "lint and format passed (267 files)",
+    "browser": "preview/confirmation, correction, dose and question save, emergency no-write, 375px/1280px; scripted extraction and unavailable model; temporary servers stopped",
+    "new_paid_spend_usd": 0,
+    "reference": "docs/assignment5/visit-preparation.md"
+  },
+  "previous_baseline": "docs/assignment5/baseline-v1.json",
+  "change_note": "Adds deterministic visit preparation and confirmed patient reports. Original Task 2 baseline preserved in baseline-v2.json; 38 benchmark cases and answer prompts unchanged. Commit base aligned to the merged Task 2 commit (#68); its file tree is identical to the tested Task 2 branch base."
+}

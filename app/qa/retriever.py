@@ -46,6 +46,10 @@ class Retriever:
                 self.last_mode = "hybrid"
         return [_passage(chunks[index]) for index in ranked[:limit]]
 
+    def verified_passages(self, patient_id: str) -> list[Passage]:
+        """All currently verified original passages for fixed source-consistency checks."""
+        return [_passage(chunk) for chunk in self._chunks(patient_id)]
+
     def warm(self, patient_id: str) -> None:
         """Build this patient's meaning index now, so their first question does not wait for it.
 
