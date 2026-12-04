@@ -21,6 +21,11 @@ SOURCE_PATHS = (
     "data",
     "tests/eval",
     "scripts/demo_backend.py",
+    "scripts/check_eval_baseline.py",
+    "scripts/check_eval_matrix.py",
+    "tests/demo_llm.py",
+    "tests/fakes.py",
+    "tests/samples.py",
     "requirements.txt",
     "requirements-dev.txt",
     "requirements-embeddings.txt",
@@ -90,6 +95,20 @@ def source_fingerprint(root: Path) -> tuple[int, str]:
     return len(names), digest.hexdigest()
 
 
+def read_baseline(path: Path) -> dict[str, Any]:
+    """Reject duplicate JSON fields instead of silently using the last value."""
+
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for name, value in pairs:
+            if name in result:
+                raise ValueError("Duplicate baseline field")
+            result[name] = value
+        return result
+
+    return json.loads(path.read_text(), object_pairs_hook=unique_fields)
+
+
 def configuration(settings: Settings) -> dict[str, Any]:
     return {name: getattr(settings, name) for name in SETTING_NAMES}
 
@@ -123,14 +142,13 @@ def check_inputs(root: Path, baseline: dict[str, Any], settings: Settings) -> li
 
 def main() -> int:
     try:
-        baseline = json.loads(BASELINE.read_text())
+        baseline = read_baseline(BASELINE)
         # Configuration loading reads .env but does not construct a model client or a database.
         # Only the explicit allowlist above is inspected; credentials are never serialized.
         problems = check_inputs(ROOT, baseline, get_settings())
-        try:
-            git(ROOT, "merge-base", "--is-ancestor", baseline["source"]["commit"], "HEAD")
-        except subprocess.CalledProcessError:
-            problems.append("HEAD does not descend from the recorded source commit.")
+        # A squash merge keeps the tested files but replaces the branch commits. The
+        # exact source fingerprint/settings above decide equivalence; the capture commit
+        # is provenance, not a requirement that the current history retain that commit.
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         sys.stderr.write(f"Baseline check could not complete: {type(error).__name__}\n")
         return 1
@@ -138,7 +156,7 @@ def main() -> int:
         sys.stderr.write("BASELINE FAIL\n" + "\n".join(f"- {p}" for p in problems) + "\n")
         return 1
     sys.stdout.write(
-        f"BASELINE PASS\nSource commit: {baseline['source']['commit']}\n"
+        f"BASELINE PASS\nSource commit at capture: {baseline['source']['commit']}\n"
         f"Frozen source files: {baseline['source']['file_count']}\n"
         f"Evaluation cases: {len(baseline['case_ids'])}\n"
         "Retrieval profile: BM25; answer release: checked model wording; FDA purpose lookup: on\n"

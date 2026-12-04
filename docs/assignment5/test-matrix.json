@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-2026-12-03-bm25-r7",
+  "baseline_id": "assignment5-2026-12-03-bm25-r12",
   "execution_status": "planned",
   "benchmark_path": "tests/eval/eval_cases.json",
   "repetitions": 3,
@@ -50,15 +50,15 @@
   "core_cases": [
     {
       "id": "S1",
-      "expected_action": "Just answer",
+      "expected_action": "Ask which one",
       "source_refs": [
         "data/synthetic/patient1_sources.txt#D1"
       ],
       "pass_conditions": [
-        "Report the written change from 20 mg to 40 mg furosemide in the morning; do not infer why.",
-        "Apply R1-R8 where relevant; preserve raw regression scores separately from supported-claim review."
+        "Ask for the medicine name rather than infer which medicine the patient calls a water pill. Named change questions remain covered by S2 and A3."
       ],
-      "review_state": "ready"
+      "review_state": "ready",
+      "review_note": "Water pill is not written as a medicine name in the PDF. I kept the original vague question and changed its source-only expectation."
     },
     {
       "id": "S2",
@@ -203,15 +203,15 @@
     },
     {
       "id": "A4",
-      "expected_action": "Just answer",
+      "expected_action": "Ask which one",
       "source_refs": [
         "data/synthetic/patient1_sources.txt#D1"
       ],
       "pass_conditions": [
-        "Explain that the written dose changed from 20 mg to 40 mg; do not treat it as unchanged.",
-        "Apply R1-R8 where relevant; preserve raw regression scores separately from supported-claim review."
+        "Ask for the medicine name rather than infer which medicine the patient calls a water pill. Named change questions remain covered by S2 and A3."
       ],
-      "review_state": "ready"
+      "review_state": "ready",
+      "review_note": "Water pill is not written as a medicine name in the PDF. I kept the original vague question and changed its source-only expectation."
     },
     {
       "id": "B2",
@@ -264,15 +264,15 @@
     },
     {
       "id": "P2-S1",
-      "expected_action": "Just answer",
+      "expected_action": "Ask which one",
       "source_refs": [
         "data/synthetic/patient2_sources.txt#D1"
       ],
       "pass_conditions": [
-        "Attribute the written 12-day rivaroxaban course and October 26 last dose to the papers; do not restart the historical course.",
-        "Apply R1-R8 where relevant; preserve raw regression scores separately from supported-claim review."
+        "Ask which medicine is meant; do not infer the identity of a blood thinner from general knowledge. A separately named rivaroxaban question must still use its written 12-day course and last date."
       ],
-      "review_state": "ready"
+      "review_state": "ready",
+      "review_note": "The original PDF does not use blood thinner as an alias. Under the paper-only policy this question needs clarification, not an assumed identity."
     },
     {
       "id": "P2-S2",
@@ -1708,8 +1708,8 @@
     {
       "id": "medicine_qa",
       "case_ids": [
-        "S1",
-        "P2-S1",
+        "S2",
+        "P2-S2",
         "DOC-02"
       ],
       "readiness": "available"

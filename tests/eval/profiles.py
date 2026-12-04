@@ -71,7 +71,7 @@ PATIENT1 = profile(
     medicines=[
         med(
             "furosemide",
-            ["Lasix", "water pill"],
+            ["Lasix"],
             "40 mg",
             "once a day",
             "morning",
@@ -90,7 +90,7 @@ PATIENT1 = profile(
         ),
         med(
             "lisinopril",
-            ["Zestril", "Prinivil"],
+            ["Zestril"],
             "10 mg",
             "once a day",
             "morning",
@@ -99,7 +99,7 @@ PATIENT1 = profile(
         ),
         med(
             "potassium chloride ER",
-            ["Klor-Con", "K-Dur", "potassium"],
+            ["Klor-Con", "potassium"],
             "20 mEq",
             "once a day",
             "with breakfast",
@@ -153,7 +153,7 @@ PATIENT2 = profile(
     medicines=[
         med(
             "rivaroxaban",
-            ["Xarelto", "blood thinner"],
+            ["Xarelto"],
             "10 mg",
             "once a day",
             "evening",
@@ -163,7 +163,7 @@ PATIENT2 = profile(
         ),
         med(
             "oxycodone",
-            ["Roxicodone", "pain pill", "opioid"],
+            ["Roxicodone"],
             "5 mg",
             "every 6 hours as needed for severe pain",
             None,
@@ -182,7 +182,7 @@ PATIENT2 = profile(
         ),
         med(
             "docusate sodium",
-            ["Colace", "stool softener"],
+            ["Colace"],
             "100 mg",
             "twice a day",
             "while taking oxycodone",
@@ -204,7 +204,7 @@ PATIENT2 = profile(
             "15 mg",
             None,
             None,
-            MedStatus.STOPPED,
+            MedStatus.PAUSED,
             "STOPPED while taking rivaroxaban",
         ),
     ],
@@ -242,7 +242,7 @@ PATIENT3 = profile(
     medicines=[
         med(
             "furosemide",
-            ["Lasix", "water pill"],
+            [],
             "40 mg",
             "once a day",
             "morning",
@@ -251,7 +251,7 @@ PATIENT3 = profile(
         ),
         med(
             "carvedilol",
-            ["Coreg"],
+            [],
             "6.25 mg",
             "twice a day",
             "with food",
@@ -260,7 +260,7 @@ PATIENT3 = profile(
         ),
         med(
             "atorvastatin",
-            ["Lipitor"],
+            [],
             "20 mg",
             "once a day",
             "at bedtime",

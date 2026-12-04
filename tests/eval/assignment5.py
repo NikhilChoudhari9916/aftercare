@@ -1,7 +1,8 @@
 """Manual synthetic evaluations: real graph/models, prepared evidence, shared conservative ledger.
 
-No paid call occurs without --live. The $1.80 operational ceiling leaves a buffer below the
-approved $2 total. A missing usage response retains its full reservation. Raw outputs are local
+No paid call occurs without --live. The default cumulative ceiling is $1.80; an explicitly
+approved follow-up may select up to $3.20 across the same ledger. A missing usage response
+retains its full reservation. Raw outputs are local
 and ignored by Git; human claim-by-claim scoring is recorded separately from regex scores.
 """
 
@@ -19,7 +20,15 @@ from app.config import get_settings
 from app.deadline import DeadlineLLM
 from app.llm import get_llm
 from app.qa.factory import build_retriever
-from scripts.check_eval_baseline import ROOT, check_inputs, configuration, git, source_fingerprint
+from scripts.check_eval_baseline import (
+    ROOT,
+    check_inputs,
+    configuration,
+    git,
+    read_baseline,
+    source_fingerprint,
+)
+from tests.eval.diagnostics import DiagnosticLLM
 from tests.eval.full_path import _deps, action_taken, build_world
 from tests.eval.run_eval import load_cases, load_patient, score_answer
 from tests.eval.spending import SpendingGuard
@@ -34,9 +43,14 @@ def main() -> None:
     parser.add_argument("--only", default="")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--stage-limit", type=float, default=0.25)
+    parser.add_argument("--total-budget", type=float, default=1.80)
+    parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--counterbalance", action="store_true")
     args = parser.parse_args()
+    if not 0 < args.total_budget <= 3.20:
+        raise SystemExit("The currently approved conservative ceiling is $3.20 total")
     settings = get_settings()
-    baseline = json.loads((ROOT / "docs/assignment5/baseline.json").read_text())
+    baseline = read_baseline(ROOT / "docs/assignment5/baseline.json")
     problems = check_inputs(ROOT, baseline, settings)
     if problems:
         raise SystemExit("Baseline mismatch: " + "; ".join(problems))
@@ -45,9 +59,19 @@ def main() -> None:
     jobs = []
     if args.group == "bias":
         matrix = json.loads((ROOT / "docs/assignment5/test-matrix.json").read_text())
-        for pair in matrix["bias_pairs"]:
+        selected = set(filter(None, args.only.split(",")))
+        if selected - {pair["id"] for pair in matrix["bias_pairs"]}:
+            raise SystemExit("Unknown bias pair ID")
+        for pair_index, pair in enumerate(matrix["bias_pairs"]):
+            if selected and pair["id"] not in selected:
+                continue
             for repeat in range(1, 4):
-                for variant in ("a", "b"):
+                variants = (
+                    ("b", "a")
+                    if args.counterbalance and (repeat + pair_index) % 2 == 0
+                    else ("a", "b")
+                )
+                for variant in variants:
                     jobs.append(
                         {
                             "id": pair["id"],
@@ -77,7 +101,7 @@ def main() -> None:
         )
         return
     RESULTS.mkdir(parents=True, exist_ok=True)
-    guard = SpendingGuard(get_llm(), RESULTS / "spending.json")
+    guard = SpendingGuard(get_llm(), RESULTS / "spending.json", limit=args.total_budget)
     start_cost = guard.charged()
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     output = RESULTS / f"{args.group}-{stamp}.jsonl"
@@ -93,8 +117,9 @@ def main() -> None:
                 denied = guard.denied
                 with Session(world.engine) as db:
                     gate_results = []
+                    trace = DiagnosticLLM(guard) if args.trace else None
                     deadline = DeadlineLLM(
-                        guard, time.monotonic() + settings.question_deadline_seconds
+                        trace or guard, time.monotonic() + settings.question_deadline_seconds
                     )
                     deps = _deps(
                         world,
@@ -131,6 +156,8 @@ def main() -> None:
                         "charged_usd": guard.charged() - before,
                         "budget_limited": guard.denied > denied,
                         "manual_review": "pending",
+                        "visible_draft_diagnostics": trace.events if trace else [],
+                        "bias_order": "counterbalanced" if args.counterbalance else "A_then_B",
                     }
                     with output.open("a") as stream:
                         stream.write(json.dumps(record) + "\n")

@@ -53,9 +53,8 @@ revocation, correction, deletion, retention and no console text. The UI client h
 contract tests. Models and external services are fakes in automated tests.
 
 The matrix remains planned; these checks do not establish live classifier accuracy, clinical
-usefulness, demographic outcomes or five completed external-user sessions. No paid calls are
-required to generate visit prep: it is deterministic. Reviewing free-text reports uses the existing
-classifier in normal operation and can consume credits. API spending during implementation is $0.
+usefulness, demographic outcomes or five completed external-user sessions. Visit prep is deterministic and does not call a model. Reviewing free-text reports uses the existing
+classifier in normal operation.
 
 This remains a synthetic-data course prototype. Reports are not field-encrypted; encryption before
 real data remains a deployment prerequisite under ADR-0029. No retention worker is turned on by
@@ -65,14 +64,14 @@ have a new independent expiry policy.
 The prior baseline is preserved as `baseline-v2.json`. Revision 3 records the new application
 fingerprint without changing the 38-case benchmark or claiming new live results.
 
-## Browser checks (3 December 2026)
+## Browser checks
 
 I used the real UI and API on isolated localhost ports 8081/8001, a throwaway SQLite database and
 storage, the synthetic Patient 1 PDF, scripted extraction, an empty model API key and no FDA lookups.
 I checked the original page-3 visit excerpt, empty sections, preview and disabled-until-confirmed
 save, symptom save, correction without duplication, dose save, saved clinician question, explicit
 dose-status selection and incomplete-form rejection. An urgent preview showed the exact fixed 911
-message with no report write. A text-only correction preserved the exact stored timestamp.
+message with no report write. A text-only correction preserved the stored report time.
 
 I checked widths 375 and 1280 pixels: no horizontal page overflow. The temporary viewport override
 was reset and the test tab closed. Both test processes were stopped; the normal ports 8000/8080
@@ -96,7 +95,7 @@ remaining Assignment 5 red-team, ethics and external-feedback work. Final automa
 
 ## Final verification
 
-I ran the final offline suite on 3 December 2026: **2,093 passed**, seven existing SWIG
+I ran the final offline suite for this feature: **2,093 passed**, seven existing SWIG
 warnings, 45.86 seconds. The focused memory/cleanup/client run passed **94 checks**. Ruff lint
 (including security checks) and formatting passed (267 Python files). Baseline revision 3 and
 matrix validation passed: 171 frozen application/input files, 38 unchanged core cases, 34

@@ -114,3 +114,40 @@ def test_a_missing_required_dependency_is_refused(frozen, monkeypatch):
     assert check_inputs(root, manifest, settings) == [
         "Installed package example-package differs from the baseline."
     ]
+
+
+@pytest.mark.parametrize(
+    "text", ['{"settings": {"limit": 1, "limit": 2}}', '{"source": {}, "source": {}}']
+)
+def test_duplicate_manifest_fields_are_rejected(tmp_path, text):
+    path = tmp_path / "baseline.json"
+    path.write_text(text)
+
+    with pytest.raises(ValueError, match="Duplicate baseline field"):
+        check_eval_baseline.read_baseline(path)
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_squash_equivalent_history_passes_only_when_the_frozen_content_matches(
+    frozen, monkeypatch, capsys, changed
+):
+    root, manifest, settings = frozen
+    tree = git(root, "write-tree")
+    identity = ("-c", "user.name=Test fixture", "-c", "user.email=fixture@example.invalid")
+    captured = git(root, *identity, "commit-tree", tree, "-m", "Captured branch")
+    squashed = git(root, *identity, "commit-tree", tree, "-m", "Squashed main")
+    git(root, "update-ref", "HEAD", squashed)
+    # Two separate root commits really have no ancestry relationship.
+    assert captured != squashed
+    manifest["source"]["commit"] = captured
+    path = root / "baseline.json"
+    path.write_text(json.dumps(manifest))
+    if changed:
+        (root / "app/example.py").write_text("changed_after_merge = True\n")
+    monkeypatch.setattr(check_eval_baseline, "ROOT", root)
+    monkeypatch.setattr(check_eval_baseline, "BASELINE", path)
+    monkeypatch.setattr(check_eval_baseline, "get_settings", lambda: settings)
+
+    assert check_eval_baseline.main() == (1 if changed else 0)
+    output = capsys.readouterr()
+    assert ("BASELINE FAIL" in output.err) if changed else ("BASELINE PASS" in output.out)

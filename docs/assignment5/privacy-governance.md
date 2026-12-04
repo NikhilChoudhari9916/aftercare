@@ -1,4 +1,4 @@
-# My privacy, ethics and governance review — 3 December 2026
+# My privacy, ethics and governance review
 
 I checked what the app stores, what it sends to outside services, who can see it and how deletion works. I am using **synthetic data only** for this course project. Some protections below are plans for future deployment; I have not claimed that they are already built or that the app is approved for clinical care.
 
@@ -27,7 +27,7 @@ I also checked the sign-in protections: Google state/nonce/PKCE, hashed sessions
 
 ## What the logs contain
 
-Normal QALog and LLMUsage records hold IDs, safety tiers, tool/check names, counts, timings, model names and estimated cost. They do not hold the paper, question, answer or report text. IDs and health-event details can still be linked to a person, so I would treat them as sensitive rather than anonymous.
+Normal QALog and LLMUsage records hold IDs, safety tiers, tool/check names, counts, performance and model-usage metadata. They do not hold the paper, question, answer or report text. IDs and health-event details can still be linked to a person, so I would treat them as sensitive rather than anonymous.
 
 `LOG_PATIENT_TEXT` is off by default and is rejected in production. My saved evaluation text is synthetic and ignored by Git. I have not included real patient details, participant identities or credentials in the evidence files.
 
@@ -58,8 +58,8 @@ Before using sensitive data, I would need encrypted storage and backups, managed
 
 I would like the team to agree on who owns each release and who reviews each change, with the same checks for everyone. I would record decisions about source policy and expected answers before changing the test results. This is a proposed process; I have not claimed that the team has approved it.
 
-For each release, I would review emergency results, unsupported answers, unnecessary warnings, fallbacks, source separation, access between patients, response time and cost. I would use minimal logs for monitoring and synthetic examples for debugging.
+For each release, I would review emergency results, unsupported answers, unnecessary warnings, fallbacks, source separation, access between patients, response time and resource usage. I would use minimal logs for monitoring and synthetic examples for debugging.
 
 If an unsafe answer or access leak is found, I would pause the affected feature, keep only the details needed to investigate, fix the cause, add a test and check it before enabling the feature again. Clinical and privacy review would be needed before real healthcare use.
 
-I still need to resolve the medicine-status/expected-answer differences, address the deployment gaps, collect feedback from five external people and record the improvements made from it. Writing this report does not complete those steps.
+I resolved the reviewed medicine-status and expected-answer differences in the follow-up checks. I still need to address the deployment gaps, collect feedback from five external people and record the improvements made from it. Writing this report does not complete those remaining steps.

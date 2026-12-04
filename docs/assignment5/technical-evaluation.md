@@ -1,4 +1,8 @@
-# Technical tests and fixes — 3 December 2026
+**Follow-up:** I have since completed the source, safety and retry investigation in
+[my follow-up review](follow-up-review.md). The results below describe the earlier run and
+remain here for comparison; they are not the current list of open fixes.
+
+# Technical tests and fixes
 
 I tested the app with synthetic discharge papers and checked the answers against the quoted text. I checked whether each answer was supported, answered the question and gave the right level of urgency. I kept the automatic scores and my review separate because a matching word or citation does not prove that an answer is correct.
 
@@ -6,16 +10,14 @@ I tested the app with synthetic discharge papers and checked the answers against
 
 | Test | What I found |
 |---|---|
-| First trial, revision 4 | I ran four questions, costing about $0.04431. One answer mentioned that a medicine had been stopped in hospital but did not explain the gap in the discharge list or ask the care team to clarify. |
+| First trial, revision 4 | I ran four questions. One answer mentioned that a medicine had been stopped in hospital but did not explain the gap in the discharge list or ask the care team to clarify. |
 | Main set, revision 5 | I ran all 38 questions once. The response action matched the existing expected action in **29/38 cases (76.3%)**. All **four emergency cases** returned the fixed 911 message. |
 | Retest, revision 6 | I reran B3, S2, P2-S1, P2-T1, P2-T3, P3-C7 and P3-L1. B3 and both P3 cases met their checks after the fixes. Four questions still returned a fallback instead of a full answer. |
 | PDF extraction | I uploaded the original Patient 1 and Patient 2 PDFs once each. The app extracted six medicines from each. I kept three medicine-status differences for review below. |
-| FDA lookup | I retrieved a real label-purpose section for furosemide and saved the source and time. I checked its separately labelled general-information answer. This was separate from the sample FDA text used in the main tests. |
+| FDA lookup | I retrieved a real label-purpose section for furosemide and saved the source. I checked its separately labelled general-information answer. This was separate from the sample FDA text used in the main tests. |
 | Offline checks | I ran 290 workflow tests, 243 history/safety checks and 83 answer-support checks. These groups overlap with the final full suite; I have not added them together as separate tests. |
 
 I did not count the two out-of-scope responses or the three unnecessary care-team warnings as exact action matches. For two urgent questions, the app still showed the correct nurse number, but its fallback did not fully explain the paper. I recorded both parts of that result.
-
-The model-cost estimate was **$0.85977** after the two PDF tests. Two calls returned no usage details, so I kept their full reserved amounts in the estimate. After the later bias tests, the shared total was **$1.311289**, within the $2 budget. The provider's final bill may be lower.
 
 ## My review of the 38 answers
 
@@ -97,9 +99,9 @@ The upload process checked the source quotes. I tested two original PDFs, not al
 
 ## Where I kept the results
 
-I saved the synthetic outputs in `tests/eval/results/assignment5/`, which Git ignores. The files include the answers, quoted evidence, safety results, tools used, failed checks, timings, settings, source version and cost. The numbered baseline files identify each tested version.
+I saved the synthetic outputs in `tests/eval/results/assignment5/`, which Git ignores. The files include the answers, quoted evidence, safety results, tools used, failed checks, settings and source version. The numbered baseline files identify each tested version.
 
-`python -m tests.eval.assignment5` is a free trial run unless `--live` is added. For paid tests, I used one shared spending record and only one paid process at a time. The guard reserves estimated maximum costs before each call and keeps the reservation if usage details are missing. This is a testing safeguard, not a spending limit built into the deployed app.
+`python -m tests.eval.assignment5` checks the planned runs without calling a model unless `--live` is added.
 
 ## Final check
 

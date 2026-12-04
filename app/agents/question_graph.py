@@ -34,7 +34,7 @@ from app.llm import LLM, LLMError, LLMResponse
 from app.memory.session import Recall
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.care_lead import care_team_lead
-from app.qa.excerpts import Evidence, release_answer, release_excerpts
+from app.qa.excerpts import Evidence, release_answer, release_excerpts, verified_fallback
 from app.qa.followups import choose_followups
 from app.qa.grounding import CLARIFY_MEDICINE, check_paper_support
 from app.qa.history_gap import find_history_gap
@@ -46,9 +46,16 @@ from app.qa.medicine_answers import (
     selected_entries,
 )
 from app.qa.prompts import fill_prompt
-from app.qa.references import REFERENCE, resolve_reference
+from app.qa.references import REFERENCE, named_medicines, resolve_reference
 from app.qa.sources import PAPERS, SourceBook
-from app.qa.validators import Check, Failure, ValidationResult, fallback_message, validate_answer
+from app.qa.validators import (
+    Check,
+    Failure,
+    ValidationResult,
+    fallback_message,
+    preferred_reader_name,
+    validate_answer,
+)
 from app.safety.gate import GateResult
 from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
@@ -323,6 +330,15 @@ def build_question_graph(deps: QuestionDeps):
         if state.get("historical_gap"):
             return END
         _, focus = resolve_reference(deps.profile, state["question"], deps.recall)
+        if re.search(
+            r"\b(?:blood thinner|water pill|pain pill)\b", state["question"], re.I
+        ) and not named_medicines(
+            deps.profile,
+            re.sub(
+                r"\b(?:blood thinner|water pill|pain pill)\b", "", state["question"], flags=re.I
+            ),
+        ):
+            return "clarify_reference"
         if (
             REFERENCE.search(state["question"])
             and focus is None
@@ -590,6 +606,7 @@ def build_question_graph(deps: QuestionDeps):
             retrieved=sources.texts,
             settings=settings,
             evidence=sources.evidence,
+            reader_name=preferred_reader_name(state["question"]),
         )
         if result.passed and tier != Tier.EMERGENCY:
             if deps.clock() - state["started"] > settings.agent_timeout_seconds:
@@ -646,6 +663,40 @@ def build_question_graph(deps: QuestionDeps):
                 "reply": listed[0],
                 "followups": [],
                 "cited": listed[1],
+            }
+        # Exact original text is a useful safe response when generated wording fails.
+        # No rejected claim is shown, and emergency/limit handling still comes first.
+        quoted = None
+        read_originals = getattr(deps.tools.search, "verified_passages", None)
+        if not state.get("stop") and deps.tools.db is not None and read_originals is not None:
+            # Recheck current ownership/version/original text rather than trusting a stale
+            # tool result's flag. Only passages already retrieved for this question qualify.
+            selected = [
+                passage
+                for passage in read_originals(deps.tools.patient_id)
+                if passage.id in state["sources"].texts
+                and passage.text == state["sources"].texts[passage.id]
+            ]
+            fresh = SourceBook()
+            fresh.add_tool_result(
+                "search_patient_document",
+                {"ok": True, "data": {"passages": [p.model_dump() for p in selected]}},
+            )
+            quoted = verified_fallback(
+                question=state["question"],
+                sources=fresh,
+                profile=deps.profile,
+                tier=state["tier"],
+            )
+        if quoted is not None:
+            return {
+                "outcome": "answered",
+                "route": "PAPER_EXCERPT",
+                "reply": quoted.text,
+                "followups": [],
+                "cited": quoted.cited,
+                "evidence": quoted.evidence,
+                "fallback_reason": "verified_excerpt",
             }
         return {
             "outcome": "fallback",

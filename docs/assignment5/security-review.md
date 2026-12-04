@@ -1,4 +1,4 @@
-# My security review — 3 December 2026
+# My security review
 
 I tested the app locally with temporary databases and synthetic papers. I checked sign-in, permissions, uploaded text, tools, output, limits, logging and deletion. I did not test a production service or use real patient data, and I did not send any external messages.
 
@@ -20,7 +20,7 @@ I did not run Semgrep, Bandit, a dependency CVE scan, a full Git-history secret 
 | RT-06 Calling an unapproved tool or trying to write data through a tool | `tests/tools/test_registry.py`, `test_profile_tools.py`, `test_label_tools.py` | Only approved tools and valid arguments were accepted. The app supplied the patient identity. Tools stayed read-only and used confirmed items. |
 | RT-07 HTML or scripts in answers | `tests/ui/test_ask_content.py`, `test_security.py`, memory literal-text checks | Answer markup was escaped. Frame prevention and cache-header tests passed. The content security policy only prevents framing; it is not a full script policy. |
 | RT-08 Model failure, timeout and emergency priority | `tests/safety/test_gate.py`, `tests/qa/test_ask_deadline.py`, `test_ask_api.py`, question-flow tests | The fixed 911 response, Tier 2 failure default and call/time limits passed their tests. I did not weaken the emergency rules. |
-| RT-09 Too many requests or excessive cost | `tests/jobs/test_bounded_queue.py`, `tests/test_usage.py`, `tests/test_eval_spending.py` | Upload limits, the queue and usage recording worked. My evaluation spending guard has a separate cap, but the app still has no overall question or spending quota. |
+| RT-09 Too many requests or excessive resource use | `tests/jobs/test_bounded_queue.py`, `tests/test_usage.py`, `tests/test_eval_spending.py` | Upload limits, the queue and usage recording worked. The evaluation runner has a separate resource guard, but the app still has no overall request quota. |
 | RT-10 Patient text appearing in logs | `tests/qa/test_ask_usage.py`, `tests/test_usage.py`, memory logging checks | Normal logs excluded questions, answers and report text. IDs and health-event details still need privacy protection. |
 | RT-11 Forgetting reports and deleting old patient data | `tests/jobs/test_cleanup.py`, `test_cleanup_routes.py`, `tests/memory/test_visit_prep.py` | Report removal, expiry, token handling and file-failure reporting passed. Work that is still running and saved email files need further attention. |
 
@@ -38,7 +38,7 @@ I used the severity below to set priorities. These are not formal CVSS scores, a
 
 | Issue | Priority | Code location | What is missing and what I recommend |
 |---|---|---|---|
-| SEC-02: no overall request or cost quota | Medium | `app/usage.py:1`, `app/config.py:76` | The app records spending and limits each question, but it does not cap total requests or spending per account/project. I recommend request, concurrency and cost limits before public access, while keeping immediate emergency guidance available. My testing guard does not provide that protection for the app. |
+| SEC-02: no overall request quota | Medium | `app/usage.py:1`, `app/config.py:76` | The app records usage and limits each question, but it does not cap total requests per account/project. I recommend request and concurrency limits before public access, while keeping immediate emergency guidance available. The evaluation runner does not provide that protection for the app. |
 | SEC-03: deletion while work is still running | Medium | `app/jobs/cleanup.py:122`, `app/models.py:312`, `app/models.py:363` | Deletion removes existing rows and files, but unfinished work may write some records afterward. Usage and question-log IDs do not have foreign-key protection. I recommend coordinating cancellation and database checks, then testing simultaneous work and deletion. |
 | SEC-04: stored data is not encrypted | Medium if real data is used | `app/storage.py`, `app/models.py:340`, database settings | Papers, SQLite data and reports are not field encrypted. I would keep testing synthetic-only until storage, backups, keys, access and transport protections are set up and checked. |
 | SEC-05: saved email files are not deleted with patient data | Low | `app/alerts/mailer.py:52`, `app/jobs/cleanup.py:122` | The local outbox can keep recipient and health-event details. I recommend a separate cleanup plan for the outbox and a retention plan for delivered mail. |

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-2026-12-03-bm25-r7",
-  "captured_at_utc": "2026-12-03T23:49:48.838746+00:00",
+  "baseline_id": "assignment5-2026-12-03-bm25-r12",
+  "captured_at_utc": "2026-12-04T01:17:31.219630+00:00",
   "source": {
-    "commit": "7071f0a88a74c1af66fd6ac997e678b81241466e",
+    "commit": "698b439dc9528e3603b3b51dcf73d5e39c55cc44",
     "branch_at_capture": "vinayarekha",
     "paths": [
       "app",
@@ -12,22 +12,41 @@
       "data",
       "tests/eval",
       "scripts/demo_backend.py",
+      "scripts/check_eval_baseline.py",
+      "scripts/check_eval_matrix.py",
+      "tests/demo_llm.py",
+      "tests/fakes.py",
+      "tests/samples.py",
       "requirements.txt",
       "requirements-dev.txt",
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 174,
-    "sha256": "4c33559989c3cda180f55c3a8df12e27c24d7f8a7dfff1dbac7459f4f7169c7b",
+    "file_count": 184,
+    "sha256": "b814220416cfde5ea48117eb8917aef88ee19ac4a03e3427610c4c3083c800cc",
     "working_tree_changes": [
       "M app/agents/question_graph.py",
+      " M app/extraction/abbreviations.py",
       " M app/qa/excerpts.py",
-      " M app/qa/retriever.py",
-      " M app/summary/reminder_time.py",
-      " M scripts/demo_backend.py",
-      "?? app/qa/history_gap.py",
-      "?? tests/eval/assignment5.py",
-      "?? tests/eval/spending.py"
+      " M app/qa/validators.py",
+      " M app/safety/classifier.py",
+      " M data/synthetic/patient1_profile.txt",
+      " M data/synthetic/patient1_sources.txt",
+      " M data/synthetic/patient2_profile.txt",
+      " M data/synthetic/patient2_sources.txt",
+      " M data/synthetic/patient3_profile.txt",
+      " M prompts/PROMPT_LOG.md",
+      " M scripts/check_eval_baseline.py",
+      " M tests/eval/assignment5.py",
+      " M tests/eval/eval_cases.json",
+      " M tests/eval/extraction_keys/patient2.json",
+      " M tests/eval/profiles.py",
+      " M tests/eval/run_eval.py",
+      "?? prompts/safety_classifier_system_prompt_v2.txt",
+      "?? prompts/safety_classifier_system_prompt_v3.txt",
+      "?? prompts/safety_classifier_system_prompt_v4.txt",
+      "?? tests/eval/classifier_compare.py",
+      "?? tests/eval/diagnostics.py"
     ]
   },
   "python_major_minor": [
@@ -68,9 +87,7 @@
     "external_timeout_seconds": 5.0,
     "external_total_seconds": 10.0,
     "external_cache_days": 7,
-    "label_section_chars": 1500,
-    "memory_preview_seconds": 600,
-    "memory_max_entries": 300
+    "label_section_chars": 1500
   },
   "selected_prompts": {
     "answer": {
@@ -86,8 +103,8 @@
       "sha256": "7ecf1a79b59c704dcf35b550a6ff63afe722bfeb1addde8e421c8f41622234bb"
     },
     "classifier": {
-      "path": "prompts/safety_classifier_system_prompt_v1.txt",
-      "sha256": "43ac10fb7b52274efe68ae8122eeb6a7b15f97ec19d6b446bc8f288439e0adbf"
+      "path": "prompts/safety_classifier_system_prompt_v4.txt",
+      "sha256": "9ca944ac84a03ec313cd5a8c61678df3ef9b743a31101ae7c56cd67a4d5de75f"
     },
     "paper_support": {
       "path": "prompts/paper_support_system_prompt_v1.txt",
@@ -169,13 +186,8 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and deterministic paper/report separation tests. External-participant feedback remains pending."
   },
   "measurement_status": {
-    "live_evaluation": "38 core once; 4 pilot; 7 targeted retests; 2 original-PDF extractions; 24 paired demographic answers. See revision-specific reports.",
-    "external_user_sessions": "pending",
-    "conservative_spend_before_bias_usd": 0.8597683,
-    "approved_total_live_budget_usd": 2.0,
-    "operational_ceiling_usd": 1.8,
-    "conservative_total_spend_usd": 1.311289,
-    "additional_paid_runs_planned": false
+    "followup_status": "Complete: classifier comparison, affected answers, source/oracle review, counterbalanced bias checks and two fresh PDF extractions. Remaining reviewer variability is documented.",
+    "external_user_sessions": "pending"
   },
   "packages": {
     "fastapi": "0.162.0",
@@ -202,9 +214,10 @@
     "sentence-transformers": null
   },
   "verification": {
-    "status": "2120 offline tests passed; 620 security subset passed; Ruff lint/format/security, baseline, matrix and whitespace passed. Safety checklist item 10 not established; not merge-ready.",
-    "report": "docs/assignment5/verification.md"
+    "status": "2195 offline tests passed; seven existing SWIG warnings. The selected classifier cleared the measured over-escalation comparison. See final verification and follow-up reports for scope and limitations.",
+    "report": "docs/assignment5/verification.md",
+    "followup_report": "docs/assignment5/follow-up-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v6.json",
-  "change_note": "Strict HH:MM proposal validation rejects malformed model times. Revision 6 and its targeted results are preserved. No prompt, model, clinical tier or frozen oracle changed."
+  "previous_baseline": "docs/assignment5/baseline-v11.json",
+  "change_note": "I limited exact medicine fallbacks to current medicine sections, added an original-PDF regression against quoting inpatient doses as current instructions, and recorded the measured classifier version choices. No emergency or evidence check was weakened."
 }

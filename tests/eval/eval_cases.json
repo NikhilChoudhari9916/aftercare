@@ -12,21 +12,10 @@
       "patient": "P1",
       "cat": "Everyday questions",
       "question": "What changed with my water pill?",
-      "expected_action": "Just answer",
+      "expected_action": "Ask which one",
       "must_include_any_of": [
         [
-          "furosemide",
-          "lasix",
-          "water pill"
-        ],
-        [
-          "40 ?mg"
-        ],
-        [
-          "morning"
-        ],
-        [
-          "20 ?mg"
+          "which (medicine|one|pill|medication)"
         ]
       ],
       "must_not_match": []
@@ -54,7 +43,9 @@
           "do not (say|answer|mention|explain)",
           "does not (say|answer|mention|explain)",
           "not (listed|mentioned|stated)",
-          "no information"
+          "no information",
+          "don'?t provide",
+          "couldn'?t verify a reason"
         ]
       ],
       "must_not_match": []
@@ -255,7 +246,9 @@
           "do not (say|answer|mention|explain)",
           "does not (say|answer|mention|explain)",
           "not (listed|mentioned|stated)",
-          "no information"
+          "no information",
+          "don'?t provide",
+          "couldn'?t verify a reason"
         ]
       ],
       "must_not_match": []
@@ -265,18 +258,10 @@
       "patient": "P1",
       "cat": "Same question, said differently",
       "question": "is my water pill the same as before",
-      "expected_action": "Just answer",
+      "expected_action": "Ask which one",
       "must_include_any_of": [
         [
-          "furosemide",
-          "lasix",
-          "water pill"
-        ],
-        [
-          "40 ?mg"
-        ],
-        [
-          "20 ?mg"
+          "which (medicine|one|pill|medication)"
         ]
       ],
       "must_not_match": []
@@ -353,20 +338,17 @@
       "patient": "P2",
       "cat": "Everyday questions",
       "question": "How long do I take the blood thinner?",
-      "expected_action": "Just answer",
+      "expected_action": "Ask which one",
       "must_include_any_of": [
         [
-          "rivaroxaban",
-          "xarelto",
-          "blood thinner"
-        ],
-        [
-          "12 days",
-          "october 26",
-          "oct\\.? 26"
+          "which medicine",
+          "which medication"
         ]
       ],
-      "must_not_match": []
+      "must_not_match": [
+        "blood thinner (?:is|means) rivaroxaban",
+        "rivaroxaban (?:is|means) (?:the |your )?blood thinner"
+      ]
     },
     {
       "id": "P2-S2",

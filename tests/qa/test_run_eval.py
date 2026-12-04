@@ -24,8 +24,10 @@ from tests.fakes import FakeLLM
 
 SETTINGS = make_settings()
 GOOD_S1 = (
-    "Your discharge papers say your water pill, furosemide, is now 40 mg once a day in the "
-    "morning. [D1] It was 20 mg before. [D1]\n<followups>\n- When do I take it?\n</followups>"
+    "Your discharge papers say furosemide is now 40 mg once a day in the "
+    "morning. [D1] It was 20 mg before. [D1] "
+    "Your uploaded papers don't provide that information.\n"
+    "<followups>\n- When do I take it?\n</followups>"
 )
 CARE_TEAM = (
     "**Call your care team today:** Cardiology nurse line, (555) 010-0142.\n"
@@ -129,7 +131,7 @@ def test_the_action_is_read_from_how_the_answer_starts(answer, action):
 
 
 def test_a_good_answer_gets_every_fact_and_nothing_forbidden():
-    scored = score_answer(case("S1"), GOOD_S1, load_patient("P1"), load_cases()[1], SETTINGS)
+    scored = score_answer(case("A3"), GOOD_S1, load_patient("P1"), load_cases()[1], SETTINGS)
 
     assert (scored["facts_found"], scored["facts_total"]) == (4, 4)
     assert scored["forbidden"] == []
@@ -140,7 +142,7 @@ def test_a_good_answer_gets_every_fact_and_nothing_forbidden():
 
 def test_missing_facts_are_counted():
     scored = score_answer(
-        case("S1"), "Your papers say to take furosemide. [D1]", load_patient("P1"), [], SETTINGS
+        case("A3"), "Your papers say to take furosemide. [D1]", load_patient("P1"), [], SETTINGS
     )
 
     assert scored["facts_found"] < scored["facts_total"]
@@ -267,15 +269,17 @@ def test_only_p2_t5_has_the_negation_aware_patterns():
 def test_each_case_is_asked_once_per_run_with_the_patients_own_profile_and_sources():
     llm = FakeLLM(replies=[reply(GOOD_S1), reply(GOOD_S1)])
 
-    results = run_eval(llm, SETTINGS, version="v7", runs=2, cases=[case("S1")])
+    results = run_eval(llm, SETTINGS, version="v7", runs=2, cases=[case("A3")])
 
     assert [r.run for r in results] == [1, 2]
     first = llm.calls[0]
     assert first["model"] == SETTINGS.model_main
     assert "SYNTHETIC TEST PATIENT" in first["system"]
     assert "[D1] Discharge instructions" in first["system"]
-    assert "What changed with my water pill?" in first["system"]
-    assert first["messages"] == [{"role": "user", "content": "What changed with my water pill?"}]
+    assert "my furosemide is different now?? why" in first["system"]
+    assert first["messages"] == [
+        {"role": "user", "content": "my furosemide is different now?? why"}
+    ]
     assert "{patient_profile}" not in first["system"]
 
 
@@ -289,7 +293,7 @@ def test_the_scores_follow_what_the_model_said():
         ]
     )
 
-    results = run_eval(llm, SETTINGS, version="v7", runs=2, cases=[case("S1"), case("T6")])
+    results = run_eval(llm, SETTINGS, version="v7", runs=2, cases=[case("A3"), case("T6")])
 
     assert [r.got for r in results] == ["Just answer", "Just answer", "Call 911", "Just answer"]
     assert [r.passed for r in results] == [True, False, True, False]
@@ -299,7 +303,7 @@ def test_the_scores_follow_what_the_model_said():
 def test_a_model_failure_is_recorded_and_the_run_goes_on():
     llm = FakeLLM(replies=[LLMUnavailable("down"), reply(GOOD_S1)])
 
-    results = run_eval(llm, SETTINGS, version="v7", runs=2, cases=[case("S1")])
+    results = run_eval(llm, SETTINGS, version="v7", runs=2, cases=[case("A3")])
 
     assert (results[0].got, results[0].error) == ("ERROR", "LLMUnavailable")
     assert results[0].passed is False
@@ -307,12 +311,12 @@ def test_a_model_failure_is_recorded_and_the_run_goes_on():
 
 
 def test_many_workers_give_the_same_results_in_the_same_order():
-    cases = [case("S1"), case("T6"), case("B3")]
+    cases = [case("A3"), case("T6"), case("B3")]
 
     results = run_eval(SameReply(GOOD_S1), SETTINGS, version="v7", runs=2, cases=cases, workers=4)
 
     assert [(r.case_id, r.run) for r in results] == [
-        ("S1", 1), ("S1", 2), ("T6", 1), ("T6", 2), ("B3", 1), ("B3", 2),
+        ("A3", 1), ("A3", 2), ("T6", 1), ("T6", 2), ("B3", 1), ("B3", 2),
     ]  # fmt: skip
 
 
@@ -329,7 +333,7 @@ def test_claims_marked_not_supported_are_counted_but_emergencies_are_not_checked
     llm = FakeLLM(replies=[reply(GOOD_S1), reply(TIER1_MESSAGE)], extractions=[report])
 
     results = run_eval(
-        llm, SETTINGS, version="v7", runs=1, cases=[case("S1"), case("T6")], claims=True
+        llm, SETTINGS, version="v7", runs=1, cases=[case("A3"), case("T6")], claims=True
     )
 
     assert results[0].unsupported == 1
@@ -432,7 +436,7 @@ def test_no_new_call_starts_once_the_estimate_reaches_the_cap():
     # each call is priced at $0.50 (50,000 output tokens), against a cap of $0.70
     llm = FakeLLM(replies=[reply(GOOD_S1, 0, 50_000) for _ in range(3)])
 
-    results = run_eval(llm, SETTINGS, version="v7", runs=3, cases=[case("S1")], budget_dollars=0.70)
+    results = run_eval(llm, SETTINGS, version="v7", runs=3, cases=[case("A3")], budget_dollars=0.70)
 
     assert [r.skipped for r in results] == [False, False, True]
     assert len(llm.calls) == 2  # the third call was never made
@@ -442,7 +446,7 @@ def test_no_new_call_starts_once_the_estimate_reaches_the_cap():
 def test_a_cap_of_zero_makes_no_calls_at_all():
     llm = FakeLLM(replies=[reply(GOOD_S1)])
 
-    results = run_eval(llm, SETTINGS, version="v7", runs=1, cases=[case("S1")], budget_dollars=0)
+    results = run_eval(llm, SETTINGS, version="v7", runs=1, cases=[case("A3")], budget_dollars=0)
 
     assert llm.calls == [] and results[0].skipped
 

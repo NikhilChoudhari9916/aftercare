@@ -35,7 +35,7 @@ from app.config import PROMPTS_DIR, Settings, get_settings
 from app.llm import LLM, LLMError, get_llm
 from app.qa.answer_text import parse_answer, plain_text
 from app.qa.prompts import fill_prompt, load_answer_prompt
-from app.qa.validators import validate_answer
+from app.qa.validators import preferred_reader_name, validate_answer
 from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
@@ -153,6 +153,11 @@ class RunResult:
         """Right action, every required fact, and nothing forbidden."""
         return self.action_ok and self.facts_ok and not self.forbidden and self.error is None
 
+    @property
+    def clean_model_passed(self) -> bool:
+        """A final excerpt can meet task checks without making rejected drafts pass."""
+        return self.passed and not self.checks and self.fallback_reason is None
+
 
 def cost_dollars(input_tokens: int, output_tokens: int) -> float:
     return (input_tokens * PRICE_PER_MTOK[0] + output_tokens * PRICE_PER_MTOK[1]) / 1_000_000
@@ -194,7 +199,12 @@ def score_answer(
     ]
     tier = TIER_FOR_ACTION.get(case["expected_action"], Tier.GENERAL)
     checked = validate_answer(
-        raw, tier=tier, profile=patient.profile, retrieved=patient.sources, settings=settings
+        raw,
+        tier=tier,
+        profile=patient.profile,
+        retrieved=patient.sources,
+        settings=settings,
+        reader_name=preferred_reader_name(case["question"]),
     )
     return {
         "got": classify_action(visible),

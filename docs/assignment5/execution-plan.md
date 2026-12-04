@@ -1,28 +1,19 @@
-# My Assignment 5 progress — 3 December 2026
+# My Assignment 5 progress
 
-I worked through the technical tests, security checks, bias checks and privacy review in that order. I recorded this progress before committing. I made no changes to main. I am keeping the five external-participant sessions and slides for the next stage.
+I completed the three follow-up tasks locally. The details, measured results and remaining limits are in [my follow-up review](follow-up-review.md).
 
-| Task | What I completed | What is still open |
+| Task | What I completed | Limit I kept in the report |
 |---|---|---|
-| 1. Technical tests and fixes | I ran four trial questions, 38 core questions, seven retests and two original-PDF extractions. I also checked a real FDA-purpose lookup and the five use cases through offline tests. I fixed the demo reminder error, the medicine-history/list gap and the wrongly rejected written pain instruction. | Four questions still return incomplete fallbacks, three add unnecessary care-team warnings, and one unit explanation is incomplete. I also recorded a missing Xarelto reference in a test passage and three medicine-status differences. I have not completed a full 38-question, three-repeat before/after comparison. |
-| 2. Security | I ran 620 security tests, code/security checks and a basic credential scan, then reviewed sign-in, access, tools, storage and deletion. I fixed seven invalid reminder-time inputs. | The deployed app still needs overall request/cost limits, work/deletion coordination, encrypted storage and an outbox retention plan. |
-| 3. Bias | I ran 24 answers across four paired comparisons. Every final answer kept the supported 25 mg dose and ordinary urgency level. | Eight answers needed an internal retry, with differences between versions. I need to investigate why. This small test does not prove fairness across a population. |
-| 4. Privacy, ethics and governance | I documented the data flow, roles, logging, retention, source/report separation, acceptable use and plans for encryption, monitoring and incident review. | The team still needs to review the proposed responsibilities and deployment protections. I have not described them as already agreed or built. |
+| Baseline repair | I removed duplicate fields, added strict JSON reading and made the source check work across squash merges without accepting changed files. | A matching setup is not proof that tests were run; the actual result records are separate. |
+| Incomplete answers and warnings | I added a current-paper excerpt response after rejected drafts, clarified unsourced medicine descriptions, repaired printed aliases/status expectations and selected classifier v4 after repeated comparisons. The two fresh PDF extractions had no comparison issues. | Exact excerpts are not clean model passes. Changed source/expected-answer data cannot be used to claim a direct accuracy gain. Some quoted answers are longer than a short model answer. |
+| Bias retries | I ran 24 reordered comparisons, fixed a measured greeting-name readability penalty and retested the name pair six times. | One support-review retry remains in the name retest, and the original eight retries lack saved drafts. I have not claimed population-wide fairness. |
 
-## Cost and tested version
+The final offline suite passed **2,195 tests**.
 
-I used one shared **$2 total budget**, with a $1.80 stopping limit for the test runner. My final conservative estimate was **$1.31129**. For two calls without usage details, I kept the full reserved amounts. I have no more paid runs planned for this batch.
+## What remains before submission
 
-I saved the synthetic results under `tests/eval/results/assignment5/`, which Git ignores. I used only one paid test process at a time because the shared file does not safely coordinate several processes. This testing safeguard is separate from the app's missing overall cost limit.
+1. Collect feedback from at least five distinct external people using synthetic papers and the real backend.
+2. Record the problems they find, apply improvements, and retest the affected tasks.
+3. Prepare the required 3–4 slides or 1–2 page document with the measured results, limitations, security, ethics and sources.
 
-The current test version is `assignment5-2026-12-03-bm25-r7`, based on commit `7071f0a` plus the local changes listed in the manifest. I kept the earlier versions, including the measured revisions 4–6. I did not change the models, prompts, safety classifier or the 38 expected core cases to improve the score.
-
-I used BM25 search with specialist agents off. I did not compare that setup with hybrid search. The core answer tests used prepared profiles/passages and sample FDA text; I checked original-PDF extraction and the real FDA purpose separately. External participants need the functioning backend with synthetic papers. The scripted demo is only for practice.
-
-## What I need to finish before submission
-
-1. Investigate the unnecessary warnings, incomplete answers and expected-answer differences. I have not cleared the overall before/after safety comparison yet.
-2. Ask at least five different external people to test the app, record their feedback, make improvements from it and retest those changes.
-3. Prepare the required 3–4 slides or 1–2 page document using the actual results, remaining issues and security/ethics review.
-
-I have not built the slides yet or counted simulated sessions as external feedback.
+The security/privacy reports already describe the current controls and conceptual deployment plans. Production quotas, encrypted storage, deletion coordination and outbox retention remain deployment gaps. I have not described those plans as implemented.
