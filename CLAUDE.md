@@ -1,3 +1,14 @@
+**Assignment 5 measured update (2026-12-03):** `docs/assignment5/README.md` is the current
+index. A 38-case one-pass model run, seven targeted retests, two original-PDF extractions and
+24 paired demographic answers are now recorded; older “not run” statements below are historical.
+Four recurring fallbacks, unnecessary escalations, status/key questions and demographic retry
+variation remain. No full 38×3 before/after comparison or external-participant study is claimed.
+The new fixed history-gap path uses verified original hospital-course and explicitly closed
+medicine-list passages, explains the gap and asks the care team to clarify without choosing treatment.
+Broad paper-treatment answers still require an explicitly written medicine purpose/instruction.
+Malformed model clock proposals are rejected before reminder rounding. Prompts/classifier policy
+are unchanged; no production quota, encryption or cleanup-policy change is implied.
+
 **Visit preparation implementation (2026-12-03, existing ADR-0029/0030/0031/0060/0062):**
 `/visit-prep` is an owner-only screen with exact original-page visit quotations and separately
 labelled confirmed patient reports. `PatientMemoryEntry` stores symptom, taken/missed-dose and

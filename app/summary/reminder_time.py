@@ -6,6 +6,8 @@ day and snaps it to the dropdown's 30-minute steps, and the patient confirms it 
 A time the code rejects is simply not used.
 """
 
+import re
+
 from pydantic import BaseModel, Field
 
 from app.config import Settings
@@ -31,6 +33,8 @@ class TimeGuess(BaseModel):
 
 
 def _minutes(hhmm: str) -> int | None:
+    if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", hhmm):
+        return None
     try:
         hours, minutes = hhmm.split(":")
         value = int(hours) * 60 + int(minutes)

@@ -36,10 +36,10 @@ I will report the baseline version with each run. Because two source fixtures an
 oracles changed, I will not present differences in aggregate accuracy as improved model behavior. Structured review of
 actual quotations remains required, including negations, completeness and source separation.
 
-## Visit preparation is required
+## Visit preparation
 
-I included at least three acceptance scenarios for each of the five use cases. Visit preparation remains
-unimplemented, so VP-01 through VP-03 are required but blocked until built and tested. They cover
-paper visit details with empty logs, confirmed patient-reported symptom/dose/question records, and
-safety/access/lifecycle behavior. Patient reports must be labelled as reports, never as verified paper
-facts or a reason to change treatment. No live or external-user visit-preparation result is claimed.
+I included three scenarios for each of the five use cases. When I wrote the Task 2 plan, visit prep
+was still pending. It is now implemented, with offline tests for paper visit details and empty logs,
+confirmed symptom/dose/question reports, and safety, access and deletion. I keep personal reports
+labelled separately from verified paper facts. They cannot justify a treatment change. I have not
+counted these tests as external-participant feedback. See `visit-preparation.md` for the results.
