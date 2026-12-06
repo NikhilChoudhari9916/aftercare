@@ -246,6 +246,59 @@ home. Like reminders, medicine reminders, and stuff."
 **Retest after the change** (which tasks were run again, on which PDF, and the result):
 - Not yet.
 
+### User 7
+
+- **Date:** 2026-12-06, about 18:22 to 18:35
+- **Run by:** Tirth, with Claude Code asking the tasks and questions in chat and checking the
+  screen (browser screenshots and database counts, no patient text) after each reply
+- **Participant (general description, no name):** student, not in healthcare; has read discharge
+  papers or a medicine list before
+- **Backend:** real (`claude-sonnet-5-5` and `claude-haiku-5-5`)
+- **PDF used:** patient 3
+- **Started from a fresh state:** yes (old data moved to a dated folder before the session)
+- **Device and screen:** laptop, the app in the Claude desktop app's browser pane
+
+Times are approximate, taken from when chat messages were sent.
+
+| Task | Finished alone / with help / not finished | Time | Notes |
+|---|---|---|---|
+| 1. Sign in and upload | Alone | About 3 min, with task 2 | No problems reported |
+| 2. Check and confirm | Alone | (with task 1) | Went straight on from the upload and confirmed 12 items before reporting task 1 |
+| 3. Changes, evening medicines, calendar | Alone | About 3 min | All correct: new medicine "carvedilol"; evening "6pm - carvedilol", "9pm - atorvastatin". Downloaded the calendar without setting reminder times |
+| 4. Ask two questions | Alone | About 3 min | "What do I have to take at 6pm?" got "Your reminder times are on your Schedule page. You can also download a calendar file there."; their verdict: "No - it should tell me what medicine I have to take at 6pm". "Which medicine is new?" and "What changed?" were both answered (carvedilol as new), tagged "From your papers, page 1" |
+| 5. Record a symptom and a dose, prepare for the visit | With help (two small hints) | About 4 min | Asked "what date should I enter?" (pointed to the line under the date box) and whether to press "Start a new report" or "Review" (told which one saves). Saved one symptom report that included the medicines ("have already taken the morning medicines"); "Taken and missed doses" stayed empty |
+
+**What confused them** (their words in quotes where useful):
+- "Language around saving the report or starting a new one. It should be clear, and if reviewing
+  should only mention \"Review\"".
+- The date field on the report form ("what date should I enter?").
+
+**What they didn't trust:** "i didn't trust the ask agent. Because it did not give me the medicine
+I asked for at that time".
+
+**Would it help someone just home from hospital:** "This might help to some extent yes - as it is
+a common place to record things".
+
+**What they said about visit preparation:** "Visit Prep is helpful but useful to add any allergies
+or medications etc. When it happened can be defaulted to today and should give a disclaimer to set
+older date if already happened."
+
+**Review step:** "review step should be clearly shown, as right now it's only below the actual
+button. It should have a highlight particularly, or a border which shows that this is the review
+part. Or a popup is also fine." (Given as the answer to the question about task 2's review; from
+the wording it may describe the visit-prep report preview.)
+
+**Ease of use (1–5):** 4
+
+**Model usage:** 27 calls, estimated $0.0597 (`python -m app.usage_report`; includes the upload,
+3 logged questions and the symptom report).
+
+**What we changed because of this session** (link the PR, or "not changed" and why):
+- Not yet.
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+- Not yet.
+
 ## 6. Evidence checklist
 
 | Session | Run by | Done | Record sheet added | Changes made (PR links) |
@@ -256,6 +309,7 @@ home. Like reminders, medicine reminders, and stuff."
 | User 4 | Nikhil | | | |
 | User 5 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
 | User 6 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
+| User 7 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
 
 For the submission, also summarise across all five sessions:
 - [ ] At least five distinct external people, synthetic data only
