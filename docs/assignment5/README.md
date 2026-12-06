@@ -1,5 +1,5 @@
 **Ask fallback update:** I extended the verified-paper response to ordinary questions and corrected
-medicine-table headings. The current local baseline is revision **13**. See [my fix review](ask-fallback-review.md).
+medicine-table headings. The current local baseline is revision **14**. See [my fix review](ask-fallback-review.md).
 The earlier model measurements below remain attached to their original revisions.
 
 **Current follow-up:** I completed the three follow-up investigations. The baseline now checks

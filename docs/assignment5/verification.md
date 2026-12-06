@@ -1,4 +1,4 @@
-**Current Ask fix:** The source is now revision 13. Its checks are in [my fix review](ask-fallback-review.md).
+**Current Ask fix:** The source is now revision 14. Its checks are in [my fix review](ask-fallback-review.md).
 The earlier measured comparison and counts below describe revision 12.
 
 # My final checks

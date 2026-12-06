@@ -250,7 +250,12 @@ def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
 
 
 def verified_fallback(
-    *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+    *,
+    question: str,
+    sources: SourceBook,
+    profile: ConfirmedProfile,
+    tier: Tier,
+    route: str | None = None,
 ) -> ExcerptAnswer | None:
     """After rejected drafts, quote one relevant verified passage without rewording it.
 
@@ -283,12 +288,33 @@ def verified_fallback(
             )
         else:
             relevant = bool(words & set(tokens(text)))
+        score = 2 * len(words & set(tokens(f"{section} {text}")))
+        if (
+            tier == Tier.CARE_TEAM
+            and any(label in section for label in ("when to call", "warning"))
+            and words & set(tokens(text))
+        ):
+            score += 2  # keep a matching care-team warning ahead of a general medicine list
+        if not names and route == "MEDICINE":
+            # The router supplies intent, never medical facts. A conversational list request
+            # may share no words with the table. Count each confirmed medicine only once.
+            listed = sum(
+                any(
+                    re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I)
+                    for name in (medicine.name_as_written, *medicine.other_names)
+                    if name
+                )
+                for medicine in profile.medicines
+            )
+            relevant = relevant or listed > 0
+            score += listed + int(
+                listed > 0 and bool(re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section))
+            )
         if relevant:
-            score = len(words & set(tokens(f"{section} {text}")))
             candidates.append((score, cid))
     if not candidates:
         return None
-    # Prefer the passage covering most of the question; keep source order on a tie.
+    # Rank question overlap and medicine-route evidence; keep source order on a tie.
     _, cid = max(candidates, key=lambda item: item[0])
     text = sources.texts[cid]
     evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
