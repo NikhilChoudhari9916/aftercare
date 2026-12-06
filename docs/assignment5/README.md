@@ -1,9 +1,13 @@
+**Ask fallback update:** I extended the verified-paper response to ordinary questions and corrected
+medicine-table headings. The current local baseline is revision **13**. See [my fix review](ask-fallback-review.md).
+The earlier model measurements below remain attached to their original revisions.
+
 **Current follow-up:** I completed the three follow-up investigations. The baseline now checks
 matching content across squash merges, the selected classifier passed the repeated safety comparison,
 and I fixed a measured name-related readability penalty. I kept the remaining support-review retry
 as a limitation. See [my follow-up review](follow-up-review.md) and [final checks](verification.md).
 
-The current baseline is revision **12**, with **184 files**. The final offline suite passed
+The earlier measured baseline is revision **12**, with **184 files**. The final offline suite passed
 **2,195 tests**.
 Five external people, feedback improvements and the final slides/document remain pending.
 The earlier run summary below is kept for comparison.

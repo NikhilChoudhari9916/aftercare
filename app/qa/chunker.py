@@ -11,6 +11,9 @@ MIN_BODY_CHARS = 20  # a heading with almost nothing under it is not worth a chu
 HEADING_MAX_CHARS = 60
 HEADING_MAX_WORDS = 9
 BODY_LINE_MIN_CHARS = 40  # a heading is followed by a real sentence, not another label
+# These are medicine-table contents, even when followed by a long row.
+TABLE_HEADER = re.compile(r"^medicine\s+how to take it\s+what changed$", re.I)
+TABLE_CONTENT = re.compile(r"^(?:sig\s*:|medicine\s+how to take it\s+what changed$)", re.I)
 
 
 class PageText(Protocol):
@@ -130,6 +133,7 @@ def _repeated_lines(pages: Sequence[PageText]) -> set[str]:
 def _is_heading(line: str, next_line: str | None) -> bool:
     return (
         next_line is not None
+        and not TABLE_CONTENT.match(line)
         and len(next_line) >= BODY_LINE_MIN_CHARS
         and len(line) <= HEADING_MAX_CHARS
         and len(line.split()) <= HEADING_MAX_WORDS
@@ -145,6 +149,13 @@ def _chunk_page(page: int, lines: list[str]) -> list[RawChunk]:
     body: list[str] = []
     for index, line in enumerate(lines):
         next_line = lines[index + 1] if index + 1 < len(lines) else None
+        if TABLE_HEADER.fullmatch(line):
+            # Column labels separate the introduction from the first medicine row, but
+            # neither the labels nor a Sig line may replace the real section heading.
+            if body:
+                sections.append((section, body))
+            body = []
+            continue
         if _is_heading(line, next_line):
             if body or section:
                 sections.append((section, body))

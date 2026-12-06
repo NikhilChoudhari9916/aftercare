@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 from app.models import Chunk, ChunkSource, DocumentPage, ProfileVersion, RetrievalState
 from app.qa.aliases import expand_query
 from app.qa.bm25 import bm25_rank
-from app.qa.chunker import chunk_pages
+from app.qa.chunker import TABLE_CONTENT, chunk_pages
 from app.qa.embedding_search import EmbeddingSearch
 from app.qa.embeddings import EmbeddingUnavailable
 from app.qa.hybrid import reciprocal_rank_fusion
@@ -72,16 +72,20 @@ class Retriever:
             index_patient(self._db, patient_id)
         if profile.review_notices:
             return []
-        chunks = list(
-            self._db.exec(
-                select(Chunk)
-                .where(
-                    Chunk.patient_id == patient_id,
-                    Chunk.profile_version_id == profile.version_id,
-                )
-                .order_by(Chunk.position)
-            ).all()
+        chunk_query = (
+            select(Chunk)
+            .where(
+                Chunk.patient_id == patient_id,
+                Chunk.profile_version_id == profile.version_id,
+            )
+            .order_by(Chunk.position)
         )
+        chunks = list(self._db.exec(chunk_query).all())
+        if any(TABLE_CONTENT.match(chunk.section) for chunk in chunks):
+            # Previously indexed PDFs may still carry a Sig line as a heading. Rebuild
+            # only this patient's approved index, using the usual confirmation checks.
+            index_patient(self._db, patient_id)
+            chunks = list(self._db.exec(chunk_query).all())
 
         version = self._db.get(ProfileVersion, profile.version_id)
         if version is None or version.patient_id != patient_id:

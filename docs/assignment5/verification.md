@@ -1,3 +1,6 @@
+**Current Ask fix:** The source is now revision 13. Its checks are in [my fix review](ask-fallback-review.md).
+The earlier measured comparison and counts below describe revision 12.
+
 # My final checks
 
 I checked the follow-up changes against the recorded source and configuration. These results replace the earlier open over-escalation comparison for the tested inputs; the earlier raw results are still kept.

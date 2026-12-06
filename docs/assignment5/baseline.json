@@ -1,9 +1,8 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-2026-12-03-bm25-r12",
-  "captured_at_utc": "2026-12-04T01:17:31.219630+00:00",
+  "baseline_id": "assignment5-bm25-r13",
   "source": {
-    "commit": "698b439dc9528e3603b3b51dcf73d5e39c55cc44",
+    "commit": "1fe43954235148cda484c45bfbcaea7359cef45a",
     "branch_at_capture": "vinayarekha",
     "paths": [
       "app",
@@ -23,30 +22,11 @@
       "pyproject.toml"
     ],
     "file_count": 184,
-    "sha256": "b814220416cfde5ea48117eb8917aef88ee19ac4a03e3427610c4c3083c800cc",
+    "sha256": "217dc78fe98f1f6d0cab72556011d11e46da86b9347edb69478e07915e9c25c0",
     "working_tree_changes": [
-      "M app/agents/question_graph.py",
-      " M app/extraction/abbreviations.py",
+      " M app/qa/chunker.py",
       " M app/qa/excerpts.py",
-      " M app/qa/validators.py",
-      " M app/safety/classifier.py",
-      " M data/synthetic/patient1_profile.txt",
-      " M data/synthetic/patient1_sources.txt",
-      " M data/synthetic/patient2_profile.txt",
-      " M data/synthetic/patient2_sources.txt",
-      " M data/synthetic/patient3_profile.txt",
-      " M prompts/PROMPT_LOG.md",
-      " M scripts/check_eval_baseline.py",
-      " M tests/eval/assignment5.py",
-      " M tests/eval/eval_cases.json",
-      " M tests/eval/extraction_keys/patient2.json",
-      " M tests/eval/profiles.py",
-      " M tests/eval/run_eval.py",
-      "?? prompts/safety_classifier_system_prompt_v2.txt",
-      "?? prompts/safety_classifier_system_prompt_v3.txt",
-      "?? prompts/safety_classifier_system_prompt_v4.txt",
-      "?? tests/eval/classifier_compare.py",
-      "?? tests/eval/diagnostics.py"
+      " M app/qa/retriever.py"
     ]
   },
   "python_major_minor": [
@@ -186,8 +166,10 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and deterministic paper/report separation tests. External-participant feedback remains pending."
   },
   "measurement_status": {
-    "followup_status": "Complete: classifier comparison, affected answers, source/oracle review, counterbalanced bias checks and two fresh PDF extractions. Remaining reviewer variability is documented.",
-    "external_user_sessions": "pending"
+    "current_revision": "Local Ask fallback and chunker fix verified with 2210 offline tests. PR 61 is not included.",
+    "live_evaluation_current_revision": "Not run. Earlier live measurements belong to their saved revisions.",
+    "prior_measured_baseline": "docs/assignment5/baseline-v12.json",
+    "external_user_sessions": "No new participant records were added by this fix."
   },
   "packages": {
     "fastapi": "0.162.0",
@@ -214,10 +196,9 @@
     "sentence-transformers": null
   },
   "verification": {
-    "status": "2195 offline tests passed; seven existing SWIG warnings. The selected classifier cleared the measured over-escalation comparison. See final verification and follow-up reports for scope and limitations.",
-    "report": "docs/assignment5/verification.md",
-    "followup_report": "docs/assignment5/follow-up-review.md"
+    "status": "2210 offline tests passed; seven existing SWIG warnings. Lint, formatting, security lint, baseline, matrix and whitespace checks passed. Retrieval remained 23/26 in the same-process before/after comparison. No new live-model or participant evaluation is claimed.",
+    "report": "docs/assignment5/ask-fallback-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v11.json",
-  "change_note": "I limited exact medicine fallbacks to current medicine sections, added an original-PDF regression against quoting inpatient doses as current instructions, and recorded the measured classifier version choices. No emergency or evidence check was weakened."
+  "previous_baseline": "docs/assignment5/baseline-v12.json",
+  "change_note": "I extended verified excerpt fallback to ordinary paper questions, corrected medicine-table headings and refreshed legacy labels only within the current patient index. Prompts, validators, safety rules and benchmark cases are unchanged."
 }

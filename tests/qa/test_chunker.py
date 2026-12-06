@@ -139,3 +139,63 @@ def test_raw_pages_and_old_quotes_are_excluded_without_explicit_approval():
     assert "37 mg" in text
     assert "zebradrug" not in text and "999 mg" not in text
     assert any(c.section == "Food and drink" for c in chunks)
+
+
+def test_medicine_table_fields_are_body_text_not_section_headings():
+    page = Page(
+        1,
+        "Your medicine list\n"
+        "This is your complete list of medicines to take after discharge.\n"
+        "Medicine How to take it What changed\n"
+        "potassium chloride ER Take one tablet daily with breakfast. NEW\n"
+        "Sig: 20 mEq PO daily with food\n"
+        "lisinopril 10 mg Take one tablet daily in the morning. CONTINUED\n",
+    )
+    chunks = chunk_pages([page])
+    assert {chunk.section for chunk in chunks} == {"Your medicine list"}
+    assert "Sig: 20 mEq PO daily with food" in " ".join(chunk.text for chunk in chunks)
+    assert "lisinopril 10 mg" in " ".join(chunk.text for chunk in chunks)
+
+
+def test_original_patient_1_medicine_table_keeps_its_real_heading_and_every_row():
+    pages = read_pdf(PATIENT1_PDF.read_bytes(), max_pages=30)
+    chunks = chunk_pages(pages)
+    table = [chunk for chunk in chunks if chunk.section == "Your medicine list"]
+    text = " ".join(chunk.text for chunk in table)
+    for name in (
+        "furosemide",
+        "metoprolol",
+        "potassium chloride",
+        "lisinopril",
+        "acetaminophen",
+        "amlodipine",
+    ):
+        assert name in text
+    assert "Sig: 20 mEq PO daily with food" in text
+    assert not any(chunk.section.startswith(("Sig:", "Medicine How to")) for chunk in chunks)
+
+
+def test_legacy_table_labels_rebuild_only_the_current_patients_index(db, confirmed_patient):
+    from app.qa.retriever import Retriever
+    from tests.qa.conftest import other_patient
+    from tests.qa.test_index_and_retriever import chunks_of
+
+    other = other_patient(db)
+    others_before = [(c.id, c.text) for c in chunks_of(db, other)]
+    old = chunks_of(db, confirmed_patient)
+    old_ids = {c.id for c in old}
+    table = next(c for c in old if "lisinopril" in c.text)
+    table.section = "Sig: 20 mEq PO daily with food"
+    db.add(table)
+    db.commit()
+
+    search = Retriever(db)
+    found = search.search(confirmed_patient, "lisinopril", 20)
+    assert found and any("lisinopril" in p.text for p in found)
+    assert all(not p.section.startswith("Sig:") for p in found)
+    rebuilt_ids = {c.id for c in chunks_of(db, confirmed_patient)}
+    assert old_ids.isdisjoint(rebuilt_ids)
+    search.search(confirmed_patient, "lisinopril", 20)
+    assert rebuilt_ids == {c.id for c in chunks_of(db, confirmed_patient)}
+    assert others_before == [(c.id, c.text) for c in chunks_of(db, other)]
+    assert search.search(confirmed_patient, "warfarin", 20) == []
