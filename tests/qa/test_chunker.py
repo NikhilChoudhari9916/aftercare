@@ -139,3 +139,30 @@ def test_raw_pages_and_old_quotes_are_excluded_without_explicit_approval():
     assert "37 mg" in text
     assert "zebradrug" not in text and "999 mg" not in text
     assert any(c.section == "Food and drink" for c in chunks)
+
+
+def test_a_medicine_table_stays_under_its_own_heading():
+    # The column titles and each "Sig:" line are followed by a lowercase drug name, so none of
+    # them is a heading. Before, the table's rows were filed under "Sig: 20 mEq PO daily".
+    page = Page(
+        1,
+        "Your medicine list\n"
+        "This is your complete list of medicines. Bring all your bottles to your visit.\n"
+        "Medicine How to take it What changed\n"
+        "furosemide (LASIX) 40 mg Take 1 tablet by mouth once daily in the morning. CHANGED\n"
+        "Sig: 40 mg PO QAM\n"
+        "lisinopril (ZESTRIL) 10 mg Take 1 tablet by mouth once daily in the morning. CONTINUE",
+    )
+
+    sections = {c.section for c in chunk_pages([page])}
+
+    assert sections == {"Your medicine list"}
+
+
+def test_the_real_patient1_medicine_table_is_filed_under_the_medicine_list_heading():
+    chunks = chunk_pages(read_pdf(PATIENT1_PDF.read_bytes(), max_pages=30))
+
+    holding_medicines = [c for c in chunks if "acetaminophen" in c.text or "amlodipine" in c.text]
+
+    assert holding_medicines
+    assert {c.section for c in holding_medicines} == {"Your medicine list"}

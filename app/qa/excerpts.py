@@ -244,13 +244,36 @@ def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
     return f"{care_team_lead(profile)}\n\n{text}" if tier == Tier.CARE_TEAM else text
 
 
+# Words that carry no topic, so sharing one with a passage proves nothing. "Take" is in every
+# medicine row, and the rest are the verbs and fillers of a spoken question.
+_FALLBACK_STOPWORDS = frozenset(
+    "what when where which your have this that they with does take takes taking should would "
+    "could remind still about from need much many long know tell will there their them then "
+    "than also into just like make some only even been being please thank".split()
+)
+_HISTORY_SECTIONS = ("history", "hospital course")
+
+
+def _is_history(section: str) -> bool:
+    return any(label in section for label in _HISTORY_SECTIONS)
+
+
 def verified_fallback(
-    *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+    *,
+    question: str,
+    sources: SourceBook,
+    profile: ConfirmedProfile,
+    tier: Tier,
+    route: str | None = None,
 ) -> ExcerptAnswer | None:
     """After rejected drafts, quote one relevant verified passage without rewording it.
 
     A model's rejected text is never reused. Whole passages preserve qualifications and
     negations; edited/profile-only, unrelated and injected passages are not eligible.
+
+    The search already ranked these passages, so the choice here only decides whether one is
+    relevant enough to show, and which. A question that names no medicine can still show the
+    passage that shares its words, or, on the medicine route, the one that lists the medicines.
     """
     if not sources.paper_search_completed:
         return None
@@ -261,49 +284,56 @@ def verified_fallback(
         if medicine.name_as_written in requested
         for name in (medicine.name_as_written, *medicine.other_names)
     ]
-    words = set(re.findall(r"[a-z]{4,}", question.casefold())) - {
-        "what",
-        "when",
-        "where",
-        "your",
-        "have",
-        "this",
-        "that",
-        "they",
-        "with",
-        "does",
-    }
+    all_names = [
+        name
+        for medicine in profile.medicines
+        for name in (medicine.name_as_written, *medicine.other_names)
+        if name
+    ]
+    words = set(re.findall(r"[a-z]{4,}", question.casefold())) - _FALLBACK_STOPWORDS
+    best: tuple[int, str] | None = None
     for cid in _verified_originals(list(sources.texts), sources):
         text = sources.texts[cid]
+        section = str(sources.meta[cid].get("section", "")).casefold()
         if PURPOSE.search(question) and not _explicit_purpose(text, question, profile, text):
             continue
         if len(text) > 4000:
             continue  # never crop away a qualification to fit a quote
+        if _is_history(section):
+            continue  # an inpatient dose is not today's discharge instruction
+        in_medicine_section = bool(re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section))
         if names:
-            section = str(sources.meta[cid].get("section", "")).casefold()
-            if not re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section) or any(
-                label in section for label in ("history", "hospital course")
-            ):
-                continue  # an inpatient dose is not today's discharge instruction
-            relevant = any(
+            # The section label alone is not trusted: a medicine table row can be filed under a
+            # wrong heading. The passage must itself name the medicine the patient asked about.
+            if not any(
                 re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I) for name in names
-            )
-        else:
-            section = str(sources.meta[cid].get("section", "")).casefold()
-            relevant = (
-                tier == Tier.CARE_TEAM
-                and any(label in section for label in ("when to call", "warning"))
-                and bool(words & set(re.findall(r"[a-z]{4,}", text.casefold())))
-            )
-        if relevant:
-            evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
-            limitation = "I couldn't verify a fuller answer."
-            if re.search(r"\bwhy\b", question, re.I) and re.search(
-                r"\b(?:chang\w*|different|increas\w*|decreas\w*)\b", question, re.I
             ):
-                limitation = "I couldn't verify a reason for the change from these passages."
-            reply = (
-                f"{limitation} Here are the original words from your papers:\n\n" f"{text} [{cid}]"
-            )
-            return ExcerptAnswer(_lead(reply, tier, profile), [cid], evidence=[evidence])
-    return None
+                continue
+            score = 2 if in_medicine_section else 1
+        else:
+            passage_words = set(re.findall(r"[a-z]{4,}", text.casefold()))
+            shared = len(words & passage_words)
+            warns = any(label in section for label in ("when to call", "warning"))
+            score = 2 * shared
+            if tier == Tier.CARE_TEAM and warns and shared:
+                score += 2  # a warning passage is the likeliest answer to a symptom
+            if route == "MEDICINE":
+                listed = sum(
+                    bool(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I))
+                    for name in all_names
+                )
+                score += listed + (1 if in_medicine_section else 0)
+        if score > 0 and (best is None or score > best[0]):
+            best = (score, cid)
+    if best is None:
+        return None
+    cid = best[1]
+    text = sources.texts[cid]
+    evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
+    limitation = "I couldn't verify a fuller answer."
+    if re.search(r"\bwhy\b", question, re.I) and re.search(
+        r"\b(?:chang\w*|different|increas\w*|decreas\w*)\b", question, re.I
+    ):
+        limitation = "I couldn't verify a reason for the change from these passages."
+    reply = f"{limitation} Here are the original words from your papers:\n\n{text} [{cid}]"
+    return ExcerptAnswer(_lead(reply, tier, profile), [cid], evidence=[evidence])

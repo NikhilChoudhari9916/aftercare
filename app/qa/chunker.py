@@ -139,6 +139,12 @@ def _is_heading(line: str, next_line: str | None) -> bool:
     )
 
 
+def _starts_table_rows(next_line: str | None) -> bool:
+    """A table's column titles and its "Sig:" lines look like headings, but the row after them
+    starts with a lowercase drug name. A real heading is followed by the start of a sentence."""
+    return next_line is not None and next_line[0].islower()
+
+
 def _chunk_page(page: int, lines: list[str]) -> list[RawChunk]:
     sections: list[tuple[str, list[str]]] = []
     section = ""
@@ -148,7 +154,10 @@ def _chunk_page(page: int, lines: list[str]) -> list[RawChunk]:
         if _is_heading(line, next_line):
             if body or section:
                 sections.append((section, body))
-            section, body = line, []
+            # Still a split point, so the chunks keep their size, but a table's own lines do not
+            # rename the section: its rows stay under "Your medicine list".
+            section = section if _starts_table_rows(next_line) and section else line
+            body = []
         else:
             body.append(line)
     sections.append((section, body))
