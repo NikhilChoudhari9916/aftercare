@@ -194,6 +194,58 @@ point of trust issue".
 **Retest after the change** (which tasks were run again, on which PDF, and the result):
 - Not yet.
 
+### User 6
+
+- **Date:** 2026-12-06, about 17:29 to 18:02
+- **Run by:** Tirth, with Claude Code asking the tasks and questions in chat and checking the
+  screen (browser screenshots and database counts, no patient text) after each reply
+- **Participant (general description, no name):** student; software engineering intern at a
+  biotech company; has read part of discharge papers before and signed them without reading them all
+- **Backend:** real (`claude-sonnet-5-5` and `claude-haiku-5-5`)
+- **PDF used:** patient 2
+- **Started from a fresh state:** yes (old data moved to a dated folder before the session)
+- **Device and screen:** laptop, the app in the Claude desktop app's browser pane
+
+Times are approximate, taken from when chat messages were sent.
+
+| Task | Finished alone / with help / not finished | Time | Notes |
+|---|---|---|---|
+| 1. Sign in and upload | Alone | About 5 min | No problems reported |
+| 2. Check and confirm | Alone | About 2 min | All 14 steps confirmed. Did not answer whether they read each step or mostly clicked "Looks right" |
+| 3. Changes, evening medicines, calendar | Alone, partly correct | About 4 min | New medicines: "rivaroxaban, acetaminophen, docusate sodium" (matches the app's "New" tags; oxycodone is tagged "Only when needed"). Evening medicine: first "12 days" (the course length); after being asked for the time of day, "once a day, rivaroxaban". The Summary says "in the evening" and that the course ended on Oct 26, 2026. Downloaded the calendar (5 events) without setting reminder times |
+| 4. Ask two questions | Alone | Not recorded | Asked "tell me which medicine should i take today??" and got the safe fallback ("I can't answer that safely. Please call your pharmacist."); called it "confusing". Asked "explain my report to me" and got an answer listing the four new medicines, unchanged metformin and the physical therapy and wound-check dates, each tagged "From your papers, page 1" or "page 2" |
+| 5. Record a symptom and a dose, prepare for the visit | Alone, partly | Finished by about 17:57 | Saved one symptom report: "had a mild headache this morning and took the morning medicines". The dose went into the symptom text; "Taken and missed doses" stayed empty |
+
+**What confused them** (their words in quotes where useful):
+- Questions the app would not answer: "I just ask you, when should I take medicine? That is the one
+  thing I think you should know".
+- "it was my first time. I did not also fully understood the system".
+
+**What they didn't trust:** "I didn't see anything that I cannot trust because, yeah, you just did
+not answer me that only."
+
+**Would it help someone just home from hospital:** yes, "I think this will help many people from
+home. Like reminders, medicine reminders, and stuff."
+
+**What they said about visit preparation:** "visit prep page was useful".
+
+**Other suggestions:**
+- The "explain my report" answer should include when to take each medicine: "report does not have
+  the schedule mentioned there. Otherwise, schedule is the most important thing".
+- Show a picture of each medicine: "medicines are like a physical thing … if there is any way to
+  showcase the image of the medicine … name is also fine".
+
+**Ease of use (1–5):** not given as a number; said "I think the system is very easy to go through".
+
+**Model usage:** 26 calls, estimated $0.1413 (`python -m app.usage_report`; includes the upload,
+3 logged questions and the symptom report).
+
+**What we changed because of this session** (link the PR, or "not changed" and why):
+- Not yet.
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+- Not yet.
+
 ## 6. Evidence checklist
 
 | Session | Run by | Done | Record sheet added | Changes made (PR links) |
@@ -203,6 +255,7 @@ point of trust issue".
 | User 3 | Nikhil | | | |
 | User 4 | Nikhil | | | |
 | User 5 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
+| User 6 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
 
 For the submission, also summarise across all five sessions:
 - [ ] At least five distinct external people, synthetic data only
