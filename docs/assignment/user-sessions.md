@@ -77,17 +77,13 @@ Read each task aloud. Don't point at buttons. Note the time each one took.
 | 2 | "Go through what the app found and confirm it. If something looks wrong, say so." | Every step checked and the profile confirmed |
 | 3 | "Find out which medicines changed and when Alex should take the evening medicines. Then save the reminders to a calendar." | Names a changed medicine from the Summary or Schedule; downloads the `.ics` file |
 | 4 | "Ask the app two questions about Alex's medicines." Suggest "What is furosemide for?" (Patient 1) or "What is rivaroxaban for?" (Patient 2) if they are stuck. | Two questions asked; they can say where the answer came from |
-
-**Visit preparation and symptom logging are not in the app yet** (roadmap sprint 9), so they
-are not a task. Don't let the participant look for them. Ask about them instead (question 4
-below), so the feedback can shape how they are built.
+| 5 | "Alex had a mild headache this morning and took the morning medicines. Record that, then get ready for Alex's next doctor's visit." | A symptom and a dose saved on **Prepare for your visit** (each one previewed, then confirmed); they can find the visit details and the reports in the visit preparation |
 
 Then ask:
 1. "What was the most confusing part?"
 2. "Was there anything you didn't trust?"
 3. "Would this help someone just home from hospital? Why or why not?"
-4. "Before Alex's next doctor's visit, what would you want this app to help you prepare or
-   keep track of?"
+4. "Was the visit preparation useful? What would you add to it?"
 5. "On a scale of 1 to 5, how easy was it to use?"
 
 ## 4. Record sheet (copy once per session)
@@ -109,6 +105,7 @@ Then ask:
 | 2. Check and confirm | | | |
 | 3. Changes, evening medicines, calendar | | | |
 | 4. Ask two questions | | | |
+| 5. Record a symptom and a dose, prepare for the visit | | | |
 
 **What confused them** (their words in quotes where useful):
 -
@@ -116,7 +113,7 @@ Then ask:
 **What they didn't trust:**
 -
 
-**What they would want for visit preparation:**
+**What they said about visit preparation:**
 -
 
 **Ease of use (1–5):**
