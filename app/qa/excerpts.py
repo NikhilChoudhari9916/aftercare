@@ -16,6 +16,7 @@ from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_REPLIES
 from app.qa.references import named_medicines
 from app.qa.sources import PAPERS, SourceBook
+from app.qa.text import tokens
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
@@ -69,6 +70,10 @@ CONDITION_TERMS = (
     "diarrhea",
     "pneumonia",
     "breath",
+)
+# These describe the interface or the request, not a topic in a discharge passage.
+FALLBACK_FILLER_WORDS = frozenset(
+    "paper document say said written listed list explain tell please much often myself up".split()
 )
 NO_VERIFIED_TEXT = "I couldn't verify an answer in the original document text."
 NO_VERIFIED_PURPOSE = "I couldn't verify a medicine purpose in the retrieved original text."
@@ -245,7 +250,12 @@ def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
 
 
 def verified_fallback(
-    *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+    *,
+    question: str,
+    sources: SourceBook,
+    profile: ConfirmedProfile,
+    tier: Tier,
+    route: str | None = None,
 ) -> ExcerptAnswer | None:
     """After rejected drafts, quote one relevant verified passage without rewording it.
 
@@ -261,49 +271,57 @@ def verified_fallback(
         if medicine.name_as_written in requested
         for name in (medicine.name_as_written, *medicine.other_names)
     ]
-    words = set(re.findall(r"[a-z]{4,}", question.casefold())) - {
-        "what",
-        "when",
-        "where",
-        "your",
-        "have",
-        "this",
-        "that",
-        "they",
-        "with",
-        "does",
-    }
+    words = set(tokens(question)) - FALLBACK_FILLER_WORDS
+    candidates: list[tuple[int, str]] = []
     for cid in _verified_originals(list(sources.texts), sources):
         text = sources.texts[cid]
         if PURPOSE.search(question) and not _explicit_purpose(text, question, profile, text):
             continue
-        if len(text) > 4000:
-            continue  # never crop away a qualification to fit a quote
+        section = str(sources.meta[cid].get("section", "")).casefold()
+        if len(text) > 4000 or any(label in section for label in ("history", "hospital course")):
+            continue  # never crop qualifications or present inpatient history as current care
         if names:
-            section = str(sources.meta[cid].get("section", "")).casefold()
-            if not re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section) or any(
-                label in section for label in ("history", "hospital course")
-            ):
-                continue  # an inpatient dose is not today's discharge instruction
+            if not re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section):
+                continue
             relevant = any(
                 re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I) for name in names
             )
         else:
-            section = str(sources.meta[cid].get("section", "")).casefold()
-            relevant = (
-                tier == Tier.CARE_TEAM
-                and any(label in section for label in ("when to call", "warning"))
-                and bool(words & set(re.findall(r"[a-z]{4,}", text.casefold())))
+            relevant = bool(words & set(tokens(text)))
+        score = 2 * len(words & set(tokens(f"{section} {text}")))
+        if (
+            tier == Tier.CARE_TEAM
+            and any(label in section for label in ("when to call", "warning"))
+            and words & set(tokens(text))
+        ):
+            score += 2  # keep a matching care-team warning ahead of a general medicine list
+        if not names and route == "MEDICINE":
+            # The router supplies intent, never medical facts. A conversational list request
+            # may share no words with the table. Count each confirmed medicine only once.
+            listed = sum(
+                any(
+                    re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text, re.I)
+                    for name in (medicine.name_as_written, *medicine.other_names)
+                    if name
+                )
+                for medicine in profile.medicines
+            )
+            relevant = relevant or listed > 0
+            score += listed + int(
+                listed > 0 and bool(re.search(r"\bmedic(?:ine|ines|ation|ations)\b", section))
             )
         if relevant:
-            evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
-            limitation = "I couldn't verify a fuller answer."
-            if re.search(r"\bwhy\b", question, re.I) and re.search(
-                r"\b(?:chang\w*|different|increas\w*|decreas\w*)\b", question, re.I
-            ):
-                limitation = "I couldn't verify a reason for the change from these passages."
-            reply = (
-                f"{limitation} Here are the original words from your papers:\n\n" f"{text} [{cid}]"
-            )
-            return ExcerptAnswer(_lead(reply, tier, profile), [cid], evidence=[evidence])
-    return None
+            candidates.append((score, cid))
+    if not candidates:
+        return None
+    # Rank question overlap and medicine-route evidence; keep source order on a tie.
+    _, cid = max(candidates, key=lambda item: item[0])
+    text = sources.texts[cid]
+    evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
+    limitation = "I couldn't verify a fuller answer."
+    if re.search(r"\bwhy\b", question, re.I) and re.search(
+        r"\b(?:chang\w*|different|increas\w*|decreas\w*)\b", question, re.I
+    ):
+        limitation = "I couldn't verify a reason for the change from these passages."
+    reply = f"{limitation} Here are the original words from your papers:\n\n{text} [{cid}]"
+    return ExcerptAnswer(_lead(reply, tier, profile), [cid], evidence=[evidence])

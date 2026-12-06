@@ -171,3 +171,105 @@ def test_verified_fallback_works_on_original_pdf_text_and_avoids_the_hospital_co
             ) in " ".join(page.text.split())
     finally:
         world.engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("question", "section", "text"),
+    [
+        (
+            "When is my follow-up appointment?",
+            "Your follow-up appointments",
+            "Cardiology follow-up on Tuesday at 10:30 AM in Suite 300.",
+        ),
+        (
+            "How much fluid can I have?",
+            "Food and drink",
+            "Limit all fluids to 2 liters per day, including water, soup and ice.",
+        ),
+        (
+            "How often should I weigh myself?",
+            "Daily weight",
+            "Weigh yourself every morning, before breakfast and after using the bathroom.",
+        ),
+    ],
+)
+def test_ordinary_paper_questions_can_use_a_whole_relevant_excerpt(question, section, text):
+    sources = book(text, page=3)
+    sources.meta["D1"]["section"] = section
+    result = quote(sources, question=question)
+    assert result is not None
+    assert result.evidence[0].text == text
+    assert result.evidence[0].page == 3
+    assert result.cited == ["D1"]
+    assert not result.text.startswith("Please call")
+
+
+def test_the_most_relevant_passage_wins_instead_of_the_first_matching_medicine():
+    sources = book("Furosemide is listed among your medicines.")
+    sources.texts["D2"] = TEXT
+    sources.meta["D2"] = dict(sources.meta["D1"])
+    result = quote(sources, question="What is the furosemide dose each morning?")
+    assert result is not None
+    assert result.cited == ["D2"]
+    assert result.evidence[0].text == TEXT
+
+
+@pytest.mark.parametrize("section", ["Hospital course", "Past medical history"])
+def test_general_questions_never_quote_hospital_course_or_history(section):
+    sources = book("Fluid was restricted to 1 liter during the hospital stay.")
+    sources.meta["D1"]["section"] = section
+    assert quote(sources, question="How much fluid can I have?") is None
+
+
+@pytest.mark.parametrize("verified", [False, True])
+def test_general_fallback_still_requires_verified_relevant_paper_text(verified):
+    sources = book("Walk every day and rest when you feel tired.", verified=verified)
+    sources.meta["D1"]["section"] = "Activity"
+    assert quote(sources, question="When is my follow-up appointment?") is None
+
+
+def test_generic_words_do_not_make_an_unrelated_passage_relevant():
+    sources = book("Your papers list medicines to take each day.")
+    assert quote(sources, question="What do my papers say about insurance?") is None
+
+
+def test_two_rejected_followup_drafts_return_the_original_paper_passage(tmp_path):
+    settings = Settings(embeddings_enabled=False, embeddings_warm_up=False)
+    world = build_world(["P1", "P2"], settings, tmp_path)
+    question = "When is my follow-up cardiology appointment?"
+    search = use_tool()
+    search.tool_calls[0].input["query"] = question
+    llm = scripted(
+        routes=[route(question=question, focus=None)],
+        replies=[
+            *[reply("TIER 3") for _ in range(3)],
+            search,
+            say("The visit is tomorrow."),
+            say("The visit is tomorrow."),
+        ],
+    )
+    try:
+        with Session(world.engine) as db:
+            result = run_question(
+                _deps(world, db, llm, "P1", build_retriever(db, settings)), question
+            )
+        assert result.fallback_reason == "verified_excerpt"
+        assert result.task == "PAPER_EXCERPT"
+        assert "tomorrow" not in result.reply
+        assert "10:30" in result.reply
+        assert result.failed_checks and result.attempts == 2
+        assert result.citations[0].id == result.evidence[0].id
+        assert "orthopedic" not in result.reply.lower()
+    finally:
+        world.engine.dispose()
+
+
+def test_followup_does_not_match_only_the_up_in_a_dose_warning():
+    sources = book("Do not double up on your medicine after a missed dose.")
+    assert quote(sources, question="When is my follow-up appointment?") is None
+
+
+def test_a_relevant_but_unverified_followup_cannot_be_released():
+    sources = book("Cardiology follow-up on Tuesday in Suite 300.", verified=False)
+    sources.meta["D1"]["section"] = "Your follow-up appointments"
+    assert quote(sources, question="When is my follow-up appointment?") is None

@@ -687,6 +687,7 @@ def build_question_graph(deps: QuestionDeps):
                 sources=fresh,
                 profile=deps.profile,
                 tier=state["tier"],
+                route=state.get("route"),
             )
         if quoted is not None:
             return {
