@@ -32,10 +32,33 @@ way. One copy of the record sheet (section 4) per session, added to section 5 of
      participants would take that for how the app behaves, so don't run real sessions on it.
 
    If they were already running, stop each with Ctrl+C and start it again.
-2. Open http://localhost:8080, but do not sign in yet. `.env` must have `DEV_LOGIN=1`.
-3. Have `data/synthetic/patient1_discharge_summary.pdf` ready to upload. With the demo
-   backend, upload only this file: it answers with Patient 1 whatever PDF it is given.
-4. Have a blank copy of the record sheet (section 4) open, to take notes during the session.
+2. **Start every session from a fresh state.** "Test patient Alex" is the same account every
+   time, so without this the next participant sees the last one's papers and confirmations.
+   Before each session, with both programs stopped, move the old data aside (don't delete it;
+   you may need it to check a problem a participant reported):
+
+   ```bash
+   dest=~/aftercare-old-sessions/$(date +%Y%m%d-%H%M); mkdir -p "$dest"; [ -f aftercare.db ] && mv aftercare.db "$dest"/; [ -d storage ] && mv storage "$dest"/; echo "moved to $dest"
+   ```
+
+   Run it from the project folder. Then start both programs again (step 1). The backend creates a new, empty database when it
+   starts. These folders hold only synthetic data, but never commit them.
+3. Open http://localhost:8080, but do not sign in yet. `.env` must have `DEV_LOGIN=1`.
+4. Pick one PDF for the session from `data/synthetic/` and note it on the record sheet. Using
+   different ones across the five sessions gives broader feedback:
+
+   | File | Synthetic patient | Good for testing |
+   |---|---|---|
+   | `patient1_discharge_summary.pdf` | J.M., 67, heart failure | The easiest; changed, stopped and as-needed medicines |
+   | `patient2_discharge_summary.pdf` | R.S., 58, knee replacement | A blood thinner with a fixed number of days |
+   | `patient3_discharge_summary.pdf` | H.K., 71, heart failure | Contradictory paperwork (one medicine under two names) |
+   | `patient4_discharge_summary.pdf` | COPD, hospital shorthand | Dense abbreviations; the hardest to read |
+
+   The participant always signs in as **Test patient Alex**, whichever PDF they upload; tell
+   them "Alex" is just the name of the test account. With the demo backend, upload only
+   Patient 1: it answers with Patient 1 whatever PDF it is given. The papers' dates are in
+   October 2026, so the app may show short courses as already finished; that is expected.
+5. Have a blank copy of the record sheet (section 4) open, to take notes during the session.
 
 ## 2. What to say at the start (about 1 minute)
 
@@ -53,13 +76,19 @@ Read each task aloud. Don't point at buttons. Note the time each one took.
 | 1 | "Sign in as the test patient Alex, then upload Alex's discharge papers." | Signed in with **Test patient Alex**; the PDF is uploaded and checking starts |
 | 2 | "Go through what the app found and confirm it. If something looks wrong, say so." | Every step checked and the profile confirmed |
 | 3 | "Find out which medicines changed and when Alex should take the evening medicines. Then save the reminders to a calendar." | Names a changed medicine from the Summary or Schedule; downloads the `.ics` file |
-| 4 | "Ask the app two questions about Alex's medicines." Suggest "What is furosemide for?" if they are stuck. | Two questions asked; they can say where the answer came from |
+| 4 | "Ask the app two questions about Alex's medicines." Suggest "What is furosemide for?" (Patient 1) or "What is rivaroxaban for?" (Patient 2) if they are stuck. | Two questions asked; they can say where the answer came from |
+
+**Visit preparation and symptom logging are not in the app yet** (roadmap sprint 9), so they
+are not a task. Don't let the participant look for them. Ask about them instead (question 4
+below), so the feedback can shape how they are built.
 
 Then ask:
 1. "What was the most confusing part?"
 2. "Was there anything you didn't trust?"
 3. "Would this help someone just home from hospital? Why or why not?"
-4. "On a scale of 1 to 5, how easy was it to use?"
+4. "Before Alex's next doctor's visit, what would you want this app to help you prepare or
+   keep track of?"
+5. "On a scale of 1 to 5, how easy was it to use?"
 
 ## 4. Record sheet (copy once per session)
 
@@ -70,6 +99,8 @@ Then ask:
 - **Run by:**
 - **Participant (general description, no name):**
 - **Backend:** real / demo
+- **PDF used:** patient 1 / 2 / 3 / 4
+- **Started from a fresh state:** yes / no
 - **Device and screen:** laptop / phone width
 
 | Task | Finished alone / with help / not finished | Time | Notes |
@@ -85,11 +116,27 @@ Then ask:
 **What they didn't trust:**
 -
 
+**What they would want for visit preparation:**
+-
+
 **Ease of use (1–5):**
 
 **What we changed because of this session** (link the PR, or "not changed" and why):
 -
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+-
 ```
+
+## 4b. After a change: retest
+
+When a change is made because of feedback, retest it before marking it done:
+1. Start from a fresh state (section 1, step 2) with the same PDF the participant used.
+2. Run again only the tasks the change touches, as a participant would, without shortcuts.
+3. Write the result in that session's "Retest after the change" line, and link the PR.
+
+A retest by a teammate shows the fix works. It is not a new external session, so it doesn't
+count toward the five.
 
 ## 5. Sessions
 
