@@ -139,6 +139,61 @@ count toward the five.
 
 Add each completed record sheet here.
 
+### User 5
+
+- **Date:** 2026-12-06, about 16:03 to 17:26 (includes a setup pause in task 1)
+- **Run by:** Tirth, with Claude Code asking the tasks and questions in chat and checking the
+  screen (browser screenshots and database counts, no patient text) after each reply
+- **Participant (general description, no name):** student, not in healthcare; has read hospital
+  discharge papers or a medicine list before
+- **Backend:** real (`claude-sonnet-5-5` and `claude-haiku-5-5`)
+- **PDF used:** patient 1
+- **Started from a fresh state:** yes (old data moved to a dated folder before the session)
+- **Device and screen:** laptop, the app in the Claude desktop app's browser pane
+
+Times are approximate, taken from when chat messages were sent.
+
+| Task | Finished alone / with help / not finished | Time | Notes |
+|---|---|---|---|
+| 1. Sign in and upload | Alone | Not recorded accurately (setup pause) | Signed in alone. Upload was first blocked by "AfterCare's AI service is not set up on this server": `.env` had no API key (a setup fault, not the participant's). After the key was added, uploaded alone. Said "checking takes time like 5-7 secs" |
+| 2. Check and confirm | With help | About 15 min, with task 3's calendar part | Asked "what each step does". On warning signs, asked what "Fix it" and "check that 911 or care team matches your papers" mean, and why this is useful for an educated person; the facilitator explained. All 14 steps confirmed |
+| 3. Changes, evening medicines, calendar | With help | Not recorded | Set reminder times for 4 medicines and downloaded the calendar alone ("downloadable and working good"). Could not find which medicine changed or the evening medicine, even after the hint "try Summary or Schedule"; found both after being told to look at the tags under "Your medicines" on Summary. Answers correct: furosemide; metoprolol succinate ER |
+| 4. Ask two questions | Alone | Finished by about 16:53 | Asked 5 questions; "it is working". The questions, the answers and where they came from were not recorded (answers are not stored) |
+| 5. Record a symptom and a dose, prepare for the visit | Partly, with help | Not recorded | Could not find where to report the headache; after being pointed to "Add or correct a report", saved it. Stopped before recording the dose: "it is difficult and i feel bore and tired to find things" |
+
+**What confused them** (their words in quotes where useful):
+- The interface overall: "needs proper ui as it is confusing", "ui should be simple to understand".
+- Finding information: "i cannot find it so it is difficult to find" (which medicine changed, and when to take the evening medicine).
+- "more clicks to got to and more typing".
+- The warning-signs step wording ("Fix it"; "check that 911 or care team matches your papers").
+- Where to report a symptom on Prepare for your visit.
+- The facilitator's instruction to type "done" or "stuck" in chat was read as a button in the app
+  ("there is no done or stuck"): a problem with how the session was run, not with the app.
+
+**Observed by the facilitator** (screenshots, not said by the participant):
+- When scrolling, the top menu bar covers the top of the first card on the warning-signs step.
+- The saved symptom shows its time in UTC ("10:00 PM UTC" at about 5 p.m. local time).
+- The participant opened the People (aide invite) page, which is not part of any task.
+- The top menu has 9 items at laptop width.
+
+**What they didn't trust:** "trust issue is not problem as if we are typing then there is no
+point of trust issue".
+
+**Would it help someone just home from hospital:** not recorded (not answered).
+
+**What they said about visit preparation:** not recorded beyond the task notes above.
+
+**Ease of use (1–5):** 2
+
+**Model usage:** 33 calls, estimated $0.1356 (`python -m app.usage_report`; includes the upload,
+5 questions and the symptom report).
+
+**What we changed because of this session** (link the PR, or "not changed" and why):
+- Not yet.
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+- Not yet.
+
 ## 6. Evidence checklist
 
 | Session | Run by | Done | Record sheet added | Changes made (PR links) |
@@ -147,7 +202,7 @@ Add each completed record sheet here.
 | User 2 | Vinaya | | | |
 | User 3 | Nikhil | | | |
 | User 4 | Nikhil | | | |
-| User 5 | Tirth | | | |
+| User 5 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
 
 For the submission, also summarise across all five sessions:
 - [ ] At least five distinct external people, synthetic data only
