@@ -292,6 +292,11 @@ def fact_tiles(data: dict) -> None:
             with ui.element("div").classes("ac-fact" + (" is-missing" if missing else "")):
                 ui.label(label).classes("ac-fact-label")
                 ui.label(value).classes("ac-fact-value")
+    if any(missing for _, _, missing in medicine_facts(data)):
+        ui.label(
+            "Your papers may leave these details out. Do not guess or add a dose or timing. "
+            "Check your medicine label or ask your pharmacist or care team."
+        ).classes("ac-small")
 
 
 def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:

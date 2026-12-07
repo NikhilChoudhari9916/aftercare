@@ -5,6 +5,7 @@ show a "From your papers, page N" tag. Nothing here says whether the patient has
 and nothing tells anyone to start, stop, skip or change a medicine: it repeats the papers.
 """
 
+import re
 from datetime import date, datetime
 
 from pydantic import BaseModel
@@ -48,11 +49,28 @@ class SummaryMedicine(BaseModel):
     source_page: int | None
 
 
+class PaperMedicinePurpose(BaseModel):
+    name: str
+    quote: str | None
+    page: int
+
+
+class AbbreviationNote(BaseModel):
+    term: str
+    meaning: str
+    source: str
+    url: str
+    page: int
+    quote: str
+
+
 class Summary(BaseModel):
     version: int
     intro: str
     sections: list[SummarySection]
     medicines: list[SummaryMedicine] = []
+    medicine_purposes: list[PaperMedicinePurpose] = []
+    abbreviation_notes: list[AbbreviationNote] = []
     confirmed_at: datetime | None = None  # when the patient confirmed this profile
     possible_missed_lines: list[MissedLine] = []  # lines with a dose that were not extracted
 
@@ -71,8 +89,29 @@ def _name(medicine: ExtractedMedication) -> str:
     )
 
 
+def _distinct_timing(medicine: ExtractedMedication) -> str | None:
+    timing = medicine.timing
+    if timing and timing.casefold() in (medicine.frequency or "").casefold():
+        return None
+    return timing
+
+
+def _urgent_source_only(warning) -> bool:
+    return bool(re.search(r"\b(?:self[ -]harm|suicid\w*)\b", warning.text, re.I))
+
+
+def _urgent_words(warning) -> str:
+    quote = warning.source_quote.strip()
+    if not quote:
+        return "The original urgent instruction could not be verified. Please check your papers."
+    # Keep the actual destination in the paper (for example a crisis line), rather than
+    # inventing a care-team destination from the extraction schema's two tier labels.
+    match = re.search(r"Contact crisis line[^.]*[.]?", quote, re.I)
+    return "Your papers say: " + (match.group() if match else quote)
+
+
 def _how(medicine: ExtractedMedication) -> str:
-    parts = [medicine.dose, medicine.frequency, medicine.timing]
+    parts = [medicine.dose, medicine.frequency, _distinct_timing(medicine)]
     return ", ".join(part for part in parts if part)
 
 
@@ -98,7 +137,9 @@ def _medicine_card(medicine: ExtractedMedication, today: date | None) -> Summary
         name=medicine.name_as_written,
         other_names=[name for name in medicine.other_names if name],
         dose=medicine.dose,
-        how_often=" ".join(part for part in (medicine.frequency, medicine.timing) if part),
+        how_often=" ".join(
+            part for part in (medicine.frequency, _distinct_timing(medicine)) if part
+        ),
         status=medicine.status.value,
         as_needed=is_as_needed(medicine),
         note=note,
@@ -212,7 +253,7 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
                 source_page=w.source_page,
             )
             for w in profile.warning_signs
-            if w.tier == "CALL_911"
+            if w.tier == "CALL_911" and not _urgent_source_only(w)
         ],
     )
     add(
@@ -224,7 +265,16 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
                 source_page=w.source_page,
             )
             for w in profile.warning_signs
-            if w.tier == "CALL_CARE_TEAM"
+            if w.tier == "CALL_CARE_TEAM" and not _urgent_source_only(w)
+        ],
+    )
+    add(
+        "urgent_original",
+        "Urgent instructions from your papers",
+        [
+            SummaryLine(text=_urgent_words(w), source_page=w.source_page)
+            for w in profile.warning_signs
+            if _urgent_source_only(w)
         ],
     )
     add(

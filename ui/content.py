@@ -644,7 +644,7 @@ def visit_when_text(line) -> str:
 
 # --- the stricter check of medicines (ADR-0042) ------------------------------------------
 
-MISSING_FACT = "Not found"
+MISSING_FACT = "Not stated in your papers"
 NO_SCHEDULE_FACTS = {"STOPPED": "Stopped, no schedule", "PAUSED": "Paused, no schedule"}
 FLAGGED_CHIP = "Check this one"
 CHANGED_CHIP = "You changed this"

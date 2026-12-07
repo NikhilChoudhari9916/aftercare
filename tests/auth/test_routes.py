@@ -330,3 +330,19 @@ def test_logout_forgets_that_sessions_conversation_and_no_one_elses(
     assert memory.recall(mine, "patient-1").turns == ()
     assert len(memory.recall(other, "patient-1").turns) == 1
     get_session_memory.cache_clear()
+
+
+@pytest.mark.parametrize("missing", ["google_client_id", "google_client_secret"])
+def test_sign_in_readiness_requires_both_credentials_and_never_exposes_them(make_app, missing):
+    changed = make_settings(**{missing: ""})
+    with TestClient(make_app(changed), follow_redirects=False) as browser:
+        assert browser.get("/auth/options").json() == {"google_available": False}
+        response = browser.get("/auth/login")
+        assert response.headers["location"] == f"{UI_URL}/?error=google_not_configured"
+
+
+def test_sign_in_options_are_public_and_return_only_a_boolean(client):
+    response = client.get("/auth/options")
+    assert response.status_code == 200
+    assert response.json() == {"google_available": True}
+    assert "set-cookie" not in response.headers

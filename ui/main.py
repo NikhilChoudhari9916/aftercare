@@ -81,12 +81,16 @@ async def home(request: Request, error: str | None = None) -> None:
 
     with app_shell(me, wide=me is None, active="/"):
         if me is None:
-            signed_out(error)
+            try:
+                google_available = await backend.google_available()
+            except BackendUnavailable:
+                google_available = None
+            signed_out(error, google_available=google_available)
         else:
             await signed_in(me, session_token(request))
 
 
-def signed_out(error: str | None) -> None:
+def signed_out(error: str | None, *, google_available: bool | None = None) -> None:
     with ui.element("section").classes("ac-panel fade-up"):
         with ui.element("div").classes("ac-panel-copy"):
             with ui.element("div").classes("ac-badge"):
@@ -103,7 +107,21 @@ def signed_out(error: str | None) -> None:
             message = error_message(error)
             if message:
                 alert(message)
-            button("Sign in with Google", href=sign_in_url(BACKEND_URL), fit=True)
+            with ui.column().classes("gap-2 w-full").props("id=sign-in"):
+                if google_available is False:
+                    ui.label("Google sign-in is not available on this copy of AfterCare.").classes(
+                        "ac-small"
+                    )
+                    if DEV_LOGIN:
+                        ui.label("For this test, choose Test patient Alex or Sam below.").classes(
+                            "ac-small"
+                        )
+                    else:
+                        ui.label("Please ask the project team to set up sign-in.").classes(
+                            "ac-small"
+                        )
+                else:
+                    button("Sign in with Google", href=sign_in_url(BACKEND_URL), fit=True)
             if DEV_LOGIN:
                 ui.label("Test sign-in (development only, synthetic people)").classes("ac-small")
                 with ui.row().classes("w-full gap-3 no-wrap").style("max-width:30rem"):

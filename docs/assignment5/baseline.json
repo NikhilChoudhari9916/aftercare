@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r15",
+  "baseline_id": "assignment5-bm25-r19",
   "source": {
-    "commit": "46be58456fe7bb6244b2f1c7603858bab7df2d4f",
-    "branch_at_capture": "feat/visit-prep-usability",
+    "commit": "84754725ecfb0b9b1e6c1f6b428ac5ee94261002",
+    "branch_at_capture": "vinayarekha",
     "paths": [
       "app",
       "ui",
@@ -21,11 +21,28 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 184,
-    "sha256": "788d2dd5c40489679a35a462f790e90780aadb112a7aaef8bead4353038d9b70",
+    "file_count": 188,
+    "sha256": "78daa023a02314de7f3b1e223c15019f490ed51ed629228437de2d71de3d8aaa",
     "working_tree_changes": [
+      "M app/agents/question_graph.py",
+      " M app/auth/routes.py",
+      " M app/documents/changes.py",
+      " M app/qa/medicine_answers.py",
+      " M app/summary/routes.py",
+      " M app/summary/summary.py",
+      " M ui/api_client.py",
+      " M ui/components/shell.py",
       " M ui/content.py",
-      " M ui/pages/visit_prep.py"
+      " M ui/main.py",
+      " M ui/pages/confirm.py",
+      " M ui/pages/recommendations.py",
+      " M ui/pages/summary.py",
+      " M ui/pages/upload.py",
+      " M ui/theme.py",
+      "?? app/qa/abbreviation_answers.py",
+      "?? app/summary/paper_purposes.py",
+      "?? data/abbreviation_key.json",
+      "?? data/synthetic/patient_discharge_sample.pdf"
     ]
   },
   "python_major_minor": [
@@ -142,7 +159,8 @@
     "data/synthetic/patient1_discharge_summary.pdf",
     "data/synthetic/patient2_discharge_summary.pdf",
     "data/synthetic/patient3_discharge_summary.pdf",
-    "data/synthetic/patient4_discharge_summary.pdf"
+    "data/synthetic/patient4_discharge_summary.pdf",
+    "data/synthetic/patient_discharge_sample.pdf"
   ],
   "policy": {
     "patient_facts": "Only the current patient uploaded papers support patient-specific clinical facts.",
@@ -153,7 +171,8 @@
     "memory": "May identify a medicine reference; never supplies clinical evidence.",
     "emergency": "Fixed emergency handling takes priority over retrieval, edits and ordinary answers.",
     "conflicting_papers": "Explain the discrepancy and ask the care team to clarify; do not decide which instruction to follow.",
-    "visit_prep_reports": "Visit prep may display confirmed user log entries as explicitly labelled user reports, never verified paper facts or treatment overrides. Medicine Q&A still requires original-paper support."
+    "visit_prep_reports": "Visit prep may display confirmed user log entries as explicitly labelled user reports, never verified paper facts or treatment overrides. Medicine Q&A still requires original-paper support.",
+    "abbreviations": "Only the fixed sourced SOB/Na key may explain a literal term found in current original papers. Reference definitions are separately labelled and never establish symptoms, diagnoses, medicine purposes or instructions."
   },
   "scope": {
     "backend": "real application for future measured sessions; scripted demo is practice only",
@@ -162,13 +181,18 @@
     "data": "synthetic only; runner uses prepared fixtures, so real PDF extraction and browser sessions are separate checks",
     "external_label_results": "live label text can change; retain a synthetic evidence excerpt/source/date with each measured label case",
     "run_metadata": "Record actual UTC date/time, package versions, model IDs, retrieval mode, flags, repetitions and usage with every measured run",
-    "visit_preparation": "Implemented and covered by owner-only API, lifecycle and deterministic paper/report separation tests. External-participant feedback remains pending."
+    "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Visit-preparation form wording and layout only (ui/content.py, ui/pages/visit_prep.py), from external-user sessions Users 5-7. No backend, prompt, safety, retrieval or validator change.",
-    "live_evaluation_current_revision": "Not run. The 10-case, 3-repeat consistency rerun (docs/assignment5/consistency-rerun.md) measured revision 14, whose answer path this change does not touch.",
+    "current_revision": "Paper 4 feedback, controlled reference definitions, bounded edit comparison and reviewed Summary corrections; 2286 offline tests passed.",
+    "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
-    "external_user_sessions": "Users 5-7 recorded in docs/assignment/user-sessions.md; this revision applies their visit-preparation feedback."
+    "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
+    "prior_live_ask_revision14": "Five completed authenticated HTTP Ask requests with real models, original Patient 1 PDF pages and a reused prior verified extraction. Two generated answers and three original excerpts; partial list retained as a limitation. One interrupted W4 trial excluded.",
+    "prior_live_ask_report": "docs/assignment5/live-ask-retest.md",
+    "prior_live_ask_evidence": "docs/assignment5/evidence/live-ask-retest.json",
+    "complete_list_report": "docs/assignment5/complete-medicine-list.md",
+    "complete_list_evidence": "docs/assignment5/evidence/complete-medicine-list.json"
   },
   "packages": {
     "fastapi": "0.162.0",
@@ -195,9 +219,9 @@
     "sentence-transformers": null
   },
   "verification": {
-    "status": "2228 offline tests passed; seven existing SWIG warnings. 105 focused graph, grounding and fallback tests passed. Lint, formatting, security lint, baseline, matrix and whitespace checks passed. No new live-model or participant evaluation is claimed.",
-    "report": "docs/assignment5/ask-fallback-review.md"
+    "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
+    "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v14.json",
-  "change_note": "I changed only the visit-preparation report form: the report type is a row of buttons instead of a dropdown, the dose option and the date box are explained, the buttons read \"Review report\" and \"Clear form\", and the preview has a bordered \"Check your report\" heading. Answers, safety rules, validators and prompts are unchanged."
+  "previous_baseline": "docs/assignment5/baseline-v18.json",
+  "change_note": "I shortened edit notices without removing original/extracted/edited distinctions or the clinical review block, added controlled document-occurrence abbreviation explanations, and clarified missing medicine details. Prompts, model settings, emergency rules and clinical answer validators are unchanged. The fresh Summary follow-up preserves the original urgent destination and avoids repeating identical timing words."
 }

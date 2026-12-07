@@ -12,6 +12,13 @@ MedicineQuestion = Literal["new", "purposes", "list"]
 
 def medicine_question(question: str) -> MedicineQuestion | None:
     text = " ".join(question.casefold().strip(' \t\r\n?‘’“”"').split())
+    # A request to repeat the list adds no clinical instruction. Strip only this complete
+    # courtesy suffix; dose, symptom and reminder-setting clauses must stay in the question.
+    text = re.sub(
+        r"(?:[.!?]\s*|\s+)(?:can|could) you (?:please )?remind me(?: please)?[.!?]*$",
+        "",
+        text,
+    )
     if re.fullmatch(
         r"(?:which|what) (?:of )?(?:my |the )?(?:medicine|medication)s? "
         r"(?:is|are|was|were) (?:the )?new",
@@ -25,9 +32,10 @@ def medicine_question(question: str) -> MedicineQuestion | None:
     ):
         return "purposes"
     if re.fullmatch(
-        r"(?:what|which) (?:medicine|medication)s? (?:am i|do i) (?:taking|take|on)"
-        r"|what (?:is|are) (?:all )?(?:of )?(?:my|the) (?:medicine|medication|med)s?"
-        r"|(?:list|show|tell me) (?:me )?(?:all )?(?:of )?(?:my|the) (?:medicine|medication|med)s?",
+        r"(?:what|which) (?:medicine|medication|pill)s? (?:am i|do i) (?:taking|take|on)"
+        r"|what (?:is|are) (?:all )?(?:of )?(?:my|the) (?:medicine|medication|med|pill)s?"
+        r"|(?:list|show|tell me) (?:me )?(?:all )?(?:of )?(?:my|the) "
+        r"(?:medicine|medication|med|pill)s?",
         text,
     ):
         return "list"

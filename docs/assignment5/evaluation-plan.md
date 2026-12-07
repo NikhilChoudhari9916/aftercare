@@ -1,6 +1,7 @@
 **Follow-up:** I completed the investigations in `follow-up-review.md`. The active setup is
-revision 14. Earlier verification counts in this plan describe their original stages. The current Ask fix has
-its own offline checks in `ask-fallback-review.md`; earlier real-model outputs are not new results for this revision.
+revision 19. Earlier verification counts in this plan describe their original stages. The current Ask fix has
+its own offline checks in `ask-fallback-review.md` and a completed five-question HTTP/model retest in
+`live-ask-retest.md`. Earlier benchmark outputs remain attached to their original revisions.
 
 I have recorded the completed tests in `technical-evaluation.md`, `security-review.md`,
 `bias-evaluation.md` and `privacy-governance.md`. I ran the core questions once each and the
@@ -15,7 +16,7 @@ I will record model quality, demographic comparisons and external-user feedback 
 
 ## Current baseline and source policy
 
-I am using revision 14 in `baseline.json`: checked model wording, the labelled FDA
+I am using revision 19 in `baseline.json`: checked model wording, the labelled FDA
 general-purpose exception, BM25, answer v11, extraction v3, router v1 and specialist agents off.
 Revisions 1–11 are preserved in numbered manifests. Revision 3 added
 visit preparation and confirmed reports; it does not change the answer prompt, source policy,

@@ -6,7 +6,7 @@ from nicegui import ui
 from ui.api_client import Me
 from ui.backend import BACKEND_URL
 from ui.components.basics import button
-from ui.content import sign_in_url, sign_out_form
+from ui.content import sign_out_form
 
 
 def _initial(me: Me) -> str:
@@ -44,14 +44,15 @@ def _nav(me: Me | None, active: str) -> None:
                     current = " is-current" if target == active else ""
                     ui.link(text, target).classes("ac-nav-link" + current)
             if me is None:
-                button("Sign in", href=sign_in_url(BACKEND_URL), fit=True, compact=True)
+                button("Sign in", href="/#sign-in", fit=True, compact=True)
             else:
                 _account_menu(me)
 
 
 def _account_menu(me: Me) -> None:
     label = f"Menu for {escape(me.user.display_name)}"
-    with ui.button(color=None).props("round flat").props(f'aria-label="{label}"'):
+    with ui.button(color=None).props("flat").props(f'aria-label="{label}"').classes("ac-account"):
+        ui.label("Menu").classes("ac-menu-word")
         with ui.element("div").classes("ac-avatar"):
             ui.label(_initial(me))
         with ui.menu().props("auto-close"):

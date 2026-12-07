@@ -163,15 +163,29 @@ def test_two_failed_pills_drafts_use_route_and_reverify_real_pdf_for_the_current
             result = run_question(
                 _deps(world, db, llm, "P1", build_retriever(db, settings)), PILLS_QUESTION
             )
-        assert result.task == "PAPER_EXCERPT"
-        assert result.fallback_reason == "verified_excerpt"
+        assert result.task == "PAPER_LIST"
+        assert len(result.evidence) == len(result.citations) == 6
+        for name in (
+            "furosemide",
+            "metoprolol",
+            "potassium",
+            "lisinopril",
+            "acetaminophen",
+            "amlodipine",
+        ):
+            assert name in result.reply
+        assert "marked **STOPPED**" in result.reply
         assert result.attempts == 2 and result.failed_checks
         assert "Double your dose" not in result.reply
         assert "rivaroxaban" not in result.reply.lower()
         assert result.evidence[0].id == result.citations[0].id
-        assert any(
-            " ".join(result.evidence[0].text.split()) in " ".join(p.text.split())
-            for p in original_pages
+        assert all(
+            any(
+                passage.page == p.number
+                and " ".join(passage.text.split()) in " ".join(p.text.split())
+                for p in original_pages
+            )
+            for passage in result.evidence
         )
     finally:
         world.engine.dispose()

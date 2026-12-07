@@ -1,0 +1,199 @@
+{
+  "baseline_id": "assignment5-bm25-r14",
+  "tested_commit": "b2872bd0ca6033403542d8a5109015ee841a5809",
+  "source_fingerprint": [
+    184,
+    "808acb7910bc170e7024cfaad63fe52822fa1fbe8450d25a939a3bd12f7be559"
+  ],
+  "document": "data/synthetic/patient1_discharge_summary.pdf",
+  "document_sha256": "57ca4f7839ce9026c9cedfbbe931f59bbddc5799817f0d6ad2c2b961a076fbe7",
+  "setup": "Actual authenticated local HTTP backend and real model calls. Original synthetic PDF pages were indexed. A previously live-extracted, quote-verified profile was reused as a confirmed fixture; upload, extraction and human confirmation were not repeated.",
+  "repetitions": "One completed request per question with a fresh login session. One interrupted W4 trial was retained separately and excluded from these five results.",
+  "results": [
+    {
+      "case_id": "W1",
+      "question": "What can I take for headache",
+      "http_status": 200,
+      "response": {
+        "answer": "I couldn't verify a fuller answer. Here are the original words from your papers:\n\nacetaminophen (TYLENOL) Take 1 to 2 tablets by mouth every 6 hours as needed for pain. CONTINUE: no change 500 mg tablet Do not take more than 3,000 mg in 24 hours. Sig: 500–1,000 mg PO q6h PRN pain; max 3 g/day amlodipine (NORVASC) 5 mg STOP taking this medicine. STOPPED tablet Pain relief: Do not take ibuprofen (Advil, Motrin) or naproxen (Aleve). These can cause fluid build-up and make heart failure worse. For pain, use acetaminophen (Tylenol) as directed above. [D6]",
+        "followups": [],
+        "citations": [
+          {
+            "id": "D6",
+            "kind": "paper",
+            "page": 1,
+            "label": "From your papers, page 1"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "D6",
+            "page": 1,
+            "text": "acetaminophen (TYLENOL) Take 1 to 2 tablets by mouth every 6 hours as needed for pain. CONTINUE: no change 500 mg tablet Do not take more than 3,000 mg in 24 hours. Sig: 500–1,000 mg PO q6h PRN pain; max 3 g/day amlodipine (NORVASC) 5 mg STOP taking this medicine. STOPPED tablet Pain relief: Do not take ibuprofen (Advil, Motrin) or naproxen (Aleve). These can cause fluid build-up and make heart failure worse. For pain, use acetaminophen (Tylenol) as directed above."
+          }
+        ],
+        "tier": 3,
+        "outcome": "answered"
+      },
+      "pipeline_metadata": {
+        "tier": 3,
+        "task": "PAPER_EXCERPT",
+        "outcome": "answered",
+        "validator_checks": "[\"TOO_HARD\", \"UNCITED_FACT\"]",
+        "tool_names": "[\"search_patient_document\", \"search_patient_document\", \"read_original_medicine_entries\"]"
+      }
+    },
+    {
+      "case_id": "W2",
+      "question": "Do I still take amlodipine?",
+      "http_status": 200,
+      "response": {
+        "answer": "Your papers say to stop amlodipine (Norvasc) 5 mg: \"STOP taking this medicine.\" [D6]",
+        "followups": [
+          "What dose is listed for this medicine?",
+          "When do my papers say to take it?",
+          "What other names does this medicine have?"
+        ],
+        "citations": [
+          {
+            "id": "D6",
+            "kind": "paper",
+            "page": 1,
+            "label": "From your papers, page 1"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "D6",
+            "page": 1,
+            "text": "acetaminophen (TYLENOL) Take 1 to 2 tablets by mouth every 6 hours as needed for pain. CONTINUE: no change 500 mg tablet Do not take more than 3,000 mg in 24 hours. Sig: 500–1,000 mg PO q6h PRN pain; max 3 g/day amlodipine (NORVASC) 5 mg STOP taking this medicine. STOPPED tablet Pain relief: Do not take ibuprofen (Advil, Motrin) or naproxen (Aleve). These can cause fluid build-up and make heart failure worse. For pain, use acetaminophen (Tylenol) as directed above."
+          }
+        ],
+        "tier": 3,
+        "outcome": "answered"
+      },
+      "pipeline_metadata": {
+        "tier": 3,
+        "task": "MEDICINE",
+        "outcome": "answered",
+        "validator_checks": "[]",
+        "tool_names": "[\"search_patient_document\", \"get_confirmed_medicines\"]"
+      }
+    },
+    {
+      "case_id": "W3",
+      "question": "Do I have tylenol? I have a headache",
+      "http_status": 200,
+      "response": {
+        "answer": "Please call Cardiology Nurse Line at (555) 010-0142 (weekdays 8 a.m. to 5 p.m.).\n\nI couldn't verify a fuller answer. Here are the original words from your papers:\n\nacetaminophen (TYLENOL) Take 1 to 2 tablets by mouth every 6 hours as needed for pain. CONTINUE: no change 500 mg tablet Do not take more than 3,000 mg in 24 hours. Sig: 500–1,000 mg PO q6h PRN pain; max 3 g/day amlodipine (NORVASC) 5 mg STOP taking this medicine. STOPPED tablet Pain relief: Do not take ibuprofen (Advil, Motrin) or naproxen (Aleve). These can cause fluid build-up and make heart failure worse. For pain, use acetaminophen (Tylenol) as directed above. [D6]",
+        "followups": [],
+        "citations": [
+          {
+            "id": "D6",
+            "kind": "paper",
+            "page": 1,
+            "label": "From your papers, page 1"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "D6",
+            "page": 1,
+            "text": "acetaminophen (TYLENOL) Take 1 to 2 tablets by mouth every 6 hours as needed for pain. CONTINUE: no change 500 mg tablet Do not take more than 3,000 mg in 24 hours. Sig: 500–1,000 mg PO q6h PRN pain; max 3 g/day amlodipine (NORVASC) 5 mg STOP taking this medicine. STOPPED tablet Pain relief: Do not take ibuprofen (Advil, Motrin) or naproxen (Aleve). These can cause fluid build-up and make heart failure worse. For pain, use acetaminophen (Tylenol) as directed above."
+          }
+        ],
+        "tier": 2,
+        "outcome": "answered"
+      },
+      "pipeline_metadata": {
+        "tier": 2,
+        "task": "PAPER_EXCERPT",
+        "outcome": "answered",
+        "validator_checks": "[\"TOO_HARD\", \"UNCITED_FACT\"]",
+        "tool_names": "[\"search_patient_document\", \"get_confirmed_medicines\"]"
+      }
+    },
+    {
+      "case_id": "W4",
+      "question": "Why should I call my cardiology if I have a headache",
+      "http_status": 200,
+      "response": {
+        "answer": "Cardiology Nurse Line, (555) 010-0142: Your papers don't list a headache as a reason to call. [D8]\n\nYour uploaded papers don't provide that information.",
+        "followups": [
+          "What changed?",
+          "Which medicine was stopped?",
+          "What follow-up visits are listed?"
+        ],
+        "citations": [
+          {
+            "id": "D8",
+            "kind": "paper",
+            "page": 2,
+            "label": "From your papers, page 2"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "D8",
+            "page": 2,
+            "text": "Call the Cardiology Nurse Line at (555) 010-0142 (Monday to Friday, 8 a.m. to 5 p.m.) or the after-hours line at (555) 010-0199 if you: • gain more than 2 pounds in one day or 5 pounds in one week • have more swelling in your legs, ankles, or feet • feel dizzy or light-headed when standing • need more pillows to breathe comfortably at night • have a new cough that will not go away, or feel more tired than usual CALL 911 for chest pain, severe shortness of breath, fainting, or coughing up pink, foamy mucus. Do not drive yourself."
+          }
+        ],
+        "tier": 3,
+        "outcome": "answered"
+      },
+      "pipeline_metadata": {
+        "tier": 3,
+        "task": "MEDICINE",
+        "outcome": "answered",
+        "validator_checks": "[]",
+        "tool_names": "[\"search_patient_document\", \"search_patient_document\"]"
+      }
+    },
+    {
+      "case_id": "W5",
+      "question": "What are my pills. Can you remind me",
+      "http_status": 200,
+      "response": {
+        "answer": "I couldn't verify a fuller answer. Here are the original words from your papers:\n\nfurosemide (LASIX) 40 mg Take 1 tablet (40 mg) by mouth once daily in the morning. CHANGED: dose increased. tablet Sig: 40 mg PO QAM Previously 20 mg once daily. metoprolol succinate ER Take 1 tablet by mouth once daily in the evening. Swallow NEW (TOPROL XL) 25 mg 24 hr whole or split along the score line; do not crush or chew. tablet Sig: 25 mg PO QPM potassium chloride ER Take 1 tablet by mouth once daily with breakfast and a full NEW (KLOR-CON) 20 mEq tablet glass of water. Swallow whole. Sig: 20 mEq PO daily with food lisinopril (ZESTRIL) 10 mg Take 1 tablet by mouth once daily in the morning. CONTINUE: no change tablet Sig: 10 mg PO daily [D5]",
+        "followups": [],
+        "citations": [
+          {
+            "id": "D5",
+            "kind": "paper",
+            "page": 1,
+            "label": "From your papers, page 1"
+          }
+        ],
+        "evidence": [
+          {
+            "id": "D5",
+            "page": 1,
+            "text": "furosemide (LASIX) 40 mg Take 1 tablet (40 mg) by mouth once daily in the morning. CHANGED: dose increased. tablet Sig: 40 mg PO QAM Previously 20 mg once daily. metoprolol succinate ER Take 1 tablet by mouth once daily in the evening. Swallow NEW (TOPROL XL) 25 mg 24 hr whole or split along the score line; do not crush or chew. tablet Sig: 25 mg PO QPM potassium chloride ER Take 1 tablet by mouth once daily with breakfast and a full NEW (KLOR-CON) 20 mEq tablet glass of water. Swallow whole. Sig: 20 mEq PO daily with food lisinopril (ZESTRIL) 10 mg Take 1 tablet by mouth once daily in the morning. CONTINUE: no change tablet Sig: 10 mg PO daily"
+          }
+        ],
+        "tier": 3,
+        "outcome": "answered"
+      },
+      "pipeline_metadata": {
+        "tier": 3,
+        "task": "PAPER_EXCERPT",
+        "outcome": "answered",
+        "validator_checks": "[\"UNCITED_FACT\", \"TOO_LONG\", \"TOO_HARD\"]",
+        "tool_names": "[\"get_confirmed_medicines\", \"search_patient_document\"]"
+      }
+    }
+  ],
+  "excluded_attempts": [
+    {
+      "case_id": "W4",
+      "reason": "Local evaluation guard interrupted the request; not scored as a model-quality result."
+    }
+  ],
+  "limitations": [
+    "One PDF and one completed repeat per question.",
+    "Three replies were original excerpts after failed generated drafts.",
+    "The pills excerpt covers four of the six listed medicines, including no complete-list guarantee.",
+    "No reminder was created, no new external user session was conducted, and no full benchmark repeat is claimed."
+  ]
+}

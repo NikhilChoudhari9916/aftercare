@@ -1,12 +1,54 @@
 """Patient-visible edit history. Extracted values are never called original document facts."""
 
 import json
+import re
 
 from sqlmodel import Session, select
 
 from app.models import DocumentPage, ProfileChange, ProfileStatus, ProfileVersion, RetrievalState
 
 CHECK_DOCUMENTS = "Please check your documents or call your healthcare provider."
+
+
+def original_excerpt(original: str, before: dict) -> str:
+    """Locate an exact, bounded source quote or medicine line; never paste a whole page."""
+    flat = " ".join(original.split())
+    quote = " ".join(str(before.get("source_quote") or "").split())
+    name = before.get("name_as_written") or before.get("what") or before.get("name")
+    if quote and len(quote) <= 600 and quote in flat:
+        start = flat.index(quote)
+        if name:
+            # The dose can precede the extraction quote in a table. Keep the nearby original
+            # medicine name/dose so a correction can be compared, without copying the page.
+            first = str(name).split()[0]
+            nearby = list(
+                re.finditer(
+                    r"(?<!\w)" + re.escape(first) + r"(?!\w)",
+                    flat[max(0, start - 220) : start],
+                    re.I,
+                )
+            )
+            if nearby:
+                candidate = max(0, start - 220) + nearby[-1].start()
+                end = start + len(quote)
+                if "Sig:" not in quote:
+                    for line in original.splitlines():
+                        sig = " ".join(line.split())
+                        if "Sig:" not in sig:
+                            continue
+                        at = flat.find(sig, end, end + 220)
+                        if at >= 0:
+                            end = at + len(sig)
+                            break
+                if end - candidate <= 600:
+                    return flat[candidate:end]
+        return quote
+    if name:
+        pattern = re.compile(r"(?<!\w)" + re.escape(str(name)) + r"(?!\w)", re.I)
+        for line in original.splitlines():
+            if pattern.search(line) and len(line.strip()) <= 600:
+                return line.strip()
+    return "Relevant original wording could not be located. Please check this page in your PDF."
 
 
 def change_notices(db: Session, version: ProfileVersion) -> tuple[list[str], set[str]]:
@@ -76,7 +118,11 @@ def change_notices(db: Session, version: ProfileVersion) -> tuple[list[str], set
         lines.append(CHECK_DOCUMENTS)
         lines.append(
             f"Original document (page {number}): "
-            + (original if original else "Original text unavailable; no original value verified.")
+            + (
+                original_excerpt(original, before)
+                if original
+                else "Original text unavailable; no original value verified."
+            )
         )
         notices.append("\n\n".join(lines))
     return notices, {change.item_id for change in changes}

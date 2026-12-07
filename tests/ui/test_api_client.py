@@ -380,3 +380,19 @@ def test_confirming_says_whether_the_patient_looked_at_the_flagged_lines():
 
     assert b'"acknowledged_missed_lines":false' in bodies[0]
     assert b'"acknowledged_missed_lines":true' in bodies[1]
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_google_readiness_needs_no_cookie_and_sends_no_credentials(available):
+    def handler(request):
+        assert request.url.path == "/auth/options"
+        assert "cookie" not in request.headers
+        return httpx.Response(200, json={"google_available": available})
+
+    assert asyncio.run(client_with(handler).google_available()) is available
+
+
+@pytest.mark.parametrize("body", [{}, {"google_available": "false"}, []])
+def test_malformed_readiness_is_reported_as_unavailable(body):
+    with pytest.raises(BackendUnavailable):
+        asyncio.run(client_with(lambda request: httpx.Response(200, json=body)).google_available())

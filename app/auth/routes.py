@@ -95,6 +95,17 @@ def find_or_create_user(db: Session, *, sub: str, email: str, display_name: str)
     return user
 
 
+class SignInOptions(BaseModel):
+    google_available: bool
+
+
+@router.get("/auth/options", response_model=SignInOptions)
+def sign_in_options(settings: AppSettings) -> SignInOptions:
+    return SignInOptions(
+        google_available=bool(settings.google_client_id and settings.google_client_secret)
+    )
+
+
 @router.get("/auth/login")
 async def login(
     request: Request,
@@ -102,7 +113,7 @@ async def login(
     provider: Provider,
     next_path: Annotated[str, Query(alias="next")] = "/",
 ) -> Response:
-    if not settings.google_client_id:
+    if not (settings.google_client_id and settings.google_client_secret):
         # A browser follows this link, so send it back to the home page with a friendly message
         # instead of showing raw JSON.
         ui = settings.ui_url.rstrip("/")
