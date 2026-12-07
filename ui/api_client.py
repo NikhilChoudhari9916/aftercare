@@ -140,11 +140,28 @@ class SummaryMedicine(BaseModel):
     source_page: int | None
 
 
+class PaperMedicinePurpose(BaseModel):
+    name: str
+    quote: str | None
+    page: int
+
+
+class AbbreviationNote(BaseModel):
+    term: str
+    meaning: str
+    source: str
+    url: str
+    page: int
+    quote: str
+
+
 class Summary(BaseModel):
     version: int
     intro: str
     sections: list[SummarySection]
     medicines: list[SummaryMedicine] = []
+    medicine_purposes: list[PaperMedicinePurpose] = []
+    abbreviation_notes: list[AbbreviationNote] = []
     confirmed_at: str | None = None
     possible_missed_lines: list[MissedLine] = []
 
@@ -299,6 +316,24 @@ class BackendClient:
         self._base_url = base_url
         self._transport = transport
         self._timeout = timeout
+
+    async def google_available(self) -> bool:
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._base_url, transport=self._transport, timeout=self._timeout
+            ) as http:
+                response = await http.get("/auth/options")
+        except httpx.HTTPError as error:
+            raise BackendUnavailable(type(error).__name__) from error
+        if response.status_code != 200:
+            raise BackendUnavailable(f"status {response.status_code}")
+        try:
+            value = response.json()["google_available"]
+            if not isinstance(value, bool):
+                raise ValueError("unexpected response")
+            return value
+        except (ValueError, KeyError, TypeError) as error:
+            raise BackendUnavailable("unexpected response") from error
 
     async def me(self, session_token: str | None) -> Me | None:
         """Who is signed in? None means nobody. The UI keeps no auth state of its own."""

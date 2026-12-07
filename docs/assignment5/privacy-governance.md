@@ -52,7 +52,7 @@ Before using sensitive data, I would need encrypted storage and backups, managed
 - I expect general FDA purposes to stay clearly separate from patient-specific facts. Every medical statement about the patient needs support from the paper. A real quote or a positive model check alone does not prove the interpretation is correct.
 - I do not want the app to infer race, nationality, literacy, ability or clinical needs from a name, pronoun, reader age or English familiarity. Clearer wording is useful; changing facts or urgency is not. I recorded the actual paired results and limits in `bias-evaluation.md`.
 - I expect empty logs to mean no records, not perfect medicine adherence or no symptoms. A personal symptom report is not a verified diagnosis.
-- I will collect voluntary feedback from at least five different external people using synthetic papers. I will use participant codes and record tasks, observations, feedback and improvements without collecting unnecessary names or health details. Separate accounts or incognito windows do not count as separate people.
+- I recorded voluntary feedback for five external participants using synthetic papers; two records contain feedback only, without task timings or ratings. I will use participant codes and record tasks, observations, feedback and improvements without collecting unnecessary names or health details. Separate accounts or incognito windows do not count as separate people.
 
 ## How I would handle review and problems
 
@@ -62,4 +62,12 @@ For each release, I would review emergency results, unsupported answers, unneces
 
 If an unsafe answer or access leak is found, I would pause the affected feature, keep only the details needed to investigate, fix the cause, add a test and check it before enabling the feature again. Clinical and privacy review would be needed before real healthcare use.
 
-I resolved the reviewed medicine-status and expected-answer differences in the follow-up checks. I still need to address the deployment gaps, collect feedback from five external people and record the improvements made from it. Writing this report does not complete those remaining steps.
+I resolved the reviewed medicine-status and expected-answer differences in the follow-up checks. I still need to address the deployment gaps, record participant retests where available and prepare the final submission. The session guide records the feedback and local improvements already received. Writing this report does not complete those remaining steps.
+
+
+## Current acceptable-use policy
+
+I keep the formal allowed uses, prohibited uses, uncertainty rules and proposed oversight in
+[my acceptable-use policy](acceptable-use.md). The two fixed abbreviation definitions are
+separately sourced reference information, used only for terms present in the current paper;
+they do not introduce a diagnosis or patient-specific clinical fact.

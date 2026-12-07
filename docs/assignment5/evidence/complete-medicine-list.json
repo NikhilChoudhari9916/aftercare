@@ -1,0 +1,105 @@
+{
+  "baseline_id": "assignment5-bm25-r16",
+  "tested_commit": "84754725ecfb0b9b1e6c1f6b428ac5ee94261002",
+  "source_fingerprint": [
+    184,
+    "538ee18a073f22bc8cab234559c385424811a4d473057ed1822ecebbc2b6b90c"
+  ],
+  "document": "data/synthetic/patient1_discharge_summary.pdf",
+  "document_sha256": "57ca4f7839ce9026c9cedfbbe931f59bbddc5799817f0d6ad2c2b961a076fbe7",
+  "setup": "Authenticated actual HTTP backend, real models, original PDF, prior live extraction reused. No scripted model responses.",
+  "question": "What are my pills. Can you remind me",
+  "http_status": 200,
+  "response": {
+    "answer": "Your uploaded medicine list includes these medicines:\n\n- **furosemide** — marked **CHANGED**. [D2001]\n\n- **metoprolol succinate ER** — marked **NEW**. [D2002]\n\n- **potassium chloride ER** — marked **NEW**. [D2003]\n\n- **lisinopril** — marked **CONTINUE**. [D2004]\n\n- **acetaminophen** — marked **CONTINUE**. [D2005]\n\n- **amlodipine** — marked **STOPPED**. [D2006]",
+    "followups": [],
+    "citations": [
+      {
+        "id": "D2001",
+        "kind": "paper",
+        "page": 1,
+        "label": "From your papers, page 1"
+      },
+      {
+        "id": "D2002",
+        "kind": "paper",
+        "page": 1,
+        "label": "From your papers, page 1"
+      },
+      {
+        "id": "D2003",
+        "kind": "paper",
+        "page": 1,
+        "label": "From your papers, page 1"
+      },
+      {
+        "id": "D2004",
+        "kind": "paper",
+        "page": 1,
+        "label": "From your papers, page 1"
+      },
+      {
+        "id": "D2005",
+        "kind": "paper",
+        "page": 1,
+        "label": "From your papers, page 1"
+      },
+      {
+        "id": "D2006",
+        "kind": "paper",
+        "page": 1,
+        "label": "From your papers, page 1"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "D2001",
+        "page": 1,
+        "text": "furosemide (LASIX) 40 mg Take 1 tablet (40 mg) by mouth once daily in the morning. CHANGED: dose increased. tablet Sig: 40 mg PO QAM Previously 20 mg once daily."
+      },
+      {
+        "id": "D2002",
+        "page": 1,
+        "text": "metoprolol succinate ER Take 1 tablet by mouth once daily in the evening. Swallow NEW (TOPROL XL) 25 mg 24 hr whole or split along the score line; do not crush or chew. tablet Sig: 25 mg PO QPM"
+      },
+      {
+        "id": "D2003",
+        "page": 1,
+        "text": "potassium chloride ER Take 1 tablet by mouth once daily with breakfast and a full NEW (KLOR-CON) 20 mEq tablet glass of water. Swallow whole. Sig: 20 mEq PO daily with food"
+      },
+      {
+        "id": "D2004",
+        "page": 1,
+        "text": "lisinopril (ZESTRIL) 10 mg Take 1 tablet by mouth once daily in the morning. CONTINUE: no change tablet Sig: 10 mg PO daily"
+      },
+      {
+        "id": "D2005",
+        "page": 1,
+        "text": "acetaminophen (TYLENOL) Take 1 to 2 tablets by mouth every 6 hours as needed for pain. CONTINUE: no change 500 mg tablet Do not take more than 3,000 mg in 24 hours. Sig: 500–1,000 mg PO q6h PRN pain; max 3 g/day"
+      },
+      {
+        "id": "D2006",
+        "page": 1,
+        "text": "amlodipine (NORVASC) 5 mg STOP taking this medicine. STOPPED tablet"
+      }
+    ],
+    "tier": 3,
+    "outcome": "answered"
+  },
+  "pipeline_metadata": {
+    "tier": 3,
+    "task": "PAPER_LIST",
+    "outcome": "answered",
+    "validator_checks": "[\"UNCITED_FACT\", \"TOO_LONG\", \"TOO_HARD\"]",
+    "tool_names": "[\"get_confirmed_medicines\", \"search_patient_document\"]"
+  },
+  "review": {
+    "complete_original_entries": 6,
+    "citations": 6,
+    "original_row_passages": 6,
+    "all_evidence_matched_original_pdf": true,
+    "stopped_entry_marked": true,
+    "reply_type": "Code-written complete original list after generated drafts failed; not a clean model-answer pass."
+  },
+  "limits": "One completed live question with a prior verified extraction. No new upload/extraction, external participant, repeated-run stability or reminder-creation claim."
+}

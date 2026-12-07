@@ -49,7 +49,16 @@ async def recommendations_page(request: Request) -> None:
                 ui.label(RECOMMENDATIONS_EMPTY)
             for line in limits:
                 with ui.column().classes("gap-0"):
-                    ui.label(recommendation_text(line.text)).classes("font-bold text-lg")
+                    original = recommendation_text(line.text)
+                    expanded = original.replace(" Na ", " sodium (Na) ")
+                    ui.label(expanded).classes("font-bold text-lg")
+                    if expanded != original:
+                        ui.label(f"Original wording: {original}").classes("ac-small")
+                        ui.link(
+                            "Na means sodium — UCSF abbreviation key",
+                            "https://hospitalhandbook.ucsf.edu/appendix-b-abbreviations/appendix-b-abbreviations-0",
+                            new_tab=True,
+                        ).classes("ac-small")
                     if line.source_page:
                         ui.label(f"From your papers, page {line.source_page}").classes("ac-small")
         button("Home", kind="ghost", href="/")

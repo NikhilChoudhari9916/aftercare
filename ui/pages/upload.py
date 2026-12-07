@@ -11,6 +11,19 @@ from ui.layout import signed_in_owner
 MAX_PDF_BYTES = 10 * 1024 * 1024
 POLL_SECONDS = 1.5
 
+# Quasar keeps drag-and-drop and the native file picker on the same uploader.
+UPLOAD_HEADER = """
+<div class="ac-upload-prompt">
+  <q-icon name="upload_file" size="36px" aria-hidden="true" />
+  <div class="ac-h2">Drop your PDF here</div>
+  <div>or choose a file from your device</div>
+  <q-btn label="Browse files" no-caps unelevated class="ac-upload-browse"
+         :disable="!props.canAddFiles" aria-label="Browse for a discharge PDF">
+    <q-uploader-add-trigger />
+  </q-btn>
+</div>
+"""
+
 
 @ui.page("/upload")
 async def upload_page(request: Request) -> None:
@@ -86,11 +99,12 @@ async def upload_page(request: Request) -> None:
                     auto_upload=True,
                     max_files=1,
                     max_file_size=MAX_PDF_BYTES,
-                    label="Tap to choose your PDF",
+                    label="Drop your PDF here or browse files",
                 )
                 .props('accept=".pdf,application/pdf" flat')
                 .classes("ac-drop")
             )
+            uploader.add_slot("header", UPLOAD_HEADER)
             tip("Digital PDFs only for now, not photos or scans. Files up to 10 MB.")
 
         with ui.column().classes("ac-card fade-up") as progress:

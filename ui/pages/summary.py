@@ -89,6 +89,47 @@ async def summary_page(request: Request) -> None:
             ui.label("Your summary").classes("ac-title")
             ui.label(summary.intro).classes("ac-lead")
 
+        if summary.abbreviation_notes:
+            with ui.expansion("Words in your papers", icon="menu_book").classes("ac-card w-full"):
+                for note in summary.abbreviation_notes:
+                    ui.label(f"{note.term}: {note.meaning}").classes("font-bold")
+                    ui.link(note.source, note.url, new_tab=True).classes("ac-small")
+                    ui.label(f"Your papers use {note.term} on page {note.page}.").classes(
+                        "ac-small"
+                    )
+                ui.label("These are reference definitions, not a diagnosis or a new instruction.")
+
+        if summary.medicine_purposes:
+            with ui.column().classes("ac-card fade-up gap-3"):
+                ui.label("What are my medicines for?").classes("ac-h2")
+                ui.label(
+                    "These are the reasons written in your uploaded medicine instructions. "
+                    "A medicine's name alone does not tell us why it was prescribed for you."
+                )
+                for purpose in summary.medicine_purposes:
+                    with ui.column().classes("gap-1 w-full"):
+                        ui.label(purpose.name).classes("font-bold")
+                        if purpose.quote:
+                            ui.label("Your medicine instructions say:").classes("ac-small")
+                            ui.label(purpose.quote).classes("whitespace-pre-wrap")
+                            ui.label(f"From your papers, page {purpose.page}").classes("ac-small")
+                        else:
+                            ui.label(
+                                "I could not verify a purpose in these medicine instructions. "
+                                "Please ask your care team or pharmacist."
+                            ).classes("ac-small")
+                ui.label(
+                    "This repeats your papers; it is not a new instruction to take a medicine."
+                ).classes("ac-small")
+
+        elif summary.medicines:
+            with ui.column().classes("ac-card fade-up gap-2"):
+                ui.label("What are my medicines for?").classes("ac-h2")
+                ui.label(
+                    "I could not verify medicine purposes in this document format. "
+                    "Please check your papers or ask your care team or pharmacist."
+                )
+
         if summary.medicines:
             with ui.column().classes("gap-1 fade-up"):
                 ui.label("Your medicines").classes("ac-h2")
@@ -118,6 +159,17 @@ async def summary_page(request: Request) -> None:
                     label = SECTION_CHIPS.get(section.key)
                     if label:
                         chip(*label)
+                if section.key == "document_changes":
+                    ui.label(
+                        "Edited details need review. Open an item to compare the original "
+                        "extraction, your edit and the relevant words in the paper."
+                    )
+                    for index, line in enumerate(section.lines, 1):
+                        with ui.expansion(
+                            f"Review changed item {index}", icon="fact_check"
+                        ).classes("ac-fix w-full"):
+                            ui.label(line.text).classes("whitespace-pre-wrap")
+                    continue
                 for line in section.lines:
                     with ui.column().classes("gap-0"):
                         ui.label(line.text)

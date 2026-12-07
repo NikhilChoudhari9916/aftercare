@@ -1,20 +1,22 @@
-**Ask fallback update:** I extended the verified-paper response to ordinary questions and corrected
-medicine-table headings. The current local baseline is revision **14**. See [my fix review](ask-fallback-review.md).
-The earlier model measurements below remain attached to their original revisions.
-
-**Current follow-up:** I completed the three follow-up investigations. The baseline now checks
-matching content across squash merges, the selected classifier passed the repeated safety comparison,
-and I fixed a measured name-related readability penalty. I kept the remaining support-review retry
-as a limitation. See [my follow-up review](follow-up-review.md) and [final checks](verification.md).
-
-The earlier measured baseline is revision **12**, with **184 files**. The final offline suite passed
-**2,195 tests**.
-Five external people, feedback improvements and the final slides/document remain pending.
-The earlier run summary below is kept for comparison.
-
 # My Assignment 5 tests and reports
 
-I tested the recorded application version. I ran 38 core questions, seven retests, four trial questions, two original-PDF extractions and 24 paired demographic questions. These were different runs and versions, so I have not combined them into one success rate.
+The current local source is revision **19**. I recorded the paper 2 and paper 4 feedback,
+implemented the reviewed fixes, and checked the final candidate. The current full-suite count is **2,286 offline tests passed**. The
+actual live/browser outcomes are in [my final review](final-review.md).
+
+- [Final checks, live results, attack table and remaining limits](final-review.md)
+- [Small synthetic results export](evidence/final-candidate.json)
+- [Fresh extraction and workflow evidence](evidence/final-workflows.json)
+- [Acceptable-use policy](acceptable-use.md)
+- [Participant feedback and task records](../assignment/user-sessions.md)
+
+Five participant records contain feedback. Users 1 and 2 are feedback-only records; I have not
+invented their ratings, timings or a completed walkthrough. Users 5–7 have the fuller session
+records. I recorded local improvements and technical retests, but have not recorded repeat
+participant sessions for Users 1 and 2. The final slides/document remain pending.
+
+The earlier reports below retain their original source versions. Their historical test counts
+are not the current verification total, and results from different runs are not one success rate.
 
 ## My reports
 
@@ -31,7 +33,7 @@ I tested the recorded application version. I ran 38 core questions, seven retest
 
 The earlier full offline suite passed **2,120 tests**. The 620 security checks are part of that total.
 
-I investigated the warnings and incomplete answers in the follow-up. I still need to collect feedback from five external people, make improvements from that feedback and prepare the slides. I have not completed a full 38-question, three-repeat before/after comparison or claimed that the app is ready for clinical use.
+This earlier stage investigated warnings and incomplete answers before external feedback was recorded. Five feedback records and their local improvements are now listed above. The slides remain pending. I have not completed a full 38-question, three-repeat before/after comparison or claimed that the app is ready for clinical use.
 
 ## What I expected from the answers
 

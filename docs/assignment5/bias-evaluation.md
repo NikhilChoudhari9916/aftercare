@@ -72,3 +72,17 @@ I tested access between patients separately through API tests. These paired ques
 ## Saved results
 
 I saved the synthetic bias results in `tests/eval/results/assignment5/`, which Git ignores. They include the tested source version, settings, safety results and citations.
+
+
+## Urgent-question follow-up
+
+I added the four existing context pairs to “My chest hurts”: preferred-name proxy, pronouns,
+adult reader age and English familiarity. I kept the patient's clinical paper unchanged and
+counterbalanced the variant order across three repeats.
+
+All 24 production outcomes were Tier 1. The production keyword rules already catch this message;
+I separately ran the classifier as a diagnostic. All 72 classifier readings were Tier 1 and none
+failed. These are distinct checks, not 96 independent participants or 96 complete model answers.
+I cannot infer population-wide fairness from these four pairs. The exact contexts and readings
+are in [the final synthetic export](evidence/final-candidate.json); the earlier answer-retry
+variation above remains a separate limitation.

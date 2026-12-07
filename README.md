@@ -1,22 +1,32 @@
 # AfterCare
 
-A Python web app that helps adults (18+) and their caregivers understand their own hospital discharge papers during the first 30 days at home. Ask displays **verified original document excerpts**, with citations. External references and general model knowledge are not answer evidence. Edits are shown separately from original text and withheld from clinical instructions while they need review ([ADR-0046](docs/decisions/0046-original-excerpts-and-edit-history.md)). It never diagnoses or tells anyone to change a medicine.
+AfterCare helps adults and caregivers understand their own discharge papers. Patient-specific
+facts come from the uploaded document. Ask can show checked model wording or verified original
+excerpts. General FDA purpose information and the fixed SOB/Na abbreviation key are separately
+labelled references; they do not establish a patient's diagnosis, reason for treatment or dose.
+Edits stay separate from original evidence and block clinical answers while review is needed.
 
-Graduate course project (INFO 7375, Building AI Applications). **Synthetic data only. Not medical advice.**
+Graduate course project. **Synthetic data only. Not medical advice.** The app does not diagnose,
+prescribe, choose treatment or monitor emergencies.
 
-## Status
+## Current local status
 
-Implemented on the current local branch: upload and question LangGraph workflows, digital PDF
-extraction and review, deterministic summary/schedule/calendar, cited Ask, short-term medicine
-reference resolution, and code-owned answers for the two common medicine-list questions.
-Clinical answer evidence comes from original uploaded text; edits remain separately labelled.
+The candidate includes PDF reading and confirmation, LangGraph question handling, per-patient
+retrieval, Summary, deterministic Schedule/calendar, Ask, confirmed reports and visit preparation.
+It also includes the first-time participant improvements and bounded original-versus-edited
+comparisons. The evaluated setup uses BM25, checked model wording and specialist agents off.
 
-Assignment 4 verification: **1,177 offline tests passed** and **seven targeted live scenarios
-passed**, including the two reported questions and the two-turn memory example. The live sample
-cost an estimated **$0.089158**, within a $0.75 cap. See the [submission package](docs/assignment/README.md)
-for the five slides, workflow diagram, platform comparison, demo steps, evidence and limitations.
-These local results do not imply a main-branch merge, clinical validation or completion of later
-external-user, security and deployment assignments.
+The current offline suite passed **2,286 tests**. Live results, failed/partial answers, browser
+checks and remaining limits are in
+[my Assignment 5 review](docs/assignment5/final-review.md). Older Assignment 4 material is kept in
+[its original package](docs/assignment/README.md). Earlier test counts belong to their recorded
+versions; the current verification count is listed in the Assignment 5 review.
+
+The [participant notes](docs/assignment/user-sessions.md) contain feedback records for five
+external participants. Users 1 and 2 have feedback-only records, with no recorded task times or
+ratings; Users 5–7 have fuller task records. Technical retests do not count as new participants.
+The final slides/document and participant retests remain separate submission work. Local tests
+and matching source hashes do not imply a merge, deployment or clinical approval.
 
 ## Run it
 

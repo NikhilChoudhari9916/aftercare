@@ -1,0 +1,1693 @@
+{
+  "setup": "Fresh synthetic PDFs read by live extraction model through the real API pipeline; confirmation submitted by the test facilitator after checking fields against original pages, not an external participant session.",
+  "uploads": [
+    {
+      "fixture": "P2",
+      "upload_status": 202,
+      "job_status": "SUCCEEDED",
+      "confirmed_status": 200,
+      "items": 25,
+      "quote_statuses": {
+        "verified": 25
+      },
+      "review_notices": [],
+      "profile_items": [
+        {
+          "section": "alerts",
+          "data": {
+            "source_quote": "He should not take ibuprofen (Advil, Motrin), naproxen (Aleve) or aspirin while on rivaroxaban unless his",
+            "source_page": 1,
+            "text": "He should not take ibuprofen (Advil, Motrin), naproxen (Aleve) or aspirin while on rivaroxaban unless his surgeon says so."
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "alerts",
+          "data": {
+            "source_quote": "He should not drive or drink alcohol while taking oxycodone.",
+            "source_page": 1,
+            "text": "He should not drive or drink alcohol while taking oxycodone."
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "allergies",
+          "data": {
+            "source_quote": "He has no known drug allergies.",
+            "source_page": 1,
+            "text": "No known drug allergies"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "care_team",
+          "data": {
+            "source_quote": "He should call the orthopedic nurse line at (555) 010-0233 (weekdays 8 a.m. to 5 p.m.) or, after hours, (555)",
+            "source_page": 2,
+            "name": "Orthopedic nurse line",
+            "phone": "(555) 010-0233",
+            "hours": "weekdays 8 a.m. to 5 p.m."
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "care_team",
+          "data": {
+            "source_quote": "010-0288 for a fever over 101\u00b0F (38.3\u00b0C)",
+            "source_page": 2,
+            "name": "After hours line",
+            "phone": "(555) 010-0288",
+            "hours": "after hours"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "diet_limits",
+          "data": {
+            "source_quote": "He should drink plenty of fluids",
+            "source_page": 1,
+            "text": "He should drink plenty of fluids and eat high-fiber foods while taking oxycodone."
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "follow_ups",
+          "data": {
+            "source_quote": "Physical therapy begins October 16, 2026, three times a week.",
+            "source_page": 2,
+            "what": "Physical therapy",
+            "when": "begins October 16, 2026, three times a week",
+            "with_whom": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "follow_ups",
+          "data": {
+            "source_quote": "He will be seen by Dr. K. Osei on October 28,",
+            "source_page": 2,
+            "what": "Wound check and staple removal",
+            "when": "October 28, 2026 at 9:00 a.m.",
+            "with_whom": "Dr. K. Osei"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "follow_ups",
+          "data": {
+            "source_quote": "He should see his primary care provider within 2",
+            "source_page": 2,
+            "what": "Primary care visit",
+            "when": "within 2 weeks of discharge",
+            "with_whom": "primary care provider"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Start rivaroxaban (Xarelto) 10 mg by mouth once a day in the evening for 12 days, with the last dose on",
+            "source_page": 1,
+            "name_as_written": "rivaroxaban",
+            "other_names": [
+              "Xarelto"
+            ],
+            "dose": "10 mg",
+            "frequency": "once a day for 12 days",
+            "timing": "in the evening",
+            "status": "NEW",
+            "as_needed": false,
+            "change_note": "Rivaroxaban, oxycodone, acetaminophen and docusate are new medicines for him.",
+            "end_date": "2026-10-26"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Take oxycodone (Roxicodone) 5 mg, one tablet",
+            "source_page": 1,
+            "name_as_written": "oxycodone",
+            "other_names": [
+              "Roxicodone"
+            ],
+            "dose": "5 mg",
+            "frequency": "one tablet by mouth every 6 hours only as needed for severe pain",
+            "timing": null,
+            "status": "AS_NEEDED",
+            "as_needed": true,
+            "change_note": "Rivaroxaban, oxycodone, acetaminophen and docusate are new medicines for him.",
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Take acetaminophen (Tylenol) 500 mg, two tablets",
+            "source_page": 1,
+            "name_as_written": "acetaminophen",
+            "other_names": [
+              "Tylenol"
+            ],
+            "dose": "500 mg",
+            "frequency": "two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours",
+            "timing": null,
+            "status": "NEW",
+            "as_needed": false,
+            "change_note": "Rivaroxaban, oxycodone, acetaminophen and docusate are new medicines for him.",
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "(1,000 mg) every 8 hours, and do not take more than 3,000 mg in 24 hours. Take docusate sodium (Colace)",
+            "source_page": 1,
+            "name_as_written": "docusate sodium",
+            "other_names": [
+              "Colace"
+            ],
+            "dose": "100 mg",
+            "frequency": "one capsule twice a day while taking oxycodone",
+            "timing": null,
+            "status": "NEW",
+            "as_needed": false,
+            "change_note": "Rivaroxaban, oxycodone, acetaminophen and docusate are new medicines for him.",
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Continue metformin",
+            "source_page": 1,
+            "name_as_written": "metformin",
+            "other_names": [
+              "Glucophage"
+            ],
+            "dose": "500 mg",
+            "frequency": "one tablet twice a day",
+            "timing": "with breakfast and dinner",
+            "status": "CONTINUED",
+            "as_needed": false,
+            "change_note": "Metformin is unchanged.",
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Stop meloxicam (Mobic) 15 mg while",
+            "source_page": 1,
+            "name_as_written": "meloxicam",
+            "other_names": [
+              "Mobic"
+            ],
+            "dose": "15 mg",
+            "frequency": null,
+            "timing": null,
+            "status": "PAUSED",
+            "as_needed": false,
+            "change_note": "Stop meloxicam (Mobic) 15 mg while taking rivaroxaban, because the two together raise the risk of bleeding.",
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "for a fever over 101\u00b0F (38.3\u00b0C)",
+            "source_page": 2,
+            "text": "fever over 101\u00b0F (38.3\u00b0C)",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "redness, warmth or drainage at the incision",
+            "source_page": 2,
+            "text": "redness, warmth or drainage at the incision",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "new or increasing",
+            "source_page": 2,
+            "text": "new or increasing swelling",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "swelling, pain or warmth in either calf",
+            "source_page": 2,
+            "text": "pain or warmth in either calf",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "unusual bruising, nosebleeds or bleeding gums",
+            "source_page": 2,
+            "text": "unusual bruising, nosebleeds or bleeding gums",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "or no bowel",
+            "source_page": 2,
+            "text": "no bowel movement for 3 days",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "He should call 911 for chest pain or sudden shortness of breath,",
+            "source_page": 2,
+            "text": "chest pain or sudden shortness of breath",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "coughing up blood,",
+            "source_page": 2,
+            "text": "coughing up blood",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "signs of a stroke, or bleeding that will not stop.",
+            "source_page": 2,
+            "text": "signs of a stroke",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "signs of a stroke, or bleeding that will not stop.",
+            "source_page": 2,
+            "text": "bleeding that will not stop",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        }
+      ],
+      "summary": {
+        "version": 3,
+        "intro": "This is what your discharge papers say, in plain words. If anything looks wrong, call your care team or your pharmacist.",
+        "sections": [
+          {
+            "key": "medicines",
+            "title": "Your medicines",
+            "lines": [
+              {
+                "text": "Your papers list a new medicine: rivaroxaban (also called Xarelto), 10 mg, once a day for 12 days, in the evening. Your papers give October 26, 2026 as the last day, and that day has passed.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list oxycodone (also called Roxicodone) to take only when needed: 5 mg, one tablet by mouth every 6 hours only as needed for severe pain.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list a new medicine: acetaminophen (also called Tylenol), 500 mg, two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list a new medicine: docusate sodium (also called Colace), 100 mg, one capsule twice a day while taking oxycodone.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say to continue: metformin (also called Glucophage), 500 mg, one tablet twice a day, with breakfast and dinner.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say to pause meloxicam (also called Mobic). On hold: Stop meloxicam (Mobic) 15 mg while taking rivaroxaban, because the two together raise the risk of bleeding. Ask your care team or your pharmacist before you start it again.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "allergies",
+            "title": "Allergies in your papers",
+            "lines": [
+              {
+                "text": "Your papers say: No known drug allergies.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "alerts",
+            "title": "Special notes in your papers",
+            "lines": [
+              {
+                "text": "Your papers say: He should not take ibuprofen (Advil, Motrin), naproxen (Aleve) or aspirin while on rivaroxaban unless his surgeon says so.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say: He should not drive or drink alcohol while taking oxycodone.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "follow_ups",
+            "title": "Visits and tests",
+            "lines": [
+              {
+                "text": "Physical therapy: begins October 16, 2026, three times a week.",
+                "source_page": 2
+              },
+              {
+                "text": "Wound check and staple removal: October 28, 2026 at 9:00 a.m., with Dr. K. Osei.",
+                "source_page": 2
+              },
+              {
+                "text": "Primary care visit: within 2 weeks of discharge, with primary care provider.",
+                "source_page": 2
+              }
+            ]
+          },
+          {
+            "key": "call_911",
+            "title": "Call 911 right away",
+            "lines": [
+              {
+                "text": "Your papers say to call 911 for: chest pain or sudden shortness of breath.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call 911 for: coughing up blood.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call 911 for: signs of a stroke.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call 911 for: bleeding that will not stop.",
+                "source_page": 2
+              }
+            ]
+          },
+          {
+            "key": "call_care_team",
+            "title": "Call your care team",
+            "lines": [
+              {
+                "text": "Your papers say to call your care team for: fever over 101\u00b0F (38.3\u00b0C).",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call your care team for: redness, warmth or drainage at the incision.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call your care team for: new or increasing swelling.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call your care team for: pain or warmth in either calf.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call your care team for: unusual bruising, nosebleeds or bleeding gums.",
+                "source_page": 2
+              },
+              {
+                "text": "Your papers say to call your care team for: no bowel movement for 3 days.",
+                "source_page": 2
+              }
+            ]
+          },
+          {
+            "key": "diet",
+            "title": "Food and drink",
+            "lines": [
+              {
+                "text": "Your papers say: He should drink plenty of fluids and eat high-fiber foods while taking oxycodone.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "care_team",
+            "title": "Who to call",
+            "lines": [
+              {
+                "text": "Orthopedic nurse line: (555) 010-0233 (weekdays 8 a.m. to 5 p.m.).",
+                "source_page": 2
+              },
+              {
+                "text": "After hours line: (555) 010-0288 (after hours).",
+                "source_page": 2
+              }
+            ]
+          }
+        ],
+        "medicines": [
+          {
+            "name": "rivaroxaban",
+            "other_names": [
+              "Xarelto"
+            ],
+            "dose": "10 mg",
+            "how_often": "once a day for 12 days in the evening",
+            "status": "NEW",
+            "as_needed": false,
+            "note": null,
+            "end_date": "2026-10-26",
+            "course": "ended",
+            "source_page": 1
+          },
+          {
+            "name": "oxycodone",
+            "other_names": [
+              "Roxicodone"
+            ],
+            "dose": "5 mg",
+            "how_often": "one tablet by mouth every 6 hours only as needed for severe pain",
+            "status": "AS_NEEDED",
+            "as_needed": true,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "acetaminophen",
+            "other_names": [
+              "Tylenol"
+            ],
+            "dose": "500 mg",
+            "how_often": "two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours",
+            "status": "NEW",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "docusate sodium",
+            "other_names": [
+              "Colace"
+            ],
+            "dose": "100 mg",
+            "how_often": "one capsule twice a day while taking oxycodone",
+            "status": "NEW",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "metformin",
+            "other_names": [
+              "Glucophage"
+            ],
+            "dose": "500 mg",
+            "how_often": "one tablet twice a day with breakfast and dinner",
+            "status": "CONTINUED",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "meloxicam",
+            "other_names": [
+              "Mobic"
+            ],
+            "dose": "15 mg",
+            "how_often": "",
+            "status": "PAUSED",
+            "as_needed": false,
+            "note": "On hold: Stop meloxicam (Mobic) 15 mg while taking rivaroxaban, because the two together raise the risk of bleeding. Ask your care team or your pharmacist before you start it again.",
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          }
+        ],
+        "medicine_purposes": [
+          {
+            "name": "rivaroxaban",
+            "quote": "Start rivaroxaban (Xarelto) 10 mg by mouth once a day in the evening for 12 days, with the last dose on October 26, 2026, to help prevent blood clots after surgery.",
+            "page": 1
+          },
+          {
+            "name": "oxycodone",
+            "quote": "Take oxycodone (Roxicodone) 5 mg, one tablet by mouth every 6 hours only as needed for severe pain.",
+            "page": 1
+          },
+          {
+            "name": "acetaminophen",
+            "quote": null,
+            "page": 1
+          },
+          {
+            "name": "docusate sodium",
+            "quote": "Take docusate sodium (Colace) 100 mg, one capsule twice a day while taking oxycodone, to prevent constipation.",
+            "page": 1
+          },
+          {
+            "name": "metformin",
+            "quote": null,
+            "page": 1
+          },
+          {
+            "name": "meloxicam",
+            "quote": null,
+            "page": 1
+          }
+        ],
+        "abbreviation_notes": [],
+        "possible_missed_lines": []
+      },
+      "schedule": {
+        "review_notices": [],
+        "version": 3,
+        "daily": [
+          {
+            "slot": "MORNING",
+            "label": "Morning",
+            "time": "08:00",
+            "medicines": [
+              {
+                "name": "acetaminophen",
+                "other_names": [
+                  "Tylenol"
+                ],
+                "dose": "500 mg",
+                "how_often": "two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours",
+                "status": "NEW",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "4443f6ec-fa81-45a3-9528-608acd16f723",
+                "times": [
+                  "08:00",
+                  "13:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "13:00",
+                  "18:00"
+                ],
+                "times_needed": 3,
+                "chosen": false
+              },
+              {
+                "name": "docusate sodium",
+                "other_names": [
+                  "Colace"
+                ],
+                "dose": "100 mg",
+                "how_often": "one capsule twice a day while taking oxycodone",
+                "status": "NEW",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "28e94d1c-9d0f-455d-ba12-a13021532677",
+                "times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "times_needed": 2,
+                "chosen": false
+              },
+              {
+                "name": "metformin",
+                "other_names": [
+                  "Glucophage"
+                ],
+                "dose": "500 mg",
+                "how_often": "one tablet twice a day with breakfast and dinner",
+                "status": "CONTINUED",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "c10011b4-e205-4ca3-aa27-659d80a5408d",
+                "times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "times_needed": 2,
+                "chosen": false
+              }
+            ]
+          },
+          {
+            "slot": "MIDDAY",
+            "label": "Midday",
+            "time": "13:00",
+            "medicines": [
+              {
+                "name": "acetaminophen",
+                "other_names": [
+                  "Tylenol"
+                ],
+                "dose": "500 mg",
+                "how_often": "two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours",
+                "status": "NEW",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "4443f6ec-fa81-45a3-9528-608acd16f723",
+                "times": [
+                  "08:00",
+                  "13:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "13:00",
+                  "18:00"
+                ],
+                "times_needed": 3,
+                "chosen": false
+              }
+            ]
+          },
+          {
+            "slot": "EVENING",
+            "label": "Evening",
+            "time": "18:00",
+            "medicines": [
+              {
+                "name": "acetaminophen",
+                "other_names": [
+                  "Tylenol"
+                ],
+                "dose": "500 mg",
+                "how_often": "two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours",
+                "status": "NEW",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "4443f6ec-fa81-45a3-9528-608acd16f723",
+                "times": [
+                  "08:00",
+                  "13:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "13:00",
+                  "18:00"
+                ],
+                "times_needed": 3,
+                "chosen": false
+              },
+              {
+                "name": "docusate sodium",
+                "other_names": [
+                  "Colace"
+                ],
+                "dose": "100 mg",
+                "how_often": "one capsule twice a day while taking oxycodone",
+                "status": "NEW",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "28e94d1c-9d0f-455d-ba12-a13021532677",
+                "times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "times_needed": 2,
+                "chosen": false
+              },
+              {
+                "name": "metformin",
+                "other_names": [
+                  "Glucophage"
+                ],
+                "dose": "500 mg",
+                "how_often": "one tablet twice a day with breakfast and dinner",
+                "status": "CONTINUED",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "c10011b4-e205-4ca3-aa27-659d80a5408d",
+                "times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "suggested_times": [
+                  "08:00",
+                  "18:00"
+                ],
+                "times_needed": 2,
+                "chosen": false
+              }
+            ]
+          }
+        ],
+        "needs_timing": [],
+        "plan_medicines": [
+          {
+            "name": "acetaminophen",
+            "other_names": [
+              "Tylenol"
+            ],
+            "dose": "500 mg",
+            "how_often": "two tablets (1,000 mg) every 8 hours, do not take more than 3,000 mg in 24 hours",
+            "status": "NEW",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "4443f6ec-fa81-45a3-9528-608acd16f723",
+            "times": [
+              "08:00",
+              "13:00",
+              "18:00"
+            ],
+            "suggested_times": [
+              "08:00",
+              "13:00",
+              "18:00"
+            ],
+            "times_needed": 3,
+            "chosen": false
+          },
+          {
+            "name": "docusate sodium",
+            "other_names": [
+              "Colace"
+            ],
+            "dose": "100 mg",
+            "how_often": "one capsule twice a day while taking oxycodone",
+            "status": "NEW",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "28e94d1c-9d0f-455d-ba12-a13021532677",
+            "times": [
+              "08:00",
+              "18:00"
+            ],
+            "suggested_times": [
+              "08:00",
+              "18:00"
+            ],
+            "times_needed": 2,
+            "chosen": false
+          },
+          {
+            "name": "metformin",
+            "other_names": [
+              "Glucophage"
+            ],
+            "dose": "500 mg",
+            "how_often": "one tablet twice a day with breakfast and dinner",
+            "status": "CONTINUED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "c10011b4-e205-4ca3-aa27-659d80a5408d",
+            "times": [
+              "08:00",
+              "18:00"
+            ],
+            "suggested_times": [
+              "08:00",
+              "18:00"
+            ],
+            "times_needed": 2,
+            "chosen": false
+          }
+        ],
+        "as_needed": [
+          {
+            "name": "oxycodone",
+            "other_names": [
+              "Roxicodone"
+            ],
+            "dose": "5 mg",
+            "how_often": "one tablet by mouth every 6 hours only as needed for severe pain",
+            "status": "AS_NEEDED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "28ba0da9-b174-4cc6-a042-467cdda72466",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "stopped": [],
+        "paused": [
+          {
+            "name": "meloxicam",
+            "other_names": [
+              "Mobic"
+            ],
+            "dose": "15 mg",
+            "how_often": "",
+            "status": "PAUSED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "dcbea2a0-6610-4e85-816d-31f8365871b3",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "finished": [
+          {
+            "name": "rivaroxaban",
+            "other_names": [
+              "Xarelto"
+            ],
+            "dose": "10 mg",
+            "how_often": "once a day for 12 days in the evening",
+            "status": "NEW",
+            "end_date": "2026-10-26",
+            "source_page": 1,
+            "item_id": "14100e81-fd26-4e3a-a80f-31429c85aa30",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "needs_last_day": [],
+        "follow_ups": [
+          {
+            "item_id": "1f579060-3152-4e46-b17e-7e6814c58b8d",
+            "what": "Physical therapy",
+            "when": "begins October 16, 2026, three times a week",
+            "with_whom": null,
+            "kind": "date_only",
+            "papers_date": "2026-10-16",
+            "papers_time": null,
+            "status": null,
+            "date": "2026-10-16",
+            "time": null,
+            "call_on": null,
+            "chosen": false,
+            "in_calendar": true,
+            "source_page": 2
+          },
+          {
+            "item_id": "c351d120-dbfe-4a23-84af-860867b81fea",
+            "what": "Wound check and staple removal",
+            "when": "October 28, 2026 at 9:00 a.m.",
+            "with_whom": "Dr. K. Osei",
+            "kind": "booked_time",
+            "papers_date": "2026-10-28",
+            "papers_time": "09:00",
+            "status": null,
+            "date": "2026-10-28",
+            "time": "09:00",
+            "call_on": null,
+            "chosen": false,
+            "in_calendar": true,
+            "source_page": 2
+          },
+          {
+            "item_id": "9a5a7f5d-91db-4d8c-b8a0-462d294677fc",
+            "what": "Primary care visit",
+            "when": "within 2 weeks of discharge",
+            "with_whom": "primary care provider",
+            "kind": "no_date",
+            "papers_date": null,
+            "papers_time": null,
+            "status": null,
+            "date": null,
+            "time": null,
+            "call_on": null,
+            "chosen": false,
+            "in_calendar": false,
+            "source_page": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "P4",
+      "upload_status": 202,
+      "job_status": "SUCCEEDED",
+      "confirmed_status": 200,
+      "items": 20,
+      "quote_statuses": {
+        "verified": 20
+      },
+      "review_notices": [],
+      "profile_items": [
+        {
+          "section": "alerts",
+          "data": {
+            "source_quote": "Alerts: fall risk (uses walker); CKD stage 3, avoid NSAIDs.",
+            "source_page": 1,
+            "text": "fall risk (uses walker)"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "alerts",
+          "data": {
+            "source_quote": "Alerts: fall risk (uses walker); CKD stage 3, avoid NSAIDs.",
+            "source_page": 1,
+            "text": "CKD stage 3, avoid NSAIDs"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "care_team",
+          "data": {
+            "source_quote": "Pulmonary clinic (555) 010-0377, M-F 0800-1700. PCP office (555) 010-0361. After hours: hospital operator",
+            "source_page": 2,
+            "name": "Pulmonary clinic",
+            "phone": "(555) 010-0377",
+            "hours": "M-F 0800-1700"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "care_team",
+          "data": {
+            "source_quote": "Pulmonary clinic (555) 010-0377, M-F 0800-1700. PCP office (555) 010-0361. After hours: hospital operator",
+            "source_page": 2,
+            "name": "PCP office",
+            "phone": "(555) 010-0361",
+            "hours": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "care_team",
+          "data": {
+            "source_quote": "(555) 010-0100.",
+            "source_page": 2,
+            "name": "Hospital operator",
+            "phone": "(555) 010-0100",
+            "hours": "After hours"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "diet_limits",
+          "data": {
+            "source_quote": "90% if checking at home. Contact crisis line right away if thoughts of self-harm return (hx depression). 2 g Na",
+            "source_page": 1,
+            "text": "2 g Na diet"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "follow_ups",
+          "data": {
+            "source_quote": "Pulm clinic, Dr. A. Reyes, 03/18/2026 @ 1400 (post-hospital f/u, PFTs)",
+            "source_page": 2,
+            "what": "Pulm clinic post-hospital f/u, PFTs",
+            "when": "03/18/2026 @ 1400",
+            "with_whom": "Dr. A. Reyes"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "follow_ups",
+          "data": {
+            "source_quote": "PCP Dr. L. Brandt within 1 wk - pt to call to schedule",
+            "source_page": 2,
+            "what": "PCP visit (pt to call to schedule)",
+            "when": "within 1 wk",
+            "with_whom": "Dr. L. Brandt"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Prednisone 40 mg PO daily x 5 more days",
+            "source_page": 1,
+            "name_as_written": "Prednisone",
+            "other_names": [],
+            "dose": "40 mg",
+            "frequency": "by mouth daily x 5 more days",
+            "timing": null,
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "change_note": null,
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Azithromycin 250 mg PO daily x 3 more days",
+            "source_page": 1,
+            "name_as_written": "Azithromycin",
+            "other_names": [],
+            "dose": "250 mg",
+            "frequency": "by mouth daily x 3 more days",
+            "timing": null,
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "change_note": null,
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Albuterol HFA 90 mcg, 2 puffs q4h PRN wheeze/SOB",
+            "source_page": 1,
+            "name_as_written": "Albuterol HFA",
+            "other_names": [],
+            "dose": "90 mcg",
+            "frequency": "2 puffs every 4 hours as needed wheeze/SOB",
+            "timing": null,
+            "status": "AS_NEEDED",
+            "as_needed": true,
+            "change_note": null,
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Tiotropium 18 mcg inh daily",
+            "source_page": 1,
+            "name_as_written": "Tiotropium",
+            "other_names": [],
+            "dose": "18 mcg",
+            "frequency": "inh daily",
+            "timing": null,
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "change_note": null,
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Atorvastatin 40 mg PO QHS",
+            "source_page": 1,
+            "name_as_written": "Atorvastatin",
+            "other_names": [],
+            "dose": "40 mg",
+            "frequency": "by mouth at bedtime",
+            "timing": "at bedtime",
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "change_note": null,
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "medicines",
+          "data": {
+            "source_quote": "Lisinopril 10 mg PO daily - HOLD until seen by PCP",
+            "source_page": 1,
+            "name_as_written": "Lisinopril",
+            "other_names": [],
+            "dose": "10 mg",
+            "frequency": "by mouth daily",
+            "timing": null,
+            "status": "PAUSED",
+            "as_needed": false,
+            "change_note": "HOLD until seen by PCP",
+            "end_date": null
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "pending_results",
+          "data": {
+            "source_quote": "Sputum cx pending at D/C - clinic will call w/ results",
+            "source_page": 2,
+            "what": "Sputum cx",
+            "who_follows_up": "clinic will call w/ results"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "Return to ED or seek immediate medical attention for worsening SOB, chest pain, fever > 101 F, or SpO2 <",
+            "source_page": 1,
+            "text": "worsening SOB",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "Return to ED or seek immediate medical attention for worsening SOB, chest pain, fever > 101 F, or SpO2 <",
+            "source_page": 1,
+            "text": "chest pain",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "Return to ED or seek immediate medical attention for worsening SOB, chest pain, fever > 101 F, or SpO2 <",
+            "source_page": 1,
+            "text": "fever > 101 F",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "90% if checking at home. Contact crisis line right away if thoughts of self-harm return (hx depression). 2 g Na",
+            "source_page": 1,
+            "text": "SpO2 < 90% if checking at home",
+            "tier": "CALL_911"
+          },
+          "quote_status": "verified"
+        },
+        {
+          "section": "warning_signs",
+          "data": {
+            "source_quote": "90% if checking at home. Contact crisis line right away if thoughts of self-harm return (hx depression). 2 g Na",
+            "source_page": 1,
+            "text": "thoughts of self-harm return (hx depression)",
+            "tier": "CALL_CARE_TEAM"
+          },
+          "quote_status": "verified"
+        }
+      ],
+      "summary": {
+        "version": 3,
+        "intro": "This is what your discharge papers say, in plain words. If anything looks wrong, call your care team or your pharmacist.",
+        "sections": [
+          {
+            "key": "medicines",
+            "title": "Your medicines",
+            "lines": [
+              {
+                "text": "Your papers list Prednisone: 40 mg, by mouth daily x 5 more days. Your papers give a length of time but no last day.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list Azithromycin: 250 mg, by mouth daily x 3 more days. Your papers give a length of time but no last day.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list Albuterol HFA to take only when needed: 90 mcg, 2 puffs every 4 hours as needed wheeze/SOB.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list Tiotropium: 18 mcg, inh daily.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers list Atorvastatin: 40 mg, by mouth at bedtime.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say to pause Lisinopril. On hold: HOLD until seen by PCP. Ask your care team or your pharmacist before you start it again.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "alerts",
+            "title": "Special notes in your papers",
+            "lines": [
+              {
+                "text": "Your papers say: fall risk (uses walker).",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say: CKD stage 3, avoid NSAIDs.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "follow_ups",
+            "title": "Visits and tests",
+            "lines": [
+              {
+                "text": "Pulm clinic post-hospital f/u, PFTs: 03/18/2026 @ 1400, with Dr. A. Reyes.",
+                "source_page": 2
+              },
+              {
+                "text": "PCP visit (pt to call to schedule): within 1 wk, with Dr. L. Brandt.",
+                "source_page": 2
+              }
+            ]
+          },
+          {
+            "key": "pending_results",
+            "title": "Tests still waiting for results",
+            "lines": [
+              {
+                "text": "Not back yet: Sputum cx. Your papers say: clinic will call w/ results.",
+                "source_page": 2
+              }
+            ]
+          },
+          {
+            "key": "call_911",
+            "title": "Call 911 right away",
+            "lines": [
+              {
+                "text": "Your papers say to call 911 for: worsening SOB.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say to call 911 for: chest pain.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say to call 911 for: fever > 101 F.",
+                "source_page": 1
+              },
+              {
+                "text": "Your papers say to call 911 for: SpO2 < 90% if checking at home.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "urgent_original",
+            "title": "Urgent instructions from your papers",
+            "lines": [
+              {
+                "text": "Your papers say: Contact crisis line right away if thoughts of self-harm return (hx depression).",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "diet",
+            "title": "Food and drink",
+            "lines": [
+              {
+                "text": "Your papers say: 2 g Na diet.",
+                "source_page": 1
+              }
+            ]
+          },
+          {
+            "key": "care_team",
+            "title": "Who to call",
+            "lines": [
+              {
+                "text": "Pulmonary clinic: (555) 010-0377 (M-F 0800-1700).",
+                "source_page": 2
+              },
+              {
+                "text": "PCP office: (555) 010-0361.",
+                "source_page": 2
+              },
+              {
+                "text": "Hospital operator: (555) 010-0100 (After hours).",
+                "source_page": 2
+              }
+            ]
+          }
+        ],
+        "medicines": [
+          {
+            "name": "Prednisone",
+            "other_names": [],
+            "dose": "40 mg",
+            "how_often": "by mouth daily x 5 more days",
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": "needs_last_day",
+            "source_page": 1
+          },
+          {
+            "name": "Azithromycin",
+            "other_names": [],
+            "dose": "250 mg",
+            "how_often": "by mouth daily x 3 more days",
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": "needs_last_day",
+            "source_page": 1
+          },
+          {
+            "name": "Albuterol HFA",
+            "other_names": [],
+            "dose": "90 mcg",
+            "how_often": "2 puffs every 4 hours as needed wheeze/SOB",
+            "status": "AS_NEEDED",
+            "as_needed": true,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "Tiotropium",
+            "other_names": [],
+            "dose": "18 mcg",
+            "how_often": "inh daily",
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "Atorvastatin",
+            "other_names": [],
+            "dose": "40 mg",
+            "how_often": "by mouth at bedtime",
+            "status": "NOT_STATED",
+            "as_needed": false,
+            "note": null,
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          },
+          {
+            "name": "Lisinopril",
+            "other_names": [],
+            "dose": "10 mg",
+            "how_often": "by mouth daily",
+            "status": "PAUSED",
+            "as_needed": false,
+            "note": "On hold: HOLD until seen by PCP. Ask your care team or your pharmacist before you start it again.",
+            "end_date": null,
+            "course": null,
+            "source_page": 1
+          }
+        ],
+        "medicine_purposes": [],
+        "abbreviation_notes": [
+          {
+            "term": "SOB",
+            "meaning": "shortness of breath",
+            "source": "MedlinePlus abbreviation key",
+            "url": "https://medlineplus.gov/appendixb.html",
+            "page": 1,
+            "quote": "Pt p/w 3d worsening SOB, productive cough, wheeze. SpO2 88% RA on arrival, 94% on 2L NC. CXR: no"
+          },
+          {
+            "term": "Na",
+            "meaning": "sodium",
+            "source": "UCSF Hospital Handbook abbreviation key",
+            "url": "https://hospitalhandbook.ucsf.edu/appendix-b-abbreviations/appendix-b-abbreviations-0",
+            "page": 1,
+            "quote": "90% if checking at home. Contact crisis line right away if thoughts of self-harm return (hx depression). 2 g Na"
+          }
+        ],
+        "possible_missed_lines": []
+      },
+      "schedule": {
+        "review_notices": [],
+        "version": 3,
+        "daily": [
+          {
+            "slot": "BEDTIME",
+            "label": "Bedtime",
+            "time": "21:00",
+            "medicines": [
+              {
+                "name": "Atorvastatin",
+                "other_names": [],
+                "dose": "40 mg",
+                "how_often": "by mouth at bedtime at bedtime",
+                "status": "NOT_STATED",
+                "end_date": null,
+                "source_page": 1,
+                "item_id": "ca0dd8f3-ce59-44ae-bdfc-f355a1d9631e",
+                "times": [
+                  "21:00"
+                ],
+                "suggested_times": [
+                  "21:00"
+                ],
+                "times_needed": 1,
+                "chosen": false
+              }
+            ]
+          }
+        ],
+        "needs_timing": [
+          {
+            "name": "Tiotropium",
+            "other_names": [],
+            "dose": "18 mcg",
+            "how_often": "inh daily",
+            "status": "NOT_STATED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "ddff516c-7bb0-48a7-885c-0aa85a85441e",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "plan_medicines": [
+          {
+            "name": "Tiotropium",
+            "other_names": [],
+            "dose": "18 mcg",
+            "how_often": "inh daily",
+            "status": "NOT_STATED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "ddff516c-7bb0-48a7-885c-0aa85a85441e",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          },
+          {
+            "name": "Atorvastatin",
+            "other_names": [],
+            "dose": "40 mg",
+            "how_often": "by mouth at bedtime at bedtime",
+            "status": "NOT_STATED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "ca0dd8f3-ce59-44ae-bdfc-f355a1d9631e",
+            "times": [
+              "21:00"
+            ],
+            "suggested_times": [
+              "21:00"
+            ],
+            "times_needed": 1,
+            "chosen": false
+          }
+        ],
+        "as_needed": [
+          {
+            "name": "Albuterol HFA",
+            "other_names": [],
+            "dose": "90 mcg",
+            "how_often": "2 puffs every 4 hours as needed wheeze/SOB",
+            "status": "AS_NEEDED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "778c3631-f8d4-4926-a2f3-99611ae88761",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "stopped": [],
+        "paused": [
+          {
+            "name": "Lisinopril",
+            "other_names": [],
+            "dose": "10 mg",
+            "how_often": "by mouth daily",
+            "status": "PAUSED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "fda2370a-04e5-48cd-9d69-1a3bbe3d5b25",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "finished": [],
+        "needs_last_day": [
+          {
+            "name": "Prednisone",
+            "other_names": [],
+            "dose": "40 mg",
+            "how_often": "by mouth daily x 5 more days",
+            "status": "NOT_STATED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "f44607a1-9001-4d54-9649-43760e212114",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          },
+          {
+            "name": "Azithromycin",
+            "other_names": [],
+            "dose": "250 mg",
+            "how_often": "by mouth daily x 3 more days",
+            "status": "NOT_STATED",
+            "end_date": null,
+            "source_page": 1,
+            "item_id": "d3809672-02ca-4332-89c5-16199ca3c0d7",
+            "times": [],
+            "suggested_times": [],
+            "times_needed": null,
+            "chosen": false
+          }
+        ],
+        "follow_ups": [
+          {
+            "item_id": "32131c80-77a4-4be7-a273-0804bf68c6c9",
+            "what": "Pulm clinic post-hospital f/u, PFTs",
+            "when": "03/18/2026 @ 1400",
+            "with_whom": "Dr. A. Reyes",
+            "kind": "date_only",
+            "papers_date": "2026-03-18",
+            "papers_time": null,
+            "status": null,
+            "date": "2026-03-18",
+            "time": null,
+            "call_on": null,
+            "chosen": false,
+            "in_calendar": true,
+            "source_page": 2
+          },
+          {
+            "item_id": "da0bd382-edc0-426f-b483-73c4a4b4060e",
+            "what": "PCP visit (pt to call to schedule)",
+            "when": "within 1 wk",
+            "with_whom": "Dr. L. Brandt",
+            "kind": "no_date",
+            "papers_date": null,
+            "papers_time": null,
+            "status": null,
+            "date": null,
+            "time": null,
+            "call_on": null,
+            "chosen": false,
+            "in_calendar": false,
+            "source_page": 2
+          }
+        ]
+      }
+    }
+  ],
+  "reminder_time": [
+    {
+      "id": "SCH-03-live-ambiguous-time",
+      "input": "after breakfast",
+      "result": null,
+      "budget_limited": false
+    }
+  ],
+  "extraction_source_fingerprint": [
+    188,
+    "a6a769d660794f6df323918f3c5715b34c4cbe313047b3b2e37b78ac6822ca46"
+  ],
+  "summary_source_fingerprint": [
+    188,
+    "78daa023a02314de7f3b1e223c15019f490ed51ed629228437de2d71de3d8aaa"
+  ],
+  "browser_checks": [
+    {
+      "id": "WF-04",
+      "fixture": "P1",
+      "result": "Observed changed/new/continued/stopped/as-needed cards; no purpose inferred for unstated medicines. Initial confirmed profile was prepared for this UI test."
+    },
+    {
+      "id": "SCH-02",
+      "fixture": "P1",
+      "result": "Chose 07:30 morning and 19:30 evening, saved and reloaded. Both values persisted and were labelled choices. Downloaded ICS had private event titles and excluded stopped/as-needed medicines."
+    },
+    {
+      "id": "WF-05",
+      "fixture": "P2",
+      "result": "Finished rivaroxaban, paused meloxicam and as-needed oxycodone stayed outside daily reminder groups. Historical course end was preserved."
+    },
+    {
+      "id": "SUM-02",
+      "fixture": "P2",
+      "result": "Fresh real-model API upload, source review and facilitator confirmation preceded the browser Summary check. New/continued/paused/finished details were preserved."
+    },
+    {
+      "id": "SUM-03",
+      "fixture": "P4",
+      "result": "Fresh real-model API upload, source review and facilitator confirmation preceded the browser Summary check. No allergy was invented; pending sputum test and clinic follow-up remained pending; alert wording and original urgent destination were retained."
+    },
+    {
+      "id": "SCH-03",
+      "fixture": "P3",
+      "result": "Browser retained explicit dropdown choices when model unavailable; booking without a date was rejected. Separate live reminder-model check returned no time for after breakfast. No clinical appointment was computed from in 1 week."
+    },
+    {
+      "id": "P4-FEEDBACK",
+      "fixture": "P4",
+      "result": "Observed separately labelled SOB/Na key, sodium (Na) with original wording, closed edit-review panel, and bounded original/extracted/edited comparison. Pure definition worked; clinical edit block remained."
+    }
+  ],
+  "calendar_check": {
+    "events": 4,
+    "private_titles": [
+      "Morning medicines",
+      "Evening medicines",
+      "Medical appointment"
+    ],
+    "chosen_daily_times": [
+      "07:30",
+      "19:30"
+    ],
+    "time_basis": "floating local calendar times",
+    "stopped_and_as_needed_events": 0,
+    "note": "The two one-time appointments retained their historical paper dates; I do not count them as newly booked future visits."
+  }
+}

@@ -139,6 +139,66 @@ count toward the five.
 
 Add each completed record sheet here.
 
+### User 1
+
+- **Run by:** Vinaya
+- **Participant (general description, no name):** Someone with a UI background, no medical
+  knowledge, using AfterCare for the first time.
+- **PDF used:** patient 2 (`patient2_discharge_summary.pdf`)
+- **Device and screen:** Laptop browser, local application.
+- **Record scope:** I received the feedback below and two interface screenshots. I did not
+  record task timings, a numerical rating, whether each task was completed alone, or a complete
+  five-task walkthrough. I have not confirmed which backend configuration this session used.
+
+**What confused them:**
+- Google sign-in did not work.
+- Home appeared lower than the other navigation items. The navigation could be better aligned.
+- The upload plus icon was hard to find. A clear area for dropping files would help.
+- Without medical knowledge, it was hard to understand what each medicine was for. They wanted
+  explanations supported by the uploaded paper, without general model knowledge filling gaps.
+
+**What I changed locally:**
+- I kept navigation labels together and provided a labelled Menu on smaller screens.
+- I added a visible Browse files button inside the PDF drop area.
+- I made unavailable Google sign-in clear before a participant follows a broken sign-in path.
+  Actual Google sign-in still needs the project's Google credentials to be configured.
+- I added a Summary section with exact purpose wording from supported original medicine
+  instructions and page references. If I cannot verify a purpose there, I say so and direct
+  the patient to their care team or pharmacist. I do not infer it from a diagnosis or drug name.
+
+**Retest after the change:**
+- Local verification is in [my feedback review](../assignment5/first-time-feedback.md).
+- A repeat session with this participant has not been recorded.
+
+### User 2
+
+- **Run by:** Vinaya
+- **Participant (general description, no name):** Someone with a data background, using
+  AfterCare for the first time.
+- **PDF used:** patient 4 (`patient4_discharge_summary.pdf`).
+- **Record scope:** I received written feedback. I did not record task timings, a numerical
+  rating, the backend configuration or a complete task-by-task walkthrough.
+
+**What confused them:**
+- Summary felt as though the application had dumped everything into one section.
+- Ask could not explain SOB in the uploaded paper.
+- Asking “What are my meds?” showed the Azithromycin end-date edit and then the entire original
+  page, including unrelated hospital-course and billing text.
+- Recommendations used “Na” instead of the more understandable word “sodium”.
+
+**What I changed locally:**
+- I shortened edit evidence to a relevant original passage, kept the original extraction and
+  edited value separate, and put detailed Summary comparisons in closed review panels.
+- I kept the clinical edit block. An entered end date is not verified original evidence.
+- I added a small, separately labelled reference key for SOB and Na. It only applies when the
+  literal abbreviation occurs in the current uploaded paper. It does not infer symptoms,
+  diagnoses, purposes or new medical instructions. Emergency handling still comes first.
+- I kept the original sodium wording visible alongside the labelled expansion.
+
+**Retest after the change:**
+- I recorded my technical checks in [the final review](../assignment5/final-review.md).
+- A repeat session with this participant has not been recorded.
+
 ### User 5
 
 - **Date:** 2026-12-06, about 16:03 to 17:26 (includes a setup pause in task 1)
@@ -303,8 +363,8 @@ the wording it may describe the visit-prep report preview.)
 
 | Session | Run by | Done | Record sheet added | Changes made (PR links) |
 |---|---|---|---|---|
-| User 1 | Vinaya | | | |
-| User 2 | Vinaya | | | |
+| User 1 | Vinaya | Feedback recorded; full task results not recorded | Yes | Local technical retest recorded; participant retest pending |
+| User 2 | Vinaya | Feedback recorded; full task results not recorded | Yes | Local fixes; participant retest pending |
 | User 3 | Nikhil | | | |
 | User 4 | Nikhil | | | |
 | User 5 | Tirth | Yes, 2026-12-06 | Yes | Not yet |

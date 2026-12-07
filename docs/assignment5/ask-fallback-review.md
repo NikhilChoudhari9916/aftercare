@@ -1,3 +1,7 @@
+**Complete-list follow-up:** The subsequent fix now returns all six original entries and their source rows. The combined UI/list checks are in [my complete-list review](complete-medicine-list.md). Earlier results below remain attached to their original stages.
+
+**Live Ask retest:** I completed the five walkthrough questions through the actual HTTP backend and real models. See [my live retest](live-ask-retest.md). The earlier offline checks below remain separate from those live results.
+
 # My Ask fallback and medicine-table checks
 
 I reproduced two gaps: ordinary follow-up questions had no original-paper fallback after both drafts failed, and Patient 1's medicine table was split under a `Sig: 20 mEq` heading. The earlier fallback covered named medicines and urgent warnings, so I extended it rather than adding another answer path.

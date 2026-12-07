@@ -8,12 +8,14 @@ from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_a
 from app.documents.deps import get_llm_or_503
 from app.llm import LLM
 from app.models import PatientAccess, Role
+from app.qa.abbreviation_answers import paper_abbreviations
 from app.summary.calendar_export import TitleStyle, build_ics
+from app.summary.paper_purposes import paper_purposes
 from app.summary.plan import PlanError, PlanIn, load_plan, save_plan, validate_plan
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.reminder_time import interpret_time
 from app.summary.schedule import Schedule, Slot, build_schedule
-from app.summary.summary import Summary, build_summary
+from app.summary.summary import AbbreviationNote, Summary, build_summary
 from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
@@ -33,7 +35,12 @@ def _confirmed(db: DbSession, patient_id: str) -> ConfirmedProfile:
 
 @router.get("/patients/{patient_id}/summary", response_model=Summary)
 def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
-    return build_summary(_confirmed(db, patient_id), date.today())
+    summary = build_summary(_confirmed(db, patient_id), date.today())
+    summary.medicine_purposes = paper_purposes(db, patient_id)
+    summary.abbreviation_notes = [
+        AbbreviationNote(**entry) for entry in paper_abbreviations(db, patient_id)
+    ]
+    return summary
 
 
 @router.get("/patients/{patient_id}/schedule", response_model=Schedule)

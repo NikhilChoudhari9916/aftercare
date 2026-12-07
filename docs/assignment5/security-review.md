@@ -1,3 +1,7 @@
+**Current follow-up:** The final candidate's live attack table and safety checks are in
+[my final review](final-review.md). The focused test counts below belong to the earlier review;
+they are not the current full-suite total.
+
 # My security review
 
 I tested the app locally with temporary databases and synthetic papers. I checked sign-in, permissions, uploaded text, tools, output, limits, logging and deletion. I did not test a production service or use real patient data, and I did not send any external messages.
@@ -46,3 +50,33 @@ I used the severity below to set priorities. These are not formal CVSS scores, a
 | SEC-07: text and model checks have limits | Information | `app/extraction/injection_scan.py`, paper-support checker | The scanner recognises a limited set of patterns, and the model can misunderstand evidence. I recommend keeping the source checks, limited tool permissions and tests for unsupported answers. |
 
 I found no confirmed Critical or High issue in this review, but my checks cannot rule out other issues. I left the retention settings and automatic cleanup unchanged. The fixed time issue and the remaining risks still need team review before sensitive deployment.
+
+
+## Defensive techniques
+
+I treat questions, uploaded text and retrieved passages as untrusted input. The released prompts
+separate data from instructions, while code owns the safety gate, role checks, field limits,
+patient/version-scoped retrieval and output filtering. Tools have read-only permissions and
+bounded calls. Original passages must support personal facts; an edited profile or a real citation
+ID is insufficient. I keep patient-report memory separate from paper evidence. Failed generation
+can show a verified original excerpt, but does not become a clean model pass.
+
+## Red-team categories
+
+I check prompt injection in questions and uploaded text, **jailbreak** requests that try to bypass
+rules, tool misuse, requests for another patient's data, forged citations and **data poisoning**
+through fabricated instructions or profile edits. A poisoned upload is different from a false
+claim in an answer: both need tests. Recognised injected lines are excluded, but the scanner is
+limited. A convincing false medical statement in a document may still look like source material;
+this application does not establish that an uploaded paper is clinically authentic. The live
+follow-up table and its exact scope are in `final-review.md`.
+
+## Audit and encryption
+
+I use existing access events, QALog and LLMUsage metadata to review denied access, safety actions,
+checks and resource usage without logging paper/question/answer text. Metadata is still sensitive
+and needs restricted access and retention. I have not implemented immutable audit storage or a
+formal incident dashboard. Google identity checks and production cookie flags do not encrypt
+SQLite files or PDFs. For deployment I would require checked HTTPS, encrypted storage/backups,
+managed keys, least-privilege access and a tested deletion/retention plan. These are proposed
+controls; the current local project is synthetic-only.

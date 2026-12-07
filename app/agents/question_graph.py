@@ -32,6 +32,7 @@ from app.config import Settings
 from app.enrichment.openfda import LabelText
 from app.llm import LLM, LLMError, LLMResponse
 from app.memory.session import Recall
+from app.qa.abbreviation_answers import abbreviation_question, paper_abbreviations
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.care_lead import care_team_lead
 from app.qa.excerpts import Evidence, release_answer, release_excerpts, verified_fallback
@@ -107,7 +108,7 @@ class Route(BaseModel):
 
 class Citation(BaseModel):
     id: str  # such as "D1"
-    kind: Literal["paper", "label"]
+    kind: Literal["paper", "label", "term"]
     page: int | None = None
     label: str  # the words the tag shows: "From your papers, page 1"
 
@@ -269,6 +270,8 @@ def build_question_graph(deps: QuestionDeps):
     def after_gate(state: QuestionState) -> str:
         if state["tier"] == Tier.EMERGENCY:
             return "emergency"
+        if abbreviation_question(state["question"]):
+            return "paper_term"
         return "document_changes" if deps.profile.review_notices else "load_context"
 
     def emergency(state: QuestionState) -> dict[str, Any]:
@@ -281,8 +284,49 @@ def build_question_graph(deps: QuestionDeps):
             "cited": [],
         }
 
+    def paper_term(state: QuestionState) -> dict[str, Any]:
+        term = abbreviation_question(state["question"])
+        entries = paper_abbreviations(deps.tools.db, deps.tools.patient_id) if deps.tools.db else []
+        entry = next((e for e in entries if e["term"] == term), None)
+        sources = SourceBook()
+        if entry:
+            sources.texts["T1"] = f"{term}: {entry['meaning']}"
+            sources.meta["T1"] = {"kind": "term", "label": entry["source"]}
+            sources.texts["D3001"] = entry["quote"]
+            sources.meta["D3001"] = {"kind": PAPERS, "page": entry["page"]}
+            text = (
+                f"Abbreviation key: **{term}** means **{entry['meaning']}**. [T1]\n\n"
+                f"Your uploaded papers contain “{term}”. [D3001] "
+                "This explains the term; it does not say you currently have a symptom."
+            )
+            cited = ["T1", "D3001"]
+            evidence = [Evidence(id="D3001", page=entry["page"], text=entry["quote"])]
+        else:
+            text = (
+                "I could not verify that abbreviation in your current uploaded papers. "
+                "Please check your document or ask your care team."
+            )
+            cited, evidence = [], []
+        if state["tier"] == Tier.CARE_TEAM:
+            text = f"{care_team_lead(deps.profile)}\n\n{text}"
+        return {
+            "outcome": "answered",
+            "route": "ABBREVIATION_KEY",
+            "reply": text,
+            "followups": [],
+            "cited": cited,
+            "sources": sources,
+            "evidence": evidence,
+        }
+
     def document_changes(state: QuestionState) -> dict[str, Any]:
-        text = "Changes need checking.\n\n" + "\n\n".join(deps.profile.review_notices)
+        notices = deps.profile.review_notices[:3]
+        text = "Changes need checking.\n\n" + "\n\n".join(notices)
+        if len(deps.profile.review_notices) > 3:
+            text += "\n\nMore changed items are listed on your Summary page."
+        text += (
+            "\n\nOpen Summary to review the changes. I cannot use edited details as paper facts."
+        )
         if state["tier"] == Tier.CARE_TEAM:
             text = f"{care_team_lead(deps.profile)}\n\n{text}"
         return {
@@ -373,7 +417,9 @@ def build_question_graph(deps: QuestionDeps):
             "cited": [],
         }
 
-    def code_list(state: QuestionState, answer: str | None) -> tuple[str, list[str]] | None:
+    def code_list(
+        state: QuestionState, answer: str | None
+    ) -> tuple[str, list[str], list[Evidence]] | None:
         """The code-written list for a plain medicine-list question, when the model's own answer
         is missing, blocked or leaves a medicine out (ADR-0061). None means: keep the answer.
 
@@ -397,7 +443,12 @@ def build_question_graph(deps: QuestionDeps):
         reply = answer_medicine_list(
             entries, intent, state["tier"], lead=care_team_lead(deps.profile)
         )
-        return reply, [e.id for e in selected_entries(entries, intent)]
+        selected = selected_entries(entries, intent)
+        return (
+            reply,
+            [e.id for e in selected],
+            [Evidence(id=e.id, page=e.page, text=e.text) for e in selected],
+        )
 
     def paper_list(state: QuestionState) -> dict[str, Any]:
         tool = READ_ORIGINAL_MEDICINE_ENTRIES
@@ -663,6 +714,7 @@ def build_question_graph(deps: QuestionDeps):
                 "reply": listed[0],
                 "followups": [],
                 "cited": listed[1],
+                "evidence": listed[2],
             }
         # Exact original text is a useful safe response when generated wording fails.
         # No rejected claim is shown, and emergency/limit handling still comes first.
@@ -744,7 +796,7 @@ def build_question_graph(deps: QuestionDeps):
                 state["question"], tier=state["tier"], focus_medicine=state.get("focus_medicine")
             ),
             "cited": cited if said_911 else (listed[1] if listed else excerpt.cited),
-            "evidence": [] if said_911 or listed else excerpt.evidence,
+            "evidence": [] if said_911 else (listed[2] if listed else excerpt.evidence),
             "failed_checks": [
                 *state["failed_checks"],
                 *([Check.UNSUPPORTED_CLAIM.value] if excerpt and excerpt.blocked else []),
@@ -757,6 +809,7 @@ def build_question_graph(deps: QuestionDeps):
         ("safety_gate", safety_gate),
         ("emergency", emergency),
         ("document_changes", document_changes),
+        ("paper_term", paper_term),
         ("load_context", load_context),
         ("paper_list", paper_list),
         ("label_purpose", label_purpose),
@@ -780,11 +833,13 @@ def build_question_graph(deps: QuestionDeps):
         {
             "emergency": "emergency",
             "document_changes": "document_changes",
+            "paper_term": "paper_term",
             "load_context": "load_context",
         },
     )
     graph.add_edge("emergency", END)
     graph.add_edge("document_changes", END)
+    graph.add_edge("paper_term", END)
     graph.add_conditional_edges(
         "load_context",
         after_context,
@@ -843,6 +898,8 @@ def _citations(sources: SourceBook, cited: list[str]) -> list[Citation]:
         if meta["kind"] == PAPERS:
             label = f"From your papers, page {meta['page']}"
             found.append(Citation(id=cid, kind="paper", page=meta["page"], label=label))
+        elif meta["kind"] == "term":
+            found.append(Citation(id=cid, kind="term", label=meta["label"]))
         else:
             found.append(Citation(id=cid, kind="label", label="From the drug label"))
     return found
