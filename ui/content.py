@@ -328,6 +328,29 @@ ALERT_EMERGENCY_LABEL = "Email them if I may be having an emergency"
 ALERT_CARE_TEAM_LABEL = "Also email them when I need my care team soon (more emails)"
 TEST_BUTTON = "Send a test email"
 TEST_SENT = "Test email sent. Ask them to check their inbox and spam folder."
+
+
+# --- prepare for your visit: the report form ---
+# Wording chosen after external-user sessions (docs/assignment/user-sessions.md, Users 5-7):
+# no tester recorded a dose as a dose, and "Review before saving" / "Start a new report" and
+# the blank date box confused them.
+
+REPORT_KINDS = {
+    "SYMPTOM": "A symptom",
+    "DOSE": "A medicine I took or missed",
+    "QUESTION": "A question for my doctor",
+}
+REPORT_KIND_PROMPT = "What do you want to record?"
+DOSE_HINT = 'Took or missed a medicine? Choose "A medicine I took or missed" above.'
+WHEN_LABEL = "When it happened (optional)"
+WHEN_HINT = (
+    "Leave this blank if it happened just now. If it happened earlier, choose the date and time. "
+    "Times use this device's time zone."
+)
+REVIEW_REPORT = "Review report"
+CLEAR_FORM = "Clear form"
+CHECK_REPORT_TITLE = "Check your report"
+CONFIRM_SAVE = "Save report"
 TEST_FAILED = "The email could not be sent. Check the email settings, then try again."
 REMOVE_AIDE = "Remove access"
 CANCEL_INVITE = "Cancel invitation"

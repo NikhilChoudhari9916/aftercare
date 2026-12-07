@@ -10,13 +10,20 @@ from ui.api_client import BackendUnavailable, EntryPreview, MemoryEntry, NotSign
 from ui.backend import backend, session_token
 from ui.components.basics import alert, button
 from ui.components.shell import app_shell
+from ui.content import (
+    CHECK_REPORT_TITLE,
+    CLEAR_FORM,
+    CONFIRM_SAVE,
+    DOSE_HINT,
+    REPORT_KIND_PROMPT,
+    REPORT_KINDS,
+    REVIEW_REPORT,
+    WHEN_HINT,
+    WHEN_LABEL,
+)
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
-KINDS = {
-    "SYMPTOM": "Symptom report",
-    "DOSE": "Taken or missed dose",
-    "QUESTION": "Question for my clinician",
-}
+KINDS = REPORT_KINDS
 PATHS = {"SYMPTOM": "symptoms", "DOSE": "doses", "QUESTION": "questions"}
 
 
@@ -84,8 +91,15 @@ async def visit_prep_page(request: Request) -> None:
                 "Only save what you personally report. Taken and missed entries do not "
                 "change your medicine instructions or reminders."
             )
-            kind = ui.select(KINDS, value="SYMPTOM", label="Report type").classes("w-full")
+            ui.label(REPORT_KIND_PROMPT).classes("font-bold")
+            # Buttons, not a dropdown: no tester found the dose option inside the dropdown.
+            kind = (
+                ui.toggle(KINDS, value="SYMPTOM")
+                .props("no-caps unelevated")
+                .classes("ac-plan-toggle")
+            )
             text = ui.textarea("Your own words").props("maxlength=500").classes("w-full")
+            dose_hint = ui.label(DOSE_HINT).classes("ac-small")
             medicines = {m.item_id: m.name for m in prep.medicines}
             medicine = ui.select(medicines, label="Medicine from your confirmed list").classes(
                 "w-full"
@@ -95,11 +109,8 @@ async def visit_prep_page(request: Request) -> None:
                 value=None,
                 label="What I report",
             ).classes("w-full")
-            when = ui.input("When it happened").props("type=datetime-local").classes("w-full")
-            ui.label(
-                "Leave the time blank to use the current time. "
-                "Times you choose use this device's time zone."
-            ).classes("ac-small")
+            when = ui.input(WHEN_LABEL).props("type=datetime-local").classes("w-full")
+            ui.label(WHEN_HINT).classes("ac-small")
             problem = alert("")
             problem.set_visibility(False)
 
@@ -109,6 +120,7 @@ async def visit_prep_page(request: Request) -> None:
                 pending.refresh()
                 is_dose = kind.value == "DOSE"
                 text.set_visibility(not is_dose)
+                dose_hint.set_visibility(kind.value == "SYMPTOM")
                 medicine.set_visibility(is_dose)
                 dose_status.set_visibility(is_dose)
 
@@ -177,15 +189,17 @@ async def visit_prep_page(request: Request) -> None:
                 when.set_value("")
                 invalidate()
 
-            button("Start a new report", on_click=start_new, kind="ghost")
-            review_button = button("Review before saving", on_click=review)
+            review_button = button(REVIEW_REPORT, on_click=review)
+            button(CLEAR_FORM, on_click=start_new, kind="ghost")
 
             @ui.refreshable
             def pending() -> None:
                 preview: EntryPreview | None = state["preview"]
                 if preview is None:
                     return
-                with ui.column().classes("w-full gap-3"):
+                # Bordered so the check step stands out from the form above it.
+                with ui.column().classes("w-full gap-3 rounded-lg border-2 border-current p-4"):
+                    ui.label(CHECK_REPORT_TITLE).classes("ac-h2")
                     alert(preview.message)
                     ui.label("Nothing is saved until you confirm.").classes("font-bold")
                     ui.label(KINDS[preview.entry["kind"]])
@@ -224,9 +238,7 @@ async def visit_prep_page(request: Request) -> None:
                         else:
                             ui.navigate.to("/visit-prep")
 
-                    button("Confirm and save report", on_click=save).bind_enabled_from(
-                        confirm, "value"
-                    )
+                    button(CONFIRM_SAVE, on_click=save).bind_enabled_from(confirm, "value")
 
             pending()
 
@@ -246,7 +258,7 @@ async def visit_prep_page(request: Request) -> None:
             state["entry_id"] = entry.id
             state["original_local"] = when.value
             state["original_time"] = entry.occurred_at
-            ui.notify("Correct the report above, then review it before saving.")
+            ui.notify(f'Correct the report above, then press "{REVIEW_REPORT}".')
             await ui.run_javascript("window.scrollTo({top:0,behavior:'smooth'})")
 
         async def forget(entry_id: str | None = None) -> None:

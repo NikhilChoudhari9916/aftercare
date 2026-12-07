@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r14",
+  "baseline_id": "assignment5-bm25-r15",
   "source": {
-    "commit": "c9d175ce74ef0799c58e142292efcc304df3e03c",
-    "branch_at_capture": "vinayarekha",
+    "commit": "46be58456fe7bb6244b2f1c7603858bab7df2d4f",
+    "branch_at_capture": "feat/visit-prep-usability",
     "paths": [
       "app",
       "ui",
@@ -22,10 +22,10 @@
       "pyproject.toml"
     ],
     "file_count": 184,
-    "sha256": "808acb7910bc170e7024cfaad63fe52822fa1fbe8450d25a939a3bd12f7be559",
+    "sha256": "788d2dd5c40489679a35a462f790e90780aadb112a7aaef8bead4353038d9b70",
     "working_tree_changes": [
-      " M app/agents/question_graph.py",
-      " M app/qa/excerpts.py"
+      " M ui/content.py",
+      " M ui/pages/visit_prep.py"
     ]
   },
   "python_major_minor": [
@@ -165,10 +165,10 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and deterministic paper/report separation tests. External-participant feedback remains pending."
   },
   "measurement_status": {
-    "current_revision": "Medicine-route fallback verified with 2228 offline tests, including 18 added route-aware regressions. PR 61 is not included.",
-    "live_evaluation_current_revision": "Not run. Earlier live measurements belong to their saved revisions.",
-    "prior_measured_baseline": "docs/assignment5/baseline-v12.json",
-    "external_user_sessions": "No new participant records were added by this fix."
+    "current_revision": "Visit-preparation form wording and layout only (ui/content.py, ui/pages/visit_prep.py), from external-user sessions Users 5-7. No backend, prompt, safety, retrieval or validator change.",
+    "live_evaluation_current_revision": "Not run. The 10-case, 3-repeat consistency rerun (docs/assignment5/consistency-rerun.md) measured revision 14, whose answer path this change does not touch.",
+    "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
+    "external_user_sessions": "Users 5-7 recorded in docs/assignment/user-sessions.md; this revision applies their visit-preparation feedback."
   },
   "packages": {
     "fastapi": "0.162.0",
@@ -198,6 +198,6 @@
     "status": "2228 offline tests passed; seven existing SWIG warnings. 105 focused graph, grounding and fallback tests passed. Lint, formatting, security lint, baseline, matrix and whitespace checks passed. No new live-model or participant evaluation is claimed.",
     "report": "docs/assignment5/ask-fallback-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v13.json",
-  "change_note": "I passed the existing router intent into the verified excerpt fallback and ranked medicine-route passages by distinct confirmed medicines. A matching urgent warning keeps priority. Source verification, purpose checks, safety rules, validators and prompts remain unchanged."
+  "previous_baseline": "docs/assignment5/baseline-v14.json",
+  "change_note": "I changed only the visit-preparation report form: the report type is a row of buttons instead of a dropdown, the dose option and the date box are explained, the buttons read \"Review report\" and \"Clear form\", and the preview has a bordered \"Check your report\" heading. Answers, safety rules, validators and prompts are unchanged."
 }
