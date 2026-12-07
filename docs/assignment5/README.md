@@ -27,6 +27,7 @@ I tested the recorded application version. I ran 38 core questions, seven retest
 - [Evaluation plan](evaluation-plan.md)
 - [Expected-answer review](oracle-review.md)
 - [Visit preparation](visit-preparation.md)
+- [Consistency rerun: 10 cases, 3 repeats each](consistency-rerun.md)
 
 The earlier full offline suite passed **2,120 tests**. The 620 security checks are part of that total.
 
