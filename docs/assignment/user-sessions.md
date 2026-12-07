@@ -139,6 +139,166 @@ count toward the five.
 
 Add each completed record sheet here.
 
+### User 5
+
+- **Date:** 2026-12-06, about 16:03 to 17:26 (includes a setup pause in task 1)
+- **Run by:** Tirth, with Claude Code asking the tasks and questions in chat and checking the
+  screen (browser screenshots and database counts, no patient text) after each reply
+- **Participant (general description, no name):** student, not in healthcare; has read hospital
+  discharge papers or a medicine list before
+- **Backend:** real (`claude-sonnet-5-5` and `claude-haiku-5-5`)
+- **PDF used:** patient 1
+- **Started from a fresh state:** yes (old data moved to a dated folder before the session)
+- **Device and screen:** laptop, the app in the Claude desktop app's browser pane
+
+Times are approximate, taken from when chat messages were sent.
+
+| Task | Finished alone / with help / not finished | Time | Notes |
+|---|---|---|---|
+| 1. Sign in and upload | Alone | Not recorded accurately (setup pause) | Signed in alone. Upload was first blocked by "AfterCare's AI service is not set up on this server": `.env` had no API key (a setup fault, not the participant's). After the key was added, uploaded alone. Said "checking takes time like 5-7 secs" |
+| 2. Check and confirm | With help | About 15 min, with task 3's calendar part | Asked "what each step does". On warning signs, asked what "Fix it" and "check that 911 or care team matches your papers" mean, and why this is useful for an educated person; the facilitator explained. All 14 steps confirmed |
+| 3. Changes, evening medicines, calendar | With help | Not recorded | Set reminder times for 4 medicines and downloaded the calendar alone ("downloadable and working good"). Could not find which medicine changed or the evening medicine, even after the hint "try Summary or Schedule"; found both after being told to look at the tags under "Your medicines" on Summary. Answers correct: furosemide; metoprolol succinate ER |
+| 4. Ask two questions | Alone | Finished by about 16:53 | Asked 5 questions; "it is working". The questions, the answers and where they came from were not recorded (answers are not stored) |
+| 5. Record a symptom and a dose, prepare for the visit | Partly, with help | Not recorded | Could not find where to report the headache; after being pointed to "Add or correct a report", saved it. Stopped before recording the dose: "it is difficult and i feel bore and tired to find things" |
+
+**What confused them** (their words in quotes where useful):
+- The interface overall: "needs proper ui as it is confusing", "ui should be simple to understand".
+- Finding information: "i cannot find it so it is difficult to find" (which medicine changed, and when to take the evening medicine).
+- "more clicks to got to and more typing".
+- The warning-signs step wording ("Fix it"; "check that 911 or care team matches your papers").
+- Where to report a symptom on Prepare for your visit.
+- The facilitator's instruction to type "done" or "stuck" in chat was read as a button in the app
+  ("there is no done or stuck"): a problem with how the session was run, not with the app.
+
+**Observed by the facilitator** (screenshots, not said by the participant):
+- When scrolling, the top menu bar covers the top of the first card on the warning-signs step.
+- The saved symptom shows its time in UTC ("10:00 PM UTC" at about 5 p.m. local time).
+- The participant opened the People (aide invite) page, which is not part of any task.
+- The top menu has 9 items at laptop width.
+
+**What they didn't trust:** "trust issue is not problem as if we are typing then there is no
+point of trust issue".
+
+**Would it help someone just home from hospital:** not recorded (not answered).
+
+**What they said about visit preparation:** not recorded beyond the task notes above.
+
+**Ease of use (1–5):** 2
+
+**Model usage:** 33 calls, estimated $0.1356 (`python -m app.usage_report`; includes the upload,
+5 questions and the symptom report).
+
+**What we changed because of this session** (link the PR, or "not changed" and why):
+- Not yet.
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+- Not yet.
+
+### User 6
+
+- **Date:** 2026-12-06, about 17:29 to 18:02
+- **Run by:** Tirth, with Claude Code asking the tasks and questions in chat and checking the
+  screen (browser screenshots and database counts, no patient text) after each reply
+- **Participant (general description, no name):** student; software engineering intern at a
+  biotech company; has read part of discharge papers before and signed them without reading them all
+- **Backend:** real (`claude-sonnet-5-5` and `claude-haiku-5-5`)
+- **PDF used:** patient 2
+- **Started from a fresh state:** yes (old data moved to a dated folder before the session)
+- **Device and screen:** laptop, the app in the Claude desktop app's browser pane
+
+Times are approximate, taken from when chat messages were sent.
+
+| Task | Finished alone / with help / not finished | Time | Notes |
+|---|---|---|---|
+| 1. Sign in and upload | Alone | About 5 min | No problems reported |
+| 2. Check and confirm | Alone | About 2 min | All 14 steps confirmed. Did not answer whether they read each step or mostly clicked "Looks right" |
+| 3. Changes, evening medicines, calendar | Alone, partly correct | About 4 min | New medicines: "rivaroxaban, acetaminophen, docusate sodium" (matches the app's "New" tags; oxycodone is tagged "Only when needed"). Evening medicine: first "12 days" (the course length); after being asked for the time of day, "once a day, rivaroxaban". The Summary says "in the evening" and that the course ended on Oct 26, 2026. Downloaded the calendar (5 events) without setting reminder times |
+| 4. Ask two questions | Alone | Not recorded | Asked "tell me which medicine should i take today??" and got the safe fallback ("I can't answer that safely. Please call your pharmacist."); called it "confusing". Asked "explain my report to me" and got an answer listing the four new medicines, unchanged metformin and the physical therapy and wound-check dates, each tagged "From your papers, page 1" or "page 2" |
+| 5. Record a symptom and a dose, prepare for the visit | Alone, partly | Finished by about 17:57 | Saved one symptom report: "had a mild headache this morning and took the morning medicines". The dose went into the symptom text; "Taken and missed doses" stayed empty |
+
+**What confused them** (their words in quotes where useful):
+- Questions the app would not answer: "I just ask you, when should I take medicine? That is the one
+  thing I think you should know".
+- "it was my first time. I did not also fully understood the system".
+
+**What they didn't trust:** "I didn't see anything that I cannot trust because, yeah, you just did
+not answer me that only."
+
+**Would it help someone just home from hospital:** yes, "I think this will help many people from
+home. Like reminders, medicine reminders, and stuff."
+
+**What they said about visit preparation:** "visit prep page was useful".
+
+**Other suggestions:**
+- The "explain my report" answer should include when to take each medicine: "report does not have
+  the schedule mentioned there. Otherwise, schedule is the most important thing".
+- Show a picture of each medicine: "medicines are like a physical thing … if there is any way to
+  showcase the image of the medicine … name is also fine".
+
+**Ease of use (1–5):** not given as a number; said "I think the system is very easy to go through".
+
+**Model usage:** 26 calls, estimated $0.1413 (`python -m app.usage_report`; includes the upload,
+3 logged questions and the symptom report).
+
+**What we changed because of this session** (link the PR, or "not changed" and why):
+- Not yet.
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+- Not yet.
+
+### User 7
+
+- **Date:** 2026-12-06, about 18:22 to 18:35
+- **Run by:** Tirth, with Claude Code asking the tasks and questions in chat and checking the
+  screen (browser screenshots and database counts, no patient text) after each reply
+- **Participant (general description, no name):** student, not in healthcare; has read discharge
+  papers or a medicine list before
+- **Backend:** real (`claude-sonnet-5-5` and `claude-haiku-5-5`)
+- **PDF used:** patient 3
+- **Started from a fresh state:** yes (old data moved to a dated folder before the session)
+- **Device and screen:** laptop, the app in the Claude desktop app's browser pane
+
+Times are approximate, taken from when chat messages were sent.
+
+| Task | Finished alone / with help / not finished | Time | Notes |
+|---|---|---|---|
+| 1. Sign in and upload | Alone | About 3 min, with task 2 | No problems reported |
+| 2. Check and confirm | Alone | (with task 1) | Went straight on from the upload and confirmed 12 items before reporting task 1 |
+| 3. Changes, evening medicines, calendar | Alone | About 3 min | All correct: new medicine "carvedilol"; evening "6pm - carvedilol", "9pm - atorvastatin". Downloaded the calendar without setting reminder times |
+| 4. Ask two questions | Alone | About 3 min | "What do I have to take at 6pm?" got "Your reminder times are on your Schedule page. You can also download a calendar file there."; their verdict: "No - it should tell me what medicine I have to take at 6pm". "Which medicine is new?" and "What changed?" were both answered (carvedilol as new), tagged "From your papers, page 1" |
+| 5. Record a symptom and a dose, prepare for the visit | With help (two small hints) | About 4 min | Asked "what date should I enter?" (pointed to the line under the date box) and whether to press "Start a new report" or "Review" (told which one saves). Saved one symptom report that included the medicines ("have already taken the morning medicines"); "Taken and missed doses" stayed empty |
+
+**What confused them** (their words in quotes where useful):
+- "Language around saving the report or starting a new one. It should be clear, and if reviewing
+  should only mention \"Review\"".
+- The date field on the report form ("what date should I enter?").
+
+**What they didn't trust:** "i didn't trust the ask agent. Because it did not give me the medicine
+I asked for at that time".
+
+**Would it help someone just home from hospital:** "This might help to some extent yes - as it is
+a common place to record things".
+
+**What they said about visit preparation:** "Visit Prep is helpful but useful to add any allergies
+or medications etc. When it happened can be defaulted to today and should give a disclaimer to set
+older date if already happened."
+
+**Review step:** "review step should be clearly shown, as right now it's only below the actual
+button. It should have a highlight particularly, or a border which shows that this is the review
+part. Or a popup is also fine." (Given as the answer to the question about task 2's review; from
+the wording it may describe the visit-prep report preview.)
+
+**Ease of use (1–5):** 4
+
+**Model usage:** 27 calls, estimated $0.0597 (`python -m app.usage_report`; includes the upload,
+3 logged questions and the symptom report).
+
+**What we changed because of this session** (link the PR, or "not changed" and why):
+- Not yet.
+
+**Retest after the change** (which tasks were run again, on which PDF, and the result):
+- Not yet.
+
 ## 6. Evidence checklist
 
 | Session | Run by | Done | Record sheet added | Changes made (PR links) |
@@ -147,7 +307,9 @@ Add each completed record sheet here.
 | User 2 | Vinaya | | | |
 | User 3 | Nikhil | | | |
 | User 4 | Nikhil | | | |
-| User 5 | Tirth | | | |
+| User 5 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
+| User 6 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
+| User 7 | Tirth | Yes, 2026-12-06 | Yes | Not yet |
 
 For the submission, also summarise across all five sessions:
 - [ ] At least five distinct external people, synthetic data only
