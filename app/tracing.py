@@ -6,6 +6,7 @@ an exception is reduced to a fixed category, because its message can echo patien
 (ADR-0031). Recording must never fail a request, so every write error is logged by type only.
 """
 
+import functools
 import logging
 import threading
 import time
@@ -96,10 +97,26 @@ def get_trace() -> TraceBuffer | None:
     return current_trace.get()
 
 
+def category_for_status(status: int) -> ErrorCategory | None:
+    """The category of an HTTP status the app answered with; None for a success."""
+    if status in (401, 403):
+        return "access_denied"
+    if status == 404:
+        return "not_found"
+    if 400 <= status < 500:
+        return "bad_input"
+    if status >= 500:
+        return "internal_error"
+    return None
+
+
 def error_category(error: BaseException) -> ErrorCategory:
     """A fixed category for an exception. Never its message, which can hold patient text."""
     from app.deadline import DeadlinePassed  # here, so the deadline module stays independent
 
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):  # a refusal the route raised on purpose (HTTPException)
+        return category_for_status(status) or "internal_error"
     if isinstance(error, DeadlinePassed):
         return "deadline"
     if isinstance(error, TimeoutError) or (
@@ -159,6 +176,24 @@ def traced_node(
             return update
 
     return run
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def traced_route(name: str) -> Callable[[F], F]:
+    """Record a whole route body as one step called `name`. For the pages built by code alone,
+    which have no graph nodes or model calls of their own to trace (ADR-0064)."""
+
+    def decorate(route: F) -> F:
+        @functools.wraps(route)
+        def run(*args: Any, **kwargs: Any) -> Any:
+            with trace_step(name):
+                return route(*args, **kwargs)
+
+        return run  # type: ignore[return-value]
+
+    return decorate
 
 
 def flush(

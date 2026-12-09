@@ -16,6 +16,7 @@ from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.reminder_time import interpret_time
 from app.summary.schedule import Schedule, Slot, build_schedule
 from app.summary.summary import AbbreviationNote, Summary, build_summary
+from app.tracing import traced_route
 from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
@@ -34,6 +35,7 @@ def _confirmed(db: DbSession, patient_id: str) -> ConfirmedProfile:
 
 
 @router.get("/patients/{patient_id}/summary", response_model=Summary)
+@traced_route("summary")
 def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
     summary = build_summary(_confirmed(db, patient_id), date.today())
     summary.medicine_purposes = paper_purposes(db, patient_id)
@@ -44,12 +46,14 @@ def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
 
 
 @router.get("/patients/{patient_id}/schedule", response_model=Schedule)
+@traced_route("schedule")
 def get_schedule(patient_id: str, _access: Reader, db: DbSession) -> Schedule:
     profile = _confirmed(db, patient_id)
     return build_schedule(profile, load_plan(db, patient_id, profile), date.today())
 
 
 @router.put("/patients/{patient_id}/plan", response_model=Schedule)
+@traced_route("plan")
 def put_plan(patient_id: str, plan: PlanIn, _access: OwnerOnly, db: DbSession) -> Schedule:
     """Save the patient's reminder times and visit plans, all at once (ADR-0042)."""
     profile = _confirmed(db, patient_id)
@@ -71,6 +75,7 @@ class ReminderTimeOut(BaseModel):
 
 
 @router.post("/patients/{patient_id}/reminder-time", response_model=ReminderTimeOut)
+@traced_route("reminder_time")
 def read_reminder_time(
     patient_id: str,
     body: ReminderTimeIn,
@@ -95,6 +100,7 @@ def read_reminder_time(
 
 
 @router.get("/patients/{patient_id}/schedule.ics")
+@traced_route("calendar")
 def get_calendar(
     patient_id: str,
     _access: OwnerOnly,
