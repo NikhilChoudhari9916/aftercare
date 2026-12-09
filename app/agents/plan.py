@@ -83,6 +83,15 @@ def clean_plan(
     asked = " ".join(p.question for p in parts)
     if PURPOSE.search(question) and not any(PURPOSE.search(p.question) for p in parts):
         return None
+    # Every medicine the patient asked "what is it for" about must still be asked that way, or
+    # its part would skip the purpose reply and the purpose-passage rule (ADR-0048, ADR-0059).
+    for match in PURPOSE.finditer(question):
+        for medicine in named_medicines(profile, match.group(0)):
+            if not any(
+                PURPOSE.search(p.question) and medicine in named_medicines(profile, p.question)
+                for p in parts
+            ):
+                return None
     if not set(named_medicines(profile, question)) <= set(named_medicines(profile, asked)):
         return None
     return CleanPlan(parts=parts, truncated=truncated)

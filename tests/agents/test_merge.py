@@ -15,7 +15,9 @@ LEAD = care_team_lead(PROFILE)
 FALLBACK = fallback_reply(PROFILE, Tier.GENERAL)
 
 
-def answered(reply: str, cited=(), focus=None, route="MEDICINE", evidence=()) -> PartResult:
+def answered(
+    reply: str, cited=(), focus=None, route="MEDICINE", evidence=(), model_written=True
+) -> PartResult:
     return PartResult(
         route=route,
         outcome="answered",
@@ -25,6 +27,7 @@ def answered(reply: str, cited=(), focus=None, route="MEDICINE", evidence=()) ->
         failed_checks=[],
         tool_names=["search_patient_document"],
         focus_medicine=focus,
+        model_written=model_written,
     )
 
 
@@ -163,3 +166,14 @@ def test_a_tier2_fallback_line_does_not_repeat_the_care_team_line():
 
     assert merged.reply.startswith(LEAD)
     assert merged.reply.count(LEAD) == 1
+
+
+def test_code_written_text_does_not_count_towards_the_word_limit():
+    medicine_list = " ".join(["word"] * 80)  # the code-written list from the original rows
+
+    merged = merge(
+        [answered(medicine_list, route="PAPER_LIST", model_written=False), A], max_words=45
+    )
+
+    assert merged.outcome == "answered"
+    assert merged.reply == medicine_list + "\n\n" + A.reply

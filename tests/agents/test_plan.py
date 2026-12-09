@@ -116,3 +116,28 @@ def test_orchestrator_needs_specialist_agents():
     assert not orchestrator_on(make_settings(orchestrator=True))
     assert not orchestrator_on(make_settings(specialist_agents=True))
     assert orchestrator_on(make_settings(orchestrator=True, specialist_agents=True))
+
+
+def test_plan_rejected_when_purpose_is_dropped_for_one_of_two_medicines():
+    result = clean(
+        [
+            part("MEDICINE", "What is furosemide for?", "furosemide"),
+            part("MEDICINE", "Tell me about metoprolol succinate ER.", "metoprolol succinate ER"),
+        ],
+        "What are furosemide and metoprolol succinate ER for?",
+    )
+
+    assert result is None
+
+
+def test_a_medicine_outside_the_purpose_question_may_be_asked_another_way():
+    result = clean(
+        [
+            part("MEDICINE", "What is furosemide for?", "furosemide"),
+            part("MEDICINE", "When do I take lisinopril?", "lisinopril"),
+        ],
+        "What is furosemide for? When do I take lisinopril?",
+    )
+
+    assert result is not None
+    assert len(result.parts) == 2

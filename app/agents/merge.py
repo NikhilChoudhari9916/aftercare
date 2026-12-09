@@ -27,6 +27,9 @@ class PartResult:
     failed_checks: list[str]
     tool_names: list[str]
     focus_medicine: str | None
+    # False for a code-written reply (the list from the original rows, the label's own words, a
+    # verified excerpt): only the model's words count towards the merged word limit.
+    model_written: bool = True
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,7 @@ def merge_parts(
     paragraphs: list[str] = []
     fixed_seen: list[str] = []
     any_fallback = False
+    model_words = 0
     for p in parts:
         if p.outcome == "fallback":
             any_fallback = True
@@ -76,9 +80,11 @@ def merge_parts(
                     fixed_seen.append(paragraph)
             else:
                 paragraphs.append(paragraph)
+                if p.model_written:
+                    model_words += len(paragraph.split())
 
     answered = [p for p in parts if p.outcome == "answered"]
-    if sum(len(text.split()) for text in paragraphs) > len(parts) * max_words:
+    if model_words > len(parts) * max_words:
         return Merged(
             fallback, "fallback", [], [], [*failed_checks, "MERGED_TOO_LONG"], tool_names, None
         )
