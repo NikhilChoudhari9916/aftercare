@@ -57,6 +57,17 @@ def _without_access_log(rows: dict[str, list[str]]) -> dict[str, list[str]]:
     return {table: ids for table, ids in rows.items() if table != "accessevent"}
 
 
+TRACE_TABLES = ("requesttrace", "tracestep")
+
+
+def _nothing_deleted(before: dict[str, list[str]], after: dict[str, list[str]]) -> bool:
+    """Every row is still there. The refused request itself adds trace rows (ADR-0064), which
+    is not a deletion, so for those tables only the old rows must remain."""
+    kept = all(set(before[table]) <= set(after[table]) for table in TRACE_TABLES)
+    strip = lambda rows: {t: ids for t, ids in rows.items() if t not in TRACE_TABLES}  # noqa: E731
+    return kept and strip(after) == strip(before)
+
+
 def _helps(person: TestClient, patient_id: str) -> bool:
     return any(p["id"] == patient_id for p in person.get("/me").json()["patients"])
 
@@ -95,7 +106,7 @@ def test_without_confirm_it_refuses_in_plain_words_and_deletes_nothing(
         assert response.status_code == 400
         assert "cannot be undone" in response.json()["detail"]
         assert "confirm=true" in response.json()["detail"]
-    assert rows_of(db, patient_id) == before
+    assert _nothing_deleted(before, rows_of(db, patient_id))
     assert patient_dir(settings.storage_dir, patient_id).exists()
 
 
@@ -113,7 +124,9 @@ def test_an_aide_gets_403_with_or_without_confirm_and_nothing_is_deleted(
     assert aide.delete(f"/patients/{patient_id}?confirm=true").status_code == 403
 
     # Only the two refused requests were recorded: the rest of the patient's data is as it was.
-    assert _without_access_log(rows_of(db, patient_id)) == _without_access_log(before)
+    assert _nothing_deleted(
+        _without_access_log(before), _without_access_log(rows_of(db, patient_id))
+    )
     assert patient_dir(settings.storage_dir, patient_id).exists()
     assert len(db.exec(denied).all()) == denied_before + 2
 
@@ -132,7 +145,9 @@ def test_someone_with_no_access_gets_the_same_404_as_for_a_patient_that_does_not
     assert (other.status_code, missing.status_code) == (404, 404)
     assert other.json() == missing.json()
     # A refused request is recorded in the access log (IDs only); nothing else changes.
-    assert _without_access_log(rows_of(db, patient_id)) == _without_access_log(before)
+    assert _nothing_deleted(
+        _without_access_log(before), _without_access_log(rows_of(db, patient_id))
+    )
 
 
 def test_deleting_my_data_does_not_touch_another_owners_patient(
@@ -150,7 +165,7 @@ def test_deleting_my_data_does_not_touch_another_owners_patient(
 
     assert client.delete(f"/patients/{patient_id}?confirm=true").status_code == 200
 
-    assert rows_of(db, other_id) == before
+    assert _nothing_deleted(before, rows_of(db, other_id))
     assert patient_dir(settings.storage_dir, other_id).exists()
     assert other_client.delete(f"/patients/{patient_id}?confirm=true").status_code == 404
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.auth.dependencies import AppSettings, DbSession, require_access
 from app.jobs.cleanup import DeletionResult, delete_patient_data
 from app.models import PatientAccess, Role
+from app.tracing import get_trace
 
 router = APIRouter()
 
@@ -34,4 +35,8 @@ def delete_my_data(
                 "be undone. To go ahead, repeat the request with ?confirm=true."
             ),
         )
-    return delete_patient_data(db, settings, patient_id)
+    result = delete_patient_data(db, settings, patient_id)
+    trace = get_trace()
+    if trace is not None:
+        trace.forget_patient = True  # this request's own trace must not be tied to them again
+    return result

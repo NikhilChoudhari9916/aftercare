@@ -19,6 +19,7 @@ from app.memory.routes import router as memory_router
 from app.qa.factory import warm_embedder
 from app.qa.routes import router as qa_router
 from app.summary.routes import router as summary_router
+from app.trace_middleware import TraceMiddleware
 
 LOGIN_COOKIE_NAME = "aftercare_login"
 LOGIN_COOKIE_SECONDS = 600
@@ -61,6 +62,9 @@ def create_app() -> FastAPI:
         same_site="lax",
         https_only=settings.cookies_secure,
     )
+    # Outermost, so every request gets an ID and a trace row (ADR-0064).
+    app.add_middleware(TraceMiddleware)
+    app.state.trace_engine = get_engine()
     app.include_router(auth_router)
     app.include_router(invites_router)
     app.include_router(documents_router)

@@ -62,6 +62,9 @@ class TraceBuffer:
         self.method = ""
         self.outcome: str | None = None
         self.error_category: ErrorCategory | None = None
+        # Set after the patient's data was deleted, so this request's own row does not
+        # re-create a record tied to them (ADR-0062).
+        self.forget_patient = False
         self._lock = threading.Lock()
         self._steps: list[tuple[int, StepRecord]] = []
         self._next_seq = 1
@@ -136,6 +139,8 @@ def flush(
     try:
         if not get_settings().tracing_enabled:
             return
+        if buffer.forget_patient:
+            buffer.patient_id = None
         rows: list = []
         if write_request:
             rows.append(
@@ -172,3 +177,26 @@ def flush(
             db.commit()
     except Exception as error:  # noqa: BLE001  (a trace must never fail the request)
         logger.warning("could not write the request trace: %s", type(error).__name__)
+
+
+# Route templates to workflow names (ADR-0064). Anything not listed is "other".
+WORKFLOW_BY_ROUTE: dict[str, str] = {
+    "/patients/{patient_id}/ask": "ask",
+    "/documents": "upload",
+    "/patients/{patient_id}/profile": "profile",
+    "/patients/{patient_id}/summary": "summary",
+    "/patients/{patient_id}/schedule": "schedule",
+    "/patients/{patient_id}/plan": "plan",
+    "/patients/{patient_id}/schedule.ics": "calendar",
+    "/patients/{patient_id}/reminder-time": "reminder_time",
+    "/patients/{patient_id}/visit-prep": "visit_prep",
+}
+_MEMORY_ROUTES = ("/memory", "/symptoms", "/doses", "/questions")
+
+
+def workflow_for(route: str) -> str:
+    if route in WORKFLOW_BY_ROUTE:
+        return WORKFLOW_BY_ROUTE[route]
+    if route.startswith("/patients/{patient_id}") and any(part in route for part in _MEMORY_ROUTES):
+        return "memory"
+    return "other"
