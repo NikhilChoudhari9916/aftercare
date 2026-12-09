@@ -201,6 +201,7 @@ Implementation:
 1. **Rules:** a keyword and phrase list in `data/red_flags.yaml` (chest pain, pressure, or tightness; trouble breathing; stroke signs; fainting; severe bleeding; self-harm; possible overdose), plus the patient's own warning signs from the profile.
 2. **LLM classifier:** a small, fast model run **3 times**; take the **most severe** result (self-consistency, weighted toward safety).
 3. The final tier is the more severe of the two. Symptoms count even when the patient plays them down ("a bit tight but I'm fine").
+4. **Busy (ADR-0064, Proposed):** when `MAX_CONCURRENT_QUESTIONS` (8) questions are already running, a new one is refused with 503 before any model call. The keyword rules still run first (a keyword emergency always gets the 911 words); the refused question had no classifier check, so it is Tier 2 and its reply leads with the care team line.
 
 ## 6. Output validators (fixed code, after the merged answer)
 
