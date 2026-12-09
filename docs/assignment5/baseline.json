@@ -2,7 +2,7 @@
   "schema_version": 1,
   "baseline_id": "assignment5-bm25-r24",
   "source": {
-    "commit": "f6283d61e4ddebf0a6036e27dbc50e1e21b22762",
+    "commit": "f9c6c372afc39ffb6258b06eb844167591911336",
     "branch_at_capture": "feat/orchestrator-plan-merge",
     "paths": [
       "app",
@@ -22,7 +22,7 @@
       "pyproject.toml"
     ],
     "file_count": 196,
-    "sha256": "28bbc9a64178754465aa3011af5f18e6d87c24154fa6b4321d2c87d9beb57e03",
+    "sha256": "a46ca6be893a506acae6588aafa3b8cad614155133d80fcfbc1bbece4f26e40d",
     "working_tree_changes": []
   },
   "python_major_minor": [
