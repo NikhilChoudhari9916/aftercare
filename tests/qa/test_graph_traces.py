@@ -41,6 +41,7 @@ def test_an_answered_question_records_each_node_in_order(
     graph_steps = [step.step for step in steps if not step.step.startswith("model:")]
     assert graph_steps == [
         "safety_rules",
+        "ask_limit",
         "safety_gate",
         "load_context",
         "router",

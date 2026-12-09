@@ -41,6 +41,7 @@ from app.memory.session import SessionMemory, get_session_memory
 from app.models import PatientAccess, QALog, Role
 from app.prompts import load_prompt
 from app.qa.answer_text import plain_text
+from app.qa.ask_limit import AskLimit, busy_reply, get_ask_limit
 from app.qa.excerpts import Evidence
 from app.qa.factory import build_openfda_client, build_retriever
 from app.qa.profile_text import render_profile_text
@@ -245,6 +246,7 @@ def ask(
     retriever: Annotated[Retriever, Depends(get_retriever)],
     memory: Annotated[SessionMemory, Depends(get_session_memory)],
     runner: Annotated[JobRunner, Depends(get_job_runner)],
+    limit: Annotated[AskLimit, Depends(get_ask_limit)],
 ) -> AskOut:
     # Every model call for this question, including the safety classifier, is counted (ADR-0055)
     # and must end by the question's deadline (ADR-0058).
@@ -288,60 +290,76 @@ def ask(
             detail=f"Please keep your question under {settings.max_question_chars} characters.",
         )
 
-    session_key = hash_token(request.cookies.get(COOKIE_NAME, ""))
+    # The limit is checked only now: the keyword emergency rules above always run first, so a
+    # keyword emergency gets the 911 words even when Ask is full (ADR-0064).
+    with trace_step("ask_limit") as slot_step:
+        entered = limit.try_enter()
+        if not entered:
+            slot_step.status = "skipped"
+    if not entered:
+        if trace is not None:
+            trace.error_category = "busy"
+        raise HTTPException(status_code=503, detail=busy_reply(profile))
     try:
-        deps = QuestionDeps(
-            llm=llm,
-            settings=settings,
-            profile=profile,
-            profile_text=render_profile_text(profile),
-            answer_template=load_answer_prompt(settings.answer_prompt_version),
-            router_prompt=load_prompt(f"router_system_prompt_{settings.router_prompt_version}.txt"),
-            registry=default_registry().only(ALL_AGENT_TOOLS),
-            tools=ToolContext(
-                db=db,
-                patient_id=patient_id,  # fixed by the server: the model cannot ask for anyone else
-                rxnorm=clients.rxnorm,
-                openfda=clients.openfda,
-                search=retriever,
-            ),
-            gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
-            recall=memory.recall(session_key, patient_id),
-            **specialist_templates(settings),
-        )
-    except Exception:
-        # A missing or broken prompt, or a profile that cannot be turned into text, must not
-        # stop a possible emergency from getting its 911 words (security review F3). The gate
-        # needs none of these, so it still runs. IDs only in the log: never patient text.
-        logger.exception("Could not prepare the question for patient %s", patient_id)
-        if _gate_says_emergency(question, context, llm, settings):
-            if trace is not None:
-                trace.outcome = "emergency"
-            answer = _emergency_answer(db, patient_id, user, begun)
-            _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
-            return answer
-        raise HTTPException(status_code=503, detail=COULD_NOT_ANSWER) from None
-    result = run_question(deps, question)
-    if trace is not None:
-        trace.outcome = result.outcome
+        session_key = hash_token(request.cookies.get(COOKIE_NAME, ""))
+        try:
+            deps = QuestionDeps(
+                llm=llm,
+                settings=settings,
+                profile=profile,
+                profile_text=render_profile_text(profile),
+                answer_template=load_answer_prompt(settings.answer_prompt_version),
+                router_prompt=load_prompt(
+                    f"router_system_prompt_{settings.router_prompt_version}.txt"
+                ),
+                registry=default_registry().only(ALL_AGENT_TOOLS),
+                tools=ToolContext(
+                    db=db,
+                    # Fixed by the server: the model cannot ask for anyone else.
+                    patient_id=patient_id,
+                    rxnorm=clients.rxnorm,
+                    openfda=clients.openfda,
+                    search=retriever,
+                ),
+                gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
+                recall=memory.recall(session_key, patient_id),
+                **specialist_templates(settings),
+            )
+        except Exception:
+            # A missing or broken prompt, or a profile that cannot be turned into text, must not
+            # stop a possible emergency from getting its 911 words (security review F3). The gate
+            # needs none of these, so it still runs. IDs only in the log: never patient text.
+            logger.exception("Could not prepare the question for patient %s", patient_id)
+            if _gate_says_emergency(question, context, llm, settings):
+                if trace is not None:
+                    trace.outcome = "emergency"
+                answer = _emergency_answer(db, patient_id, user, begun)
+                _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
+                return answer
+            raise HTTPException(status_code=503, detail=COULD_NOT_ANSWER) from None
+        result = run_question(deps, question)
+        if trace is not None:
+            trace.outcome = result.outcome
 
-    if result.outcome in ("answered", "redirect", "out_of_scope"):
-        # An emergency or a failed answer is never remembered: memory is ignored on the
-        # urgent path (ADR-0029), and a refused answer is not a fact.
-        memory.remember(
-            session_key, patient_id, question, plain_text(result.reply), result.focus_medicine
-        )
+        if result.outcome in ("answered", "redirect", "out_of_scope"):
+            # An emergency or a failed answer is never remembered: memory is ignored on the
+            # urgent path (ADR-0029), and a refused answer is not a fact.
+            memory.remember(
+                session_key, patient_id, question, plain_text(result.reply), result.focus_medicine
+            )
 
-    db.add(_log_row(patient_id, user.id, result))
-    db.commit()
-    _alert_aides(
-        runner, db, settings, patient_id, alert_tier(result.outcome, result.tier, result.gate)
-    )
-    return AskOut(
-        answer=result.reply,
-        followups=result.followups,
-        citations=result.citations,
-        evidence=result.evidence,
-        tier=result.tier,
-        outcome=result.outcome,
-    )
+        db.add(_log_row(patient_id, user.id, result))
+        db.commit()
+        _alert_aides(
+            runner, db, settings, patient_id, alert_tier(result.outcome, result.tier, result.gate)
+        )
+        return AskOut(
+            answer=result.reply,
+            followups=result.followups,
+            citations=result.citations,
+            evidence=result.evidence,
+            tier=result.tier,
+            outcome=result.outcome,
+        )
+    finally:
+        limit.leave()
