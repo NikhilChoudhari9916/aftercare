@@ -64,6 +64,7 @@ from app.summary.profile import ConfirmedProfile
 from app.tools.label_tools import SEARCH_FDA_LABEL
 from app.tools.paper_medicines import READ_ORIGINAL_MEDICINE_ENTRIES, MedicineEntries
 from app.tools.registry import ToolContext, ToolRegistry
+from app.tracing import trace_step, traced_node
 
 logger = logging.getLogger(__name__)
 
@@ -611,7 +612,12 @@ def build_question_graph(deps: QuestionDeps):
 
     def run_tool(state: QuestionState, name: str, raw_input: dict[str, Any]) -> dict[str, Any]:
         try:
-            return registries[_agent_route(state)].run(name, raw_input, deps.tools)
+            with trace_step(f"tool:{name}") as record:
+                result = registries[_agent_route(state)].run(name, raw_input, deps.tools)
+                if not result.get("ok"):
+                    record.status = "error"
+                    record.error_category = "tool_error"
+                return result
         except Exception as error:  # noqa: BLE001  (a broken tool must not end the conversation)
             logger.error("tool %s failed: %s", name, type(error).__name__)
             return {"ok": False, "error": "That tool did not work. Answer without it."}
@@ -620,6 +626,8 @@ def build_question_graph(deps: QuestionDeps):
         reply = state["last_reply"]
         names = list(state["tool_names"])
         if len(names) + len(reply.tool_calls) > settings.max_tool_calls:
+            with trace_step("tool_limit") as record:
+                record.status = "fallback"
             return {"stop": "tool_limit"}
         sources = state["sources"]
         results: list[dict[str, Any]] = []
@@ -824,7 +832,7 @@ def build_question_graph(deps: QuestionDeps):
         ("fallback", fallback),
         ("finalize", finalize),
     ):
-        graph.add_node(name, node)
+        graph.add_node(name, traced_node(name, node))
 
     graph.add_edge(START, "safety_gate")
     graph.add_conditional_edges(

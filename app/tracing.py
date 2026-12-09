@@ -9,11 +9,11 @@ an exception is reduced to a fixed category, because its message can echo patien
 import logging
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, TypeVar
 
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
@@ -129,6 +129,36 @@ def trace_step(
         record.ms = int((time.monotonic() - started) * 1000)
         if target is not None:
             target.add(record)
+
+
+S = TypeVar("S")
+
+
+def traced_node(
+    name: str,
+    node: Callable[[S], dict[str, Any]],
+    *,
+    prefix: str = "",
+    buffer: TraceBuffer | None = None,
+) -> Callable[[S], dict[str, Any]]:
+    """Wrap a graph node so each run is one step, named after the node."""
+
+    def run(state: S) -> dict[str, Any]:
+        attempt = 1
+        if isinstance(state, dict):
+            attempt = (state.get("attempts") or 0) + 1
+        with trace_step(prefix + name, buffer=buffer, attempt=attempt) as record:
+            update = node(state)
+            if name == "fallback" or update.get("outcome") == "fallback":
+                record.status = "fallback"
+            elif name == "retry":
+                record.status = "retry"
+            validation = update.get("validation")
+            if validation is not None and not validation.passed:
+                record.error_category = "validation_failed"
+            return update
+
+    return run
 
 
 def flush(

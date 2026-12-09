@@ -17,6 +17,7 @@ from app.extraction.quote_check import QuoteFinding, check_quotes, correct_pages
 from app.extraction.schema import ExtractedProfile
 from app.ingestion.pdf_reader import PdfError, PdfPage, read_pdf
 from app.llm import LLM, LLMError, LLMRefused, LLMUnavailable
+from app.tracing import TraceBuffer, traced_node
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,7 @@ def _missed_lines(pdf_bytes: bytes, profile: ExtractedProfile) -> list[MissedLin
         return []
 
 
-def build_upload_graph(llm: LLM, settings: Settings):
+def build_upload_graph(llm: LLM, settings: Settings, trace: TraceBuffer | None = None):
     """Workflow 1: PDF in, a structured profile out, ready for the patient to confirm.
 
     ingest -> extract -> check_quotes -> normalize, with two conditional edges:
@@ -113,10 +114,13 @@ def build_upload_graph(llm: LLM, settings: Settings):
         return "extract" if retry else "normalize"
 
     graph = StateGraph(UploadState)
-    graph.add_node("ingest", ingest)
-    graph.add_node("extract", extract)
-    graph.add_node("check_quotes", check)
-    graph.add_node("normalize", normalize)
+    for name, node in (
+        ("ingest", ingest),
+        ("extract", extract),
+        ("check_quotes", check),
+        ("normalize", normalize),
+    ):
+        graph.add_node(name, traced_node(name, node, prefix="job:", buffer=trace))
     graph.add_edge(START, "ingest")
     graph.add_conditional_edges("ingest", after_ingest, {"extract": "extract", END: END})
     graph.add_conditional_edges(
@@ -129,9 +133,11 @@ def build_upload_graph(llm: LLM, settings: Settings):
     return graph.compile()
 
 
-def iter_upload(llm: LLM, settings: Settings, pdf_bytes: bytes) -> Iterator[tuple[str, dict]]:
+def iter_upload(
+    llm: LLM, settings: Settings, pdf_bytes: bytes, *, trace: TraceBuffer | None = None
+) -> Iterator[tuple[str, dict]]:
     """Run the graph and yield (node name, what that node added) as each node finishes."""
-    graph = build_upload_graph(llm, settings)
+    graph = build_upload_graph(llm, settings, trace)
     for chunk in graph.stream({"pdf_bytes": pdf_bytes}, stream_mode="updates"):
         yield from chunk.items()
 
