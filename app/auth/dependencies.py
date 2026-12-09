@@ -77,6 +77,10 @@ def check_access(
     if access.role not in allowed_roles:
         _record_denied(db, user, patient_id)
         raise HTTPException(status_code=403, detail="Not allowed")
+    trace = get_trace()
+    if trace is not None:
+        # Only a checked patient ID, never what the caller typed in the address (ADR-0064).
+        trace.patient_id = patient_id
     return access
 
 

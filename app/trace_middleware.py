@@ -1,9 +1,9 @@
 """Gives every backend request an ID and writes its trace when it ends (ADR-0064).
 
 A plain ASGI middleware, so the request's `TraceBuffer` is set in the same context the route runs
-in. The ID comes from the caller's X-Request-ID header when it is safe (letters, digits and
-hyphens, 8 to 64 long) and not used before; otherwise a new one is made. Anything else in that
-header is ignored and never stored, so the header cannot carry text into the database.
+in. The ID comes from the caller's X-Request-ID header when it has the UI's own format (32
+lowercase hex characters) and was not used before; otherwise a new one is made. Anything else in
+that header is ignored and never stored, so the header cannot carry text into the database.
 """
 
 import re
@@ -18,7 +18,7 @@ from app.models import RequestTrace
 from app.tracing import ErrorCategory, TraceBuffer, current_trace, flush, workflow_for
 
 REQUEST_ID_HEADER = "X-Request-ID"
-_SAFE_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+_SAFE_ID = re.compile(r"^[0-9a-f]{32}$")  # what uuid4().hex gives; it cannot carry words
 _NOT_TRACED = {"/health"}
 
 
@@ -83,8 +83,6 @@ class TraceMiddleware:
             route = scope.get("route")
             buffer.route = getattr(route, "path", "unmatched")
             buffer.workflow = workflow_for(buffer.route)
-            if buffer.patient_id is None and not buffer.forget_patient:
-                buffer.patient_id = scope.get("path_params", {}).get("patient_id")
             if buffer.error_category is None:
                 buffer.error_category = _category_for(status)
             if buffer.outcome is None:

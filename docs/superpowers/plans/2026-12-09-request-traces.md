@@ -18,7 +18,7 @@
 - `app/safety/`, `app/qa/validators.py`, prompts, model IDs, deadlines, retries and the upload queue numbers are unchanged.
 - Error categories, exactly: `timeout`, `deadline`, `model_error`, `tool_error`, `validation_failed`, `busy`, `access_denied`, `not_found`, `bad_input`, `internal_error`.
 - Step statuses, exactly: `ok`, `fallback`, `retry`, `error`, `skipped`.
-- Request ID pattern: `^[A-Za-z0-9-]{8,64}$`; otherwise a new `uuid4().hex`. A valid ID that already has a `RequestTrace` row is also replaced.
+- Request ID pattern: `^[0-9a-f]{32}$` (narrowed after the PR 1 review); a trace's patient ID is set only by a passed access check; otherwise a new `uuid4().hex`. A valid ID that already has a `RequestTrace` row is also replaced.
 - `ui/` changes only `ui/api_client.py` and never imports `app/`.
 - Settings (in `app/config.py`): `max_concurrent_questions: int = Field(default=8, ge=1)`, `trace_retention_days: int = Field(default=30, ge=1)`, `tracing_enabled: bool = True`.
 - Busy reply text after the care-team line, exactly: `AfterCare is answering many questions right now. Please try again in a minute. If this could be an emergency, call 911.`

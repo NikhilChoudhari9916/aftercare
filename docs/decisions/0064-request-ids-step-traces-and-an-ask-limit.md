@@ -20,8 +20,9 @@ Add a **workflow coordinator** that records and limits the existing workflows. I
 merge questions; that orchestrator stays future work (ADR-0063).
 
 - **Request ID:** every backend request except `/health` gets an ID. The UI sends a new one per call as
-  `X-Request-ID`; the backend keeps it only if it is 8–64 letters, digits or hyphens and unused, and
-  returns it. Background work is filed under the request that started it.
+  `X-Request-ID`; the backend keeps it only if it is 32 lowercase hex characters and unused, and
+  returns it. A trace's patient ID is set only after the access check passes. Background work is
+  filed under the request that started it.
 - **Two new tables, `RequestTrace` and `TraceStep`,** in the existing database. Every field is an ID, a
   fixed name, a number, a time or a category; no patient text, and an exception is stored only as one
   of ten fixed categories. Field list: `docs/assignment6/trace-fields.md`. Steps are buffered per

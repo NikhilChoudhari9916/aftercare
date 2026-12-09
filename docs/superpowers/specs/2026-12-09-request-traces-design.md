@@ -90,7 +90,7 @@ agents.
 ### 1. Request ID
 
 - A small middleware in `app/main.py` reads the `X-Request-ID` header. If it is present and matches
-  `^[A-Za-z0-9-]{8,64}$` it is used; otherwise a new `uuid4().hex` is made. The ID is put in a
+  `^[0-9a-f]{32}$` (changed from `^[A-Za-z0-9-]{8,64}$` after the PR 1 review, so the ID cannot carry words) it is used; otherwise a new `uuid4().hex` is made. The ID is put in a
   `contextvars.ContextVar` (`app/tracing.py`) and returned in the response's `X-Request-ID` header.
   Anything that does not match the pattern is ignored, never stored, so the header cannot carry text.
 - `ui/api_client.py` makes a new ID for every backend call and sends it. The UI keeps no other state.

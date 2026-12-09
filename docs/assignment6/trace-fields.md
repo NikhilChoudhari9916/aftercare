@@ -9,8 +9,8 @@ deployment (Nikhil) and the metrics view (Rekha) use the same fields. The decisi
 
 - Every backend request except `/health` has one. The web app makes a new one for every backend call
   and sends it as `X-Request-ID`; the backend returns it in the same response header.
-- The backend keeps a sent ID only when it is 8–64 letters, digits or hyphens and not used before.
-  Otherwise it makes a new 32-character one. Anything else in the header is ignored, never stored.
+- The backend keeps a sent ID only when it is 32 lowercase hex characters (the UI's own format) and
+  not used before, so it cannot carry words. Otherwise it makes a new one. Anything else in the header is ignored, never stored.
 - Background work (reading the PDF, building the search index, aide alert emails) is filed under the
   request that started it.
 
@@ -23,7 +23,7 @@ deployment (Nikhil) and the metrics view (Rekha) use the same fields. The decisi
 | `workflow` | name | see "Workflow names" |
 | `route` | name | the route template, such as `/patients/{patient_id}/ask`, never the filled-in path |
 | `method` | name | `GET`, `POST`, `PUT`, `DELETE` |
-| `patient_id` | ID or empty | when the route names a patient |
+| `patient_id` | ID or empty | only when the access check for that patient passed; empty for refused requests |
 | `user_id` | ID or empty | when someone is signed in |
 | `http_status` | number | the status code returned |
 | `outcome` | name | for Ask: `emergency`, `answered`, `redirect`, `out_of_scope`, `fallback`; otherwise `ok` or `error` |

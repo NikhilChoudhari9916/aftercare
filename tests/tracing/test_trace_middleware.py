@@ -16,6 +16,8 @@ from tests.auth.helpers import FakeProvider
 from tests.documents.test_upload_api import owner
 
 HEX_ID = re.compile(r"^[0-9a-f]{32}$")
+KEPT_ID = "0123456789abcdef0123456789abcdef"
+REUSED_ID = "fedcba9876543210fedcba9876543210"
 
 
 def traces(engine: Engine) -> list[RequestTrace]:
@@ -49,17 +51,19 @@ def test_a_request_gets_a_new_id_when_none_is_sent(
 
 def test_a_valid_incoming_id_is_kept(client: TestClient, confirmed_patient: str, engine: Engine):
     response = client.get(
-        f"/patients/{confirmed_patient}/summary", headers={"X-Request-ID": "test-req-0001"}
+        f"/patients/{confirmed_patient}/summary",
+        headers={"X-Request-ID": KEPT_ID},
     )
 
-    assert response.headers["X-Request-ID"] == "test-req-0001"
-    assert trace_for(engine, "test-req-0001") is not None
+    assert response.headers["X-Request-ID"] == KEPT_ID
+    assert trace_for(engine, KEPT_ID) is not None
 
 
 def test_an_invalid_incoming_id_is_replaced(
     client: TestClient, confirmed_patient: str, engine: Engine
 ):
-    for bad in ("bad id with spaces", "a" * 65, "short"):
+    # Only the UI's own format (32 lowercase hex characters) is kept, so the ID cannot carry words.
+    for bad in ("bad id with spaces", "a" * 65, "short", "my-chest-hurts-badly", "A" * 32):
         response = client.get(
             f"/patients/{confirmed_patient}/summary", headers={"X-Request-ID": bad}
         )
@@ -69,10 +73,10 @@ def test_an_invalid_incoming_id_is_replaced(
 
 def test_a_reused_id_gets_a_new_one(client: TestClient, confirmed_patient: str, engine: Engine):
     url = f"/patients/{confirmed_patient}/summary"
-    first = client.get(url, headers={"X-Request-ID": "reused-req-01"}).headers["X-Request-ID"]
-    second = client.get(url, headers={"X-Request-ID": "reused-req-01"}).headers["X-Request-ID"]
+    first = client.get(url, headers={"X-Request-ID": REUSED_ID}).headers["X-Request-ID"]
+    second = client.get(url, headers={"X-Request-ID": REUSED_ID}).headers["X-Request-ID"]
 
-    assert first == "reused-req-01"
+    assert first == REUSED_ID
     assert second != first
     assert trace_for(engine, second) is not None
 
@@ -148,3 +152,22 @@ def test_a_failed_trace_write_does_not_fail_the_request(
     app.state.trace_engine = make_engine("sqlite://")  # no tables: every trace write fails
 
     assert client.get(f"/patients/{confirmed_patient}/summary").status_code == 200
+
+
+def test_refused_requests_store_no_patient_id(
+    new_client: Callable[[], TestClient],
+    provider: FakeProvider,
+    confirmed_patient: str,
+    engine: Engine,
+):
+    # The patient ID comes only from a passed access check, never from the address the caller
+    # typed, which could hold any words (ADR-0064: IDs only).
+    signed_out = new_client().get(f"/patients/{confirmed_patient}/summary")
+    stranger = new_client()
+    owner(stranger, provider, sub="stranger", email="s@example.com")
+    probed = stranger.get(f"/patients/{confirmed_patient}/summary")
+    typed = stranger.get("/patients/my chest hurts/summary")
+
+    for response in (signed_out, probed, typed):
+        assert response.status_code in (401, 404)
+        assert trace_for(engine, response.headers["X-Request-ID"]).patient_id is None
