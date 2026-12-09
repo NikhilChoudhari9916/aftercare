@@ -2,7 +2,7 @@
 
 Start the scripted backend first (no key, no cost), then run this in a second terminal:
 
-    DEMO_MODEL_DELAY=0.5 python scripts/demo_backend.py
+    DEMO_PORT=8010 DEMO_MODEL_DELAY=0.5 python scripts/demo_backend.py
     python scripts/load_test.py --levels 1,4,8,16 --rounds 3
 
 It signs in as the synthetic test patient, uploads the synthetic Patient 1 PDF, confirms it, then
@@ -21,6 +21,9 @@ import httpx
 
 PDF = Path(__file__).resolve().parent.parent / "data/synthetic/patient1_discharge_summary.pdf"
 QUESTION = "What dose of furosemide is listed?"
+# Not 8000, where the real backend (with the real, paid model) usually runs.
+DEFAULT_BASE_URL = "http://127.0.0.1:8010"
+DEMO_MARKER = "/demo-backend"  # served only by scripts/demo_backend.py
 
 
 def nearest_rank(values: list[float], percentile: int) -> float:
@@ -29,7 +32,19 @@ def nearest_rank(values: list[float], percentile: int) -> float:
 
 
 def prepare(client: httpx.Client) -> str:
-    """Sign in, upload and confirm Patient 1's papers. Returns the patient ID."""
+    """Sign in, upload and confirm Patient 1's papers. Returns the patient ID.
+
+    Stops first unless the server is the scripted demo backend: against the real backend this
+    would make real model calls (cost) and write into its database."""
+    try:
+        is_demo = client.get(DEMO_MARKER).status_code == 200
+    except httpx.HTTPError:
+        is_demo = False
+    if not is_demo:
+        raise SystemExit(
+            "This is not the scripted demo backend. Start it with "
+            "DEMO_PORT=8010 python scripts/demo_backend.py and try again."
+        )
     signed_in = client.post("/auth/dev-login", data={"persona": "alex"})  # 303 to the UI
     if signed_in.status_code >= 400:
         raise SystemExit("Test sign-in failed: is DEV_LOGIN on and the demo backend running?")
@@ -48,7 +63,7 @@ def prepare(client: httpx.Client) -> str:
             break
         time.sleep(0.5)
     if status != "SUCCEEDED":
-        raise SystemExit(f"The upload job ended as {status}.")
+        raise SystemExit(f"The upload job did not succeed (last status: {status}).")
     extraction = client.get(f"/patients/{patient_id}/extraction").json()
     decisions = {
         "version_id": extraction["version_id"],
@@ -87,7 +102,7 @@ def one_round(base_url: str, cookies: httpx.Cookies, patient_id: str, level: int
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
     parser.add_argument("--levels", default="1,4,8,16")
     parser.add_argument("--rounds", type=int, default=3)
     args = parser.parse_args(argv)

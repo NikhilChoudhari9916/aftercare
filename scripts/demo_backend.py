@@ -46,6 +46,13 @@ app.dependency_overrides[get_llm_or_503] = lambda: llm
 ask_llm = DemoAskLLM(delay_s=float(os.environ.get("DEMO_MODEL_DELAY", "0.5")))
 app.dependency_overrides[get_question_llm] = lambda: ask_llm
 
+
+@app.get("/demo-backend")
+def demo_marker() -> dict[str, bool]:
+    """Tells scripts/load_test.py this is the scripted backend, so it never loads a real one."""
+    return {"scripted": True}
+
+
 if __name__ == "__main__":
     sys.stdout.write(f"Demo database: {scratch / 'demo.db'}\n")  # for app.trace_report
     uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DEMO_PORT", "8000")))

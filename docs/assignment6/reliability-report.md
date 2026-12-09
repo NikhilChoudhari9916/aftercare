@@ -1,8 +1,11 @@
 # Reliability report: traces, latency, concurrency and failures
 
 **Owner:** Tirth (orchestration and reliability, Assignment 6). **Decision:** ADR-0064.
-**Code:** request IDs and traces (#81), step traces (#82), the Ask limit (#83), and this report's
-tools (`app/trace_report.py`, `scripts/load_test.py`, `DemoAskLLM` in `tests/demo_llm.py`).
+**Code:** request IDs and traces (#81, merged), step traces (#82, merged), the Ask limit (#83, **not
+merged yet**: it waits for the team's OK because its reply is safety-related; ADR-0064 is still
+Proposed), and this report's tools (`app/trace_report.py`, `scripts/load_test.py`, `DemoAskLLM` in
+`tests/demo_llm.py`). The numbers below were measured on the branch that includes #83. Until #83 is
+merged, `main` has no Ask limit.
 **Field list:** [`trace-fields.md`](trace-fields.md).
 
 ## What this covers
@@ -24,6 +27,8 @@ DATABASE_URL=sqlite:///<the printed demo.db path> python -m app.trace_report
 ```
 
 `DEMO_MODEL_DELAY` is how long each scripted model call waits, standing in for the model service.
+The load test refuses to run unless the server is the scripted demo backend, so it can never send
+real (paid) model calls or write into your own database.
 `python -m app.trace_report --since-hours 24` reports on the last day of the real database.
 
 ## Two trace examples
@@ -101,9 +106,12 @@ What the numbers show:
   There were no other errors. (The p50 at 16 is a busy reply, because half the questions were busy.)
 - **Time per question is about five model calls in a row**, so it follows the model service's speed:
   about 2.6 s at 0.5 s per call and 10.1 s at 2 s per call.
-- Trace report for the 0.5 s run: 92 Ask requests, p95 2,663 ms; 68 answered, 24 busy; retry 0%,
-  fallback 0% (the scripted model always gives a valid answer); 517 input and 104 output tokens per
-  question (the scripted model reports a fixed 100 / 20 per call). `job:index` failed on this machine
+- **Requests per second at 16 counts the busy replies too.** Answered questions per second stay at
+  the level-8 rate (about 3.0 at 0.5 s, 0.79 at 2 s): the limit protects speed, not capacity.
+- Trace report for the 0.5 s run: 92 Ask requests (the 87 above plus 5 from a first check at levels 1
+  and 4), p95 2,663 ms; 68 answered, 24 busy; retry 0%, fallback 0% (the scripted model always gives
+  a valid answer). Tokens: 517 in and 104 out per Ask request, busy replies included; an answered
+  question makes 7 model calls (the scripted model reports a fixed 100 / 20 per call), so 700 / 140. `job:index` failed on this machine
   because the local embedding model is not installed, so search used keywords only, as designed.
 
 ## Failure tests
@@ -135,10 +143,10 @@ traces hold no question, answer or document text.
 All of these are per backend process and set in `app/config.py`.
 
 - **Uploads:** reading a PDF runs as a background job. There are 2 workers (`JOB_WORKERS`), and up to
-  20 more jobs can wait (`JOB_QUEUE_LIMIT`). The 23rd upload gets 503 "busy" at once, before anything
-  is saved. Aide alerts and the search-index warm-up use the same queue; when it is full they are
+  20 more jobs can wait (`JOB_QUEUE_LIMIT`), so at most 22 jobs are in flight. Beyond that an upload
+  gets 503 "busy" at once, before anything is saved. Aide alerts and the search-index warm-up use the same queue; when it is full they are
   skipped and the patient sees no difference.
-- **Ask:** at most 8 questions at once (`MAX_CONCURRENT_QUESTIONS`). The 9th gets 503 at once with the
+- **Ask (#83, awaiting the team's OK):** at most 8 questions at once (`MAX_CONCURRENT_QUESTIONS`). The 9th gets 503 at once with the
   care-team-led busy reply. Nothing waits in a queue: a refused patient sees the reply immediately and
   can try again. The keyword emergency rules run before the limit, so a keyword emergency always gets
   the 911 words. Why 8: the backend's thread pool has about 40 threads, and each question can take up
