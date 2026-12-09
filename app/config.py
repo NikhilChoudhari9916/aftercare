@@ -62,6 +62,11 @@ class Settings(BaseModel):
     patient_retention_days: int = Field(default=30, ge=1)  # days kept after the discharge date
     invite_retention_days: int = Field(default=30, ge=1)  # days a finished invite is kept
     cleanup_interval_hours: float = Field(default=0, ge=0)  # 0 = the app does not run it itself
+    # Request traces (ADR-0064): no patient text; rows with no patient are kept this many days.
+    tracing_enabled: bool = True
+    trace_retention_days: int = Field(default=30, ge=1)
+    # Questions answered at once; more get a care-team-led "busy" reply (ADR-0064).
+    max_concurrent_questions: int = Field(default=8, ge=1)
 
     model_main: str = "claude-sonnet-5-5"
     model_fast: str = "claude-haiku-5-5"

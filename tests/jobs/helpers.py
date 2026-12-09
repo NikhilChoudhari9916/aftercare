@@ -36,8 +36,10 @@ from app.models import (
     ProfileStatus,
     ProfileVersion,
     QALog,
+    RequestTrace,
     RetrievalState,
     Role,
+    TraceStep,
     User,
     VisitPlan,
     VisitStatus,
@@ -233,6 +235,21 @@ def fill(
             decided_by="rules",
             task="MEDICINE",
             outcome="answered",
+        )
+    )
+    db.add(
+        RequestTrace(
+            id=f"req-{name}-0001",
+            workflow="ask",
+            route="/patients/{patient_id}/ask",
+            method="POST",
+            patient_id=pid,
+            user_id=owner.id,
+        )
+    )
+    db.add(
+        TraceStep(
+            request_id=f"req-{name}-0001", patient_id=pid, seq=1, step="router", status="ok", ms=1
         )
     )
     db.commit()

@@ -13,6 +13,11 @@ from typing import Any
 from app.llm import LLM, LLMResponse, LLMUnavailable
 
 
+class DeadlinePassed(LLMUnavailable):
+    """The question's deadline had passed, so no call was started. Every existing
+    `except LLMUnavailable` path still catches it; traces record it as "deadline" (ADR-0064)."""
+
+
 class DeadlineLLM:
     """Wraps a model so every call ends by a fixed moment (a `time.monotonic()` value)."""
 
@@ -26,7 +31,7 @@ class DeadlineLLM:
     def _remaining(self) -> float:
         remaining = self._deadline - self._clock()
         if remaining <= 0:
-            raise LLMUnavailable("the question ran out of time")
+            raise DeadlinePassed("the question ran out of time")
         return remaining
 
     def complete(self, **kwargs: Any) -> LLMResponse:
