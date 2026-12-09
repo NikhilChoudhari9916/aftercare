@@ -98,13 +98,14 @@ right specialist. Every sentence the patient sees must still pass the same check
      so a rewrite cannot lose a symptom or add facts the patient did not say.
    - Each part's focus medicine passes through `known_medicine` (confirmed profile only).
    - Two parts with the same route and focus are merged into one part.
-4a. **Which words the code checks read (my call, after the builder check).** Inside a part,
-   checks that only make things stricter read **both** texts: the purpose check in `release_answer`
-   runs if the part question **or** the patient's original question asks what a medicine is for.
-   Checks that pick a code path or a fallback (`medicine_question`, `code_list`,
-   `verified_fallback`, `choose_followups`) read the part question, so a list part still gets
-   ADR-0061's code-written list. `preferred_reader_name` reads the original question. No check is
-   ever turned off because the planner reworded a part.
+4a. **Which words the code checks read (my call, after the builder check; revised while
+   planning).** Inside a part, every check reads the part question, so a list part still gets
+   ADR-0061's code-written list and a purpose part gets the purpose check, while a follow-up-visit
+   part is not wrongly held to a purpose rule. `preferred_reader_name` reads the original question.
+   So that a rewording can never switch a check off, code rejects a plan (and falls back to today's
+   single router) when the original question asks what a medicine is for (`PURPOSE` in
+   `app/qa/excerpts.py`) but no part does, or when a confirmed medicine named in the original is
+   named in no part.
 4b. **Code paths per part (my call).** Before a part goes to an agent, it goes through the same
    code-written paths a whole question would: the FDA/papers purpose reply (ADR-0048) and the list
    reply (ADR-0061). So "What is furosemide for, and when is my follow-up?" gives the same purpose
@@ -132,8 +133,9 @@ right specialist. Every sentence the patient sees must still pass the same check
      so they do not clash between parts).
    - Follow-up buttons: from code, using the first answered part's focus medicine, as today.
 9. **Overall outcome and logging.** `answered` if any part is answered, else `fallback` (or
-   `out_of_scope` if every part is). `task` = the single route, or `MULTI` for 2–3 parts. `QALog`
-   gets per-part routes and outcomes as IDs/names only. Trace steps are named
+   `out_of_scope` if every part is). `task` = the single route, or `MULTI:<routes>` for 2–3 parts. `QALog.task`
+   holds `MULTI:` plus the part routes (such as `MULTI:LABEL_PURPOSE+SUMMARY`), so no new column
+   is needed; per-part outcomes are in the traces. Trace steps are named
    `part1:agent`, `part2:validators` and so on, plus `planner`.
 10. **Word limit (decided by the user, 2026-12-09).** Each part keeps its own 40-word check. The
     merged reply may be up to about 120 words (3 parts × 40). Code adds a check on the merged reply
@@ -150,7 +152,7 @@ right specialist. Every sentence the patient sees must still pass the same check
   fallback; Tier 2 not split; planner error falls back to router; more than 3 parts truncated; shared
   tool-call limit; switch off unchanged; switch on without specialists ignored; Tier 1 text in a part.
 - Two-patient leak test still passes (parts use the same per-patient tools).
-- Eval budget (my proposal, waiting for the user): one combined real-model run that also counts as
+- Eval budget (approved by the user, 2026-12-09): one combined real-model run that also counts as
   ADR-0063's live evaluation, each case once rather than three times, stopping before the $2 total
   limit is passed (about $0.33 is already recorded in `tests/eval/results/assignment5/spending.json`).
 - Eval: new multi-part cases in `tests/eval/eval_cases.json` (at least 6, across P1–P3), run 3 times
