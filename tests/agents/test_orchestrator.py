@@ -287,3 +287,19 @@ def test_part_steps_are_traced_with_a_prefix():
         assert f"part{n}:agent" in names
         assert f"part{n}:validators" in names
     assert not any("furosemide" in name or "weight" in name for name in names)
+
+
+def test_a_guessed_medicine_name_still_gets_the_clarifying_question():
+    question = "How much of my water pill do I take, and when should I call about my weight?"
+    guessed = Plan(
+        parts=[
+            PlanPart(route="MEDICINE", question=MED_Q, focus_medicine="furosemide"),
+            PlanPart(route="SUMMARY", question=SUM_Q),
+        ]
+    )
+    llm = KeyedLLM(plan=guessed, replies=both_answer())
+
+    result = run_question(deps(llm), question)
+
+    assert result.reply == CLARIFY_MEDICINE
+    assert llm.agent_prompts() == []

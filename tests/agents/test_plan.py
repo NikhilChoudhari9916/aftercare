@@ -141,3 +141,24 @@ def test_a_medicine_outside_the_purpose_question_may_be_asked_another_way():
 
     assert result is not None
     assert len(result.parts) == 2
+
+
+def test_plan_rejected_when_a_part_names_a_medicine_the_patient_did_not():
+    result = clean(
+        [
+            part("MEDICINE", "How much furosemide do I take?", "furosemide"),
+            part("SUMMARY", "When should I call about my weight?"),
+        ],
+        "How much of my water pill do I take, and when should I call about my weight?",
+    )
+
+    assert result is None
+
+
+def test_plan_rejected_when_part_of_the_question_is_dropped():
+    result = clean(
+        [part("MEDICINE", "What is furosemide for?", "furosemide")],
+        "What is furosemide for and can I drink alcohol with it?",
+    )
+
+    assert result is None

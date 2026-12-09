@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.config import Settings
 from app.qa.excerpts import PURPOSE
 from app.qa.references import named_medicines
+from app.qa.text import tokens
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
@@ -85,6 +86,18 @@ def clean_plan(
         # A symptom always gets the one care-team answer, in the patient's own words.
         return CleanPlan(parts=[PlanPart(route="MEDICINE", question=question)], truncated=False)
 
+    # The parts, before any are cut, must still ask everything the patient asked: no meaningful
+    # word of the question may be missing from all of them (medicine names are checked below).
+    every_part = " ".join(p.question for p in plan.parts)
+    medicine_words = {
+        word
+        for medicine in profile.medicines
+        for name in (medicine.name_as_written, *medicine.other_names)
+        for word in tokens(name)
+    }
+    if set(tokens(question)) - set(tokens(every_part)) - medicine_words:
+        return None
+
     truncated = len(plan.parts) > max_parts
     parts = [
         p.model_copy(update={"focus_medicine": known_medicine(profile, p.focus_medicine)})
@@ -104,7 +117,10 @@ def clean_plan(
                 for p in parts
             ):
                 return None
-    if not set(named_medicines(profile, question)) <= set(named_medicines(profile, asked)):
+    named = set(named_medicines(profile, question))
+    if named != set(named_medicines(profile, asked)):
+        # A lost medicine leaves part of the question unanswered; an added one is the planner's
+        # guess, which would skip the "which medicine do you mean?" question (CLAUDE.md).
         return None
     return CleanPlan(parts=parts, truncated=truncated)
 
