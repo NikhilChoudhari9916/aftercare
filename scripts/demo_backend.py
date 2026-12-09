@@ -6,6 +6,10 @@ It uses a throwaway database and file folder, never your real ones.
 
     python scripts/demo_backend.py      # then, in a second terminal: python -m ui.main
 
+Ask also uses a scripted model (`DemoAskLLM`): it answers about Patient 1's furosemide after
+waiting DEMO_MODEL_DELAY seconds per call (default 0.5), standing in for the model service. The
+load test (scripts/load_test.py) runs against this backend.
+
 Put DEV_LOGIN=1 in your .env so the test-login buttons appear (see TEAM_SETUP.md).
 """
 
@@ -27,7 +31,8 @@ import uvicorn  # noqa: E402
 
 from app.documents.deps import get_llm_or_503  # noqa: E402
 from app.main import create_app  # noqa: E402
-from tests.demo_llm import DemoLLM  # noqa: E402
+from app.qa.routes import get_question_llm  # noqa: E402
+from tests.demo_llm import DemoAskLLM, DemoLLM  # noqa: E402
 from tests.samples import patient1_profile  # noqa: E402
 
 UPLOADS_BEFORE_RESTART = 50
@@ -38,6 +43,9 @@ for _ in range(UPLOADS_BEFORE_RESTART):
 
 app = create_app()
 app.dependency_overrides[get_llm_or_503] = lambda: llm
+ask_llm = DemoAskLLM(delay_s=float(os.environ.get("DEMO_MODEL_DELAY", "0.5")))
+app.dependency_overrides[get_question_llm] = lambda: ask_llm
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    sys.stdout.write(f"Demo database: {scratch / 'demo.db'}\n")  # for app.trace_report
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("DEMO_PORT", "8000")))
