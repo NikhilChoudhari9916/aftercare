@@ -2,7 +2,7 @@
   "schema_version": 1,
   "baseline_id": "assignment5-bm25-r23",
   "source": {
-    "commit": "c4b6a7d829090085a75264486d0f4409ebfd8e0e",
+    "commit": "65ea89dc33fe979f486ded6a797faffe9f4741e1",
     "branch_at_capture": "feat/reliability-report",
     "paths": [
       "app",
@@ -22,7 +22,7 @@
       "pyproject.toml"
     ],
     "file_count": 193,
-    "sha256": "3f3696ff21382503ec7df5a9d259fc49cb14145fa12fe0dd728dfb304292a45c",
+    "sha256": "81d31119af96e9f416d411a33bd7e5f54a9a64b9bf2dfabb29875fa4f14953e4",
     "working_tree_changes": []
   },
   "python_major_minor": [
