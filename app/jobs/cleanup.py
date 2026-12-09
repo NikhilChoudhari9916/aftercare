@@ -46,8 +46,10 @@ from app.models import (
     ProfileStatus,
     ProfileVersion,
     QALog,
+    RequestTrace,
     RetrievalState,
     Role,
+    TraceStep,
     VisitPlan,
 )
 from app.storage import delete_patient_files
@@ -78,6 +80,8 @@ PATIENT_TABLES: tuple[type[SQLModel], ...] = (
     AccessEvent,
     LLMUsage,  # counts only, no text; deleted too (ADR-0062)
     QALog,  # IDs and timings only; deleted too (ADR-0062)
+    TraceStep,  # step names and times only; deleted too (ADR-0064)
+    RequestTrace,  # one row per request, no text (ADR-0064)
 )
 
 

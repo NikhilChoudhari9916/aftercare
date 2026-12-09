@@ -383,3 +383,41 @@ class QALog(SQLModel, table=True):
     retrieval_mode: str = ""  # keyword or hybrid
     gate_ms: int = 0
     total_ms: int = 0
+
+
+class RequestTrace(SQLModel, table=True):
+    """One row per traced backend request (ADR-0064). Never patient text.
+
+    Every field is an ID, a fixed name, a number, a time or a category, so the metrics and the
+    reliability report can be built without health data. Deleted with the patient (ADR-0062);
+    a row with no patient is deleted after `trace_retention_days`.
+    """
+
+    id: str = Field(primary_key=True)  # the request ID, also sent back as X-Request-ID
+    created_at: datetime = Field(default_factory=utc_now, index=True)
+    workflow: str  # ask, upload, profile, summary, schedule, plan, calendar, ... or other
+    route: str  # the route template, such as /patients/{patient_id}/ask, never the filled-in path
+    method: str
+    patient_id: str | None = Field(default=None, index=True)
+    user_id: str | None = Field(default=None, index=True)
+    http_status: int | None = None
+    outcome: str | None = None  # for Ask, QALog's outcome; otherwise ok or error
+    error_category: str | None = None  # one of app.tracing.ErrorCategory
+    total_ms: int | None = None
+
+
+class TraceStep(SQLModel, table=True):
+    """One step inside a traced request: a graph node, a tool or model call, a page (ADR-0064)."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    request_id: str = Field(index=True)
+    patient_id: str | None = Field(default=None, index=True)  # copied, so deletion is direct
+    created_at: datetime = Field(default_factory=utc_now)
+    seq: int  # 1, 2, 3 ... in the order the steps started
+    step: str  # a fixed name: a node, tool:<name>, model:<purpose>, job:<node> or a workflow
+    status: str  # one of app.tracing.StepStatus
+    error_category: str | None = None
+    attempt: int = 1
+    ms: int
+    input_tokens: int | None = None  # model: steps only
+    output_tokens: int | None = None

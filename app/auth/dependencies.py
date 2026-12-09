@@ -16,6 +16,7 @@ from app.models import (
     User,
     utc_now,
 )
+from app.tracing import get_trace
 
 STATE_CHANGING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -40,6 +41,9 @@ def current_user(request: Request, db: DbSession, settings: AppSettings) -> User
     user = get_session_user(db, token, settings) if token else None
     if user is None:
         raise HTTPException(status_code=401, detail="Not signed in")
+    trace = get_trace()
+    if trace is not None:
+        trace.user_id = user.id  # an ID only (ADR-0064)
     return user
 
 
@@ -73,6 +77,10 @@ def check_access(
     if access.role not in allowed_roles:
         _record_denied(db, user, patient_id)
         raise HTTPException(status_code=403, detail="Not allowed")
+    trace = get_trace()
+    if trace is not None:
+        # Only a checked patient ID, never what the caller typed in the address (ADR-0064).
+        trace.patient_id = patient_id
     return access
 
 

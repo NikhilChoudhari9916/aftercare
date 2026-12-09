@@ -91,6 +91,7 @@ def make_app(engine: Engine, provider: FakeProvider, llm: FakeLLM) -> Callable[[
         app.dependency_overrides[get_identity_provider] = lambda: provider
         app.dependency_overrides[get_llm_or_503] = lambda: llm
         app.dependency_overrides[get_job_runner] = lambda: InlineJobRunner()
+        app.state.trace_engine = engine
         return app
 
     return build
