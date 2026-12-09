@@ -3,8 +3,6 @@
 **Purpose:** one shared list of names for request traces, so the orchestration work (Tirth), the
 deployment (Nikhil) and the metrics view (Rekha) use the same fields. The decision is ADR-0064.
 
-**Agreed by:** Tirth ☐ · Rekha ☐ · Nikhil ☐ (tick and date when agreed; the fields are frozen after that)
-
 ## The request ID
 
 - Every backend request except `/health` has one. The web app makes a new one for every backend call
@@ -88,7 +86,7 @@ reports), `other` (sign-in, invites, everything else).
 - Rows with no patient (sign-in, invites) are deleted after `TRACE_RETENTION_DAYS` (default 30).
 - Traces are never sent to a model and never shown to patients or aides.
 
-## Example metrics (for Rekha to confirm)
+## Example metrics
 
 - Ask task success = `answered` ÷ all Ask requests; fallback rate = `fallback` ÷ all Ask requests.
 - p50 / p95 latency per workflow from `requesttrace.total_ms`; per step from `tracestep.ms`.

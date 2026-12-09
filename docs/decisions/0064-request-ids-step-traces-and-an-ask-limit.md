@@ -1,6 +1,6 @@
 # ADR-0064: Request IDs, step traces with no patient text, and a limit on simultaneous questions
 
-- **Status:** Proposed (request IDs and step traces merged in #81 and #82; the Ask limit is built in PR 3 and is merged only after the team's OK, because its reply is safety-related)
+- **Status:** Proposed (request IDs and step traces merged in #81 and #82, the Ask limit in #83)
 - **Date:** 2026-12-09
 - **Deciders:** Tirth (orchestration and reliability in the Assignment 6 work plan), drafted with Claude; needs Rekha's and Nikhil's review
 - **Supersedes:** none (extends ADR-0055's usage counting and ADR-0058's deadlines and upload queue)
