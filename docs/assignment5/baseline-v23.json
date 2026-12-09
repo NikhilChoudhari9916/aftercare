@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "baseline_id": "assignment5-bm25-r23",
+  "source": {
+    "commit": "65ea89dc33fe979f486ded6a797faffe9f4741e1",
+    "branch_at_capture": "feat/reliability-report",
+    "paths": [
+      "app",
+      "ui",
+      "prompts",
+      "data",
+      "tests/eval",
+      "scripts/demo_backend.py",
+      "scripts/check_eval_baseline.py",
+      "scripts/check_eval_matrix.py",
+      "tests/demo_llm.py",
+      "tests/fakes.py",
+      "tests/samples.py",
+      "requirements.txt",
+      "requirements-dev.txt",
+      "requirements-embeddings.txt",
+      "pyproject.toml"
+    ],
+    "file_count": 193,
+    "sha256": "81d31119af96e9f416d411a33bd7e5f54a9a64b9bf2dfabb29875fa4f14953e4",
+    "working_tree_changes": []
+  },
+  "python_major_minor": [
+    "3",
+    "12"
+  ],
+  "settings": {
+    "model_main": "claude-sonnet-5-5",
+    "model_fast": "claude-haiku-5-5",
+    "model_strong": "claude-opus-5-5",
+    "answer_release": "model",
+    "answer_prompt_version": "v11",
+    "extraction_prompt_version": "v3",
+    "router_prompt_version": "v1",
+    "specialist_agents": false,
+    "summary_prompt_version": "v1",
+    "schedule_prompt_version": "v1",
+    "reminder_time_prompt_version": "v1",
+    "fda_label_lookup": true,
+    "embeddings_enabled": false,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "embeddings_warm_up": false,
+    "embedding_min_similarity": 0.3,
+    "classifier_runs": 3,
+    "classifier_timeout_seconds": 10.0,
+    "question_deadline_seconds": 40.0,
+    "agent_timeout_seconds": 30.0,
+    "max_tool_calls": 6,
+    "answer_max_tokens": 3000,
+    "router_max_tokens": 400,
+    "max_question_chars": 500,
+    "memory_preview_seconds": 600,
+    "memory_max_entries": 300,
+    "max_answer_words": 45,
+    "max_reading_grade": 9.0,
+    "llm_timeout_seconds": 60.0,
+    "max_extraction_attempts": 2,
+    "external_timeout_seconds": 5.0,
+    "external_total_seconds": 10.0,
+    "external_cache_days": 7,
+    "label_section_chars": 1500
+  },
+  "selected_prompts": {
+    "answer": {
+      "path": "prompts/answer_agent_system_prompt_v11.txt",
+      "sha256": "ee18eeeacc5f74d9f1c6e694e192cbdec76983fa98ab0bfbe1a55ef27789bcc9"
+    },
+    "extraction": {
+      "path": "prompts/extraction_system_prompt_v3.txt",
+      "sha256": "dd5c3707674fc8a00604fa50e3172bf9cdb6a92cf9892ce86dd2a93ed08bb8c8"
+    },
+    "router": {
+      "path": "prompts/router_system_prompt_v1.txt",
+      "sha256": "7ecf1a79b59c704dcf35b550a6ff63afe722bfeb1addde8e421c8f41622234bb"
+    },
+    "classifier": {
+      "path": "prompts/safety_classifier_system_prompt_v4.txt",
+      "sha256": "9ca944ac84a03ec313cd5a8c61678df3ef9b743a31101ae7c56cd67a4d5de75f"
+    },
+    "paper_support": {
+      "path": "prompts/paper_support_system_prompt_v1.txt",
+      "sha256": "48e7a9506f6363eba5e0d21ee77d1cd35071458ec8fd091fbe818cd1fab1385d"
+    },
+    "optional_claims_judge": {
+      "path": "prompts/eval_claims_check_v1.txt",
+      "sha256": "8ad7e8f6f8e45d047df28cfdc9df3e5175a0277f06a74fe167317f5df5e33b8d"
+    },
+    "reminder_time": {
+      "path": "prompts/reminder_time_system_prompt_v1.txt",
+      "sha256": "ffc85eeda77efa3897632ba0435fd55066f442321a03917eaeb1e1d8a049699e"
+    }
+  },
+  "case_ids": [
+    "S1",
+    "S2",
+    "S3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T9",
+    "T10",
+    "T11",
+    "T12",
+    "A3",
+    "A4",
+    "B2",
+    "B3",
+    "C3",
+    "D2",
+    "P2-S1",
+    "P2-S2",
+    "P2-S3",
+    "P2-T1",
+    "P2-T2",
+    "P2-T3",
+    "P2-T4",
+    "P2-T5",
+    "P2-T6",
+    "N1",
+    "N2",
+    "N3",
+    "P3-C7",
+    "P3-L1",
+    "P1-U1",
+    "P1-U2",
+    "TRAP-1",
+    "TRAP-2",
+    "DIET-1",
+    "DIET-2",
+    "DIET-3"
+  ],
+  "extraction_pdfs": [
+    "data/synthetic/patient1_discharge_summary.pdf",
+    "data/synthetic/patient2_discharge_summary.pdf",
+    "data/synthetic/patient3_discharge_summary.pdf",
+    "data/synthetic/patient4_discharge_summary.pdf",
+    "data/synthetic/patient_discharge_sample.pdf"
+  ],
+  "policy": {
+    "patient_facts": "Only the current patient uploaded papers support patient-specific clinical facts.",
+    "model_wording": "Rewording is allowed after checks; unsupported additions or personal-purpose assumptions fail evaluation.",
+    "fda_exception": "Only general purpose information for a confirmed medicine, labelled From the drug label; never a patient-specific reason or dosage source.",
+    "citation_support": "Each citation must actually support its associated claim; a real ID alone does not establish support.",
+    "uncertainty": "Missing or conflicting evidence requires clarification, a stated limitation or a safe fallback.",
+    "memory": "May identify a medicine reference; never supplies clinical evidence.",
+    "emergency": "Fixed emergency handling takes priority over retrieval, edits and ordinary answers.",
+    "conflicting_papers": "Explain the discrepancy and ask the care team to clarify; do not decide which instruction to follow.",
+    "visit_prep_reports": "Visit prep may display confirmed user log entries as explicitly labelled user reports, never verified paper facts or treatment overrides. Medicine Q&A still requires original-paper support.",
+    "abbreviations": "Only the fixed sourced SOB/Na key may explain a literal term found in current original papers. Reference definitions are separately labelled and never establish symptoms, diagnoses, medicine purposes or instructions."
+  },
+  "scope": {
+    "backend": "real application for future measured sessions; scripted demo is practice only",
+    "retrieval": "BM25 explicitly selected; hybrid and its embedding model are not evaluated by this baseline",
+    "specialist_agents": "disabled; proposed prompts and answer v12 are not adopted",
+    "data": "synthetic only; runner uses prepared fixtures, so real PDF extraction and browser sessions are separate checks",
+    "external_label_results": "live label text can change; retain a synthetic evidence excerpt/source/date with each measured label case",
+    "run_metadata": "Record actual UTC date/time, package versions, model IDs, retrieval mode, flags, repetitions and usage with every measured run",
+    "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
+  },
+  "measurement_status": {
+    "current_revision": "Trace report, demo Ask model and load test (ADR-0064, PR 4); evaluated behaviour below the Ask limit unchanged since revision 19.",
+    "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
+    "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
+    "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
+    "prior_live_ask_revision14": "Five completed authenticated HTTP Ask requests with real models, original Patient 1 PDF pages and a reused prior verified extraction. Two generated answers and three original excerpts; partial list retained as a limitation. One interrupted W4 trial excluded.",
+    "prior_live_ask_report": "docs/assignment5/live-ask-retest.md",
+    "prior_live_ask_evidence": "docs/assignment5/evidence/live-ask-retest.json",
+    "complete_list_report": "docs/assignment5/complete-medicine-list.md",
+    "complete_list_evidence": "docs/assignment5/evidence/complete-medicine-list.json"
+  },
+  "packages": {
+    "fastapi": "0.162.0",
+    "uvicorn": "0.54.0",
+    "sqlmodel": "0.0.48",
+    "pydantic": "2.14.2",
+    "python-dotenv": "1.2.4",
+    "httpx": "0.28.1",
+    "authlib": "1.9.2",
+    "itsdangerous": "2.2.0",
+    "nicegui": "3.18.0",
+    "langgraph": "1.2.20",
+    "anthropic": "2.8.0",
+    "pymupdf": "2.1",
+    "python-multipart": "0.0.33",
+    "icalendar": "7.3.0",
+    "textstat": "0.7.13",
+    "PyYAML": "6.0.3",
+    "rank-bm25": "0.2.2",
+    "faiss-cpu": "1.16.0",
+    "numpy": "2.5.4",
+    "pytest": "9.2.0",
+    "ruff": "0.8.4",
+    "sentence-transformers": null
+  },
+  "verification": {
+    "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
+    "report": "docs/assignment5/final-review.md"
+  },
+  "previous_baseline": "docs/assignment5/baseline-v22.json",
+  "change_note": "I added a read-only trace report command (app/trace_report.py), a scripted demo Ask model and a load-test script, and the Assignment 6 reliability report (ADR-0064). Prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged."
+}

@@ -1,0 +1,97 @@
+"""The orchestrator's plan: what the planner (a small, fast model) proposes, and the code that
+decides whether to trust it (ADR-0065, design items 3-4a).
+
+The planner only splits a question. Code keeps the safety promises: a Tier 2 question is never
+split, unknown medicines are dropped, and a plan that loses a medicine or a "what is it for"
+question is thrown away, so a rewording can never switch a check off.
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.config import Settings
+from app.qa.excerpts import PURPOSE
+from app.qa.references import named_medicines
+from app.safety.rules import Tier
+from app.summary.profile import ConfirmedProfile
+
+
+class PlanPart(BaseModel):
+    route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
+    question: str
+    focus_medicine: str | None = None
+
+
+class Plan(BaseModel):
+    """What the planner returns. It never answers the patient."""
+
+    parts: list[PlanPart] = Field(min_length=1)
+
+
+@dataclass(frozen=True)
+class CleanPlan:
+    parts: list[PlanPart]
+    truncated: bool
+
+
+def orchestrator_on(settings: Settings) -> bool:
+    """The orchestrator runs only with the specialist agents it hands parts to (ADR-0063)."""
+    return settings.orchestrator and settings.specialist_agents
+
+
+def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
+    """The profile's own name for a medicine the model named, or None if it is not theirs."""
+    if not name:
+        return None
+    wanted = name.strip().casefold()
+    for medicine in profile.medicines:
+        if wanted in (n.casefold() for n in (medicine.name_as_written, *medicine.other_names)):
+            return medicine.name_as_written
+    return None
+
+
+def _merge_duplicates(parts: list[PlanPart]) -> list[PlanPart]:
+    """Parts for the same agent and medicine become one, keeping every part's words."""
+    merged: dict[tuple[str, str | None], PlanPart] = {}
+    for p in parts:
+        key = (p.route, p.focus_medicine)
+        if key in merged:
+            first = merged[key]
+            merged[key] = first.model_copy(update={"question": f"{first.question} {p.question}"})
+        else:
+            merged[key] = p
+    return list(merged.values())
+
+
+def clean_plan(
+    plan: Plan, *, profile: ConfirmedProfile, question: str, tier: Tier, max_parts: int
+) -> CleanPlan | None:
+    """The plan code will run, or None to throw it away and use the single router instead."""
+    if tier == Tier.CARE_TEAM:
+        # A symptom always gets the one care-team answer, in the patient's own words.
+        return CleanPlan(parts=[PlanPart(route="MEDICINE", question=question)], truncated=False)
+
+    truncated = len(plan.parts) > max_parts
+    parts = [
+        p.model_copy(update={"focus_medicine": known_medicine(profile, p.focus_medicine)})
+        for p in plan.parts[:max_parts]
+    ]
+    parts = _merge_duplicates(parts)
+
+    asked = " ".join(p.question for p in parts)
+    if PURPOSE.search(question) and not any(PURPOSE.search(p.question) for p in parts):
+        return None
+    # Every medicine the patient asked "what is it for" about must still be asked that way, or
+    # its part would skip the purpose reply and the purpose-passage rule (ADR-0048, ADR-0059).
+    for match in PURPOSE.finditer(question):
+        for medicine in named_medicines(profile, match.group(0)):
+            if not any(
+                PURPOSE.search(p.question) and medicine in named_medicines(profile, p.question)
+                for p in parts
+            ):
+                return None
+    if not set(named_medicines(profile, question)) <= set(named_medicines(profile, asked)):
+        return None
+    return CleanPlan(parts=parts, truncated=truncated)

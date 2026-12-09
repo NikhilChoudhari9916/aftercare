@@ -94,6 +94,13 @@ class Settings(BaseModel):
     specialist_agents: bool = False
     summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
     schedule_prompt_version: str = "v1"  # prompts/schedule_agent_system_prompt_{version}.txt
+    # The orchestrator (ADR-0065, Proposed): a planner splits a question into 1-3 parts, each
+    # answered by the code paths or a specialist, then code merges them. Off until its live eval;
+    # it needs SPECIALIST_AGENTS=1 too, and without it nothing changes.
+    orchestrator: bool = False
+    planner_prompt_version: str = "v1"  # prompts/planner_system_prompt_{version}.txt
+    planner_max_tokens: int = 600
+    max_plan_parts: int = 3
     # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049),
     # v3 adds allergies, pending results and alerts (ADR-0050). v3 became the default after three
     # real-model runs on the four test PDFs (prompts/PROMPT_LOG.md).
