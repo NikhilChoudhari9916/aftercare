@@ -95,8 +95,10 @@ class MeteredLLM:
         self._patient_id = patient_id
         self._user_id = user_id
 
-    def _sink(self, model: str, purpose: str) -> OnUsage:
+    def _sink(self, model: str, purpose: str, outer: OnUsage | None = None) -> OnUsage:
         def on_usage(usage: Usage) -> None:
+            if outer is not None:
+                outer(usage)  # a trace step's token counts (ADR-0064)
             self._recorder.record(
                 patient_id=self._patient_id,
                 user_id=self._user_id,
@@ -107,10 +109,13 @@ class MeteredLLM:
 
         return on_usage
 
-    def complete(self, **kwargs: Any) -> LLMResponse:
+    def complete(self, *, on_usage: OnUsage | None = None, **kwargs: Any) -> LLMResponse:
         purpose = purpose_of(schema=None, tools=kwargs.get("tools"))
-        return self._inner.complete(**kwargs, on_usage=self._sink(kwargs["model"], purpose))
+        sink = self._sink(kwargs["model"], purpose, on_usage)
+        return self._inner.complete(**kwargs, on_usage=sink)
 
-    def extract(self, **kwargs: Any) -> Any:
+    def extract(self, *, on_usage: OnUsage | None = None, **kwargs: Any) -> Any:
         purpose = purpose_of(schema=kwargs.get("schema"), tools=None)
-        return self._inner.extract(**kwargs, on_usage=self._sink(kwargs["model"], purpose))
+        return self._inner.extract(
+            **kwargs, on_usage=self._sink(kwargs["model"], purpose, on_usage)
+        )

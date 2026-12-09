@@ -37,6 +37,8 @@ from app.qa.factory import warm_patient_index
 from app.qa.index import index_patient
 from app.storage import save_pdf
 from app.summary.courses import CourseState, course_state
+from app.tracing import get_trace
+from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
 
 logger = logging.getLogger(__name__)
@@ -194,14 +196,17 @@ async def upload_document(
     db.commit()
 
     engine = db.get_bind()
+    metered = MeteredLLM(llm, UsageRecorder(engine), patient_id=patient_id, user_id=user.id)
+    trace = get_trace()  # the job's steps are filed under this upload request (ADR-0064)
     try:
         runner.submit(
             partial(
                 run_extraction_job,
                 job.id,
                 session_factory=lambda: Session(engine),
-                llm=MeteredLLM(llm, UsageRecorder(engine), patient_id=patient_id, user_id=user.id),
+                llm=metered if trace is None else TracingLLM(metered, trace),
                 settings=settings,
+                trace=trace,
             )
         )
     except QueueFull:
@@ -332,7 +337,9 @@ def confirm_profile(
     index_patient(db, patient_id)  # make the confirmed papers searchable (CLAUDE.md section 15)
     # Build the meaning vectors in the background, so the first question does not wait for them.
     try:
-        runner.submit(partial(warm_patient_index, db.get_bind(), settings, patient_id))
+        runner.submit(
+            partial(warm_patient_index, db.get_bind(), settings, patient_id, trace=get_trace())
+        )
     except QueueFull:
         # Only a head start: the first question builds the index itself if it is missing.
         logger.info("index warm-up skipped for patient %s: the job queue is full", patient_id)

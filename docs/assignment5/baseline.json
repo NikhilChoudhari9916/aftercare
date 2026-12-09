@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r20",
+  "baseline_id": "assignment5-bm25-r21",
   "source": {
-    "commit": "27beb4732d893f8739fd5b8c24b09febe987455b",
-    "branch_at_capture": "feat/request-traces",
+    "commit": "df9225e327d7143c688492264d9813a678a42c81",
+    "branch_at_capture": "feat/trace-steps",
     "paths": [
       "app",
       "ui",
@@ -21,8 +21,8 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 190,
-    "sha256": "40e6ddb30ecc5aa4771ec4cfa42408bdc8e7b9e25c3d0bc52638aba1aa039741",
+    "file_count": 191,
+    "sha256": "9ff0f1ccfe79775d2174d059a755eb3e36e4aae624419f96e3693b8fd91deb6f",
     "working_tree_changes": []
   },
   "python_major_minor": [
@@ -164,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Request IDs and request-level traces (ADR-0064, PR 1); evaluated behaviour unchanged since revision 19.",
+    "current_revision": "Graph, tool, model and job step traces (ADR-0064, PR 2); evaluated behaviour unchanged since revision 19.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -202,6 +202,6 @@
     "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
     "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v19.json",
-  "change_note": "I added request IDs and per-request step traces (RequestTrace and TraceStep, no patient text; ADR-0064). Prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged; only recording was added."
+  "previous_baseline": "docs/assignment5/baseline-v20.json",
+  "change_note": "I added step traces inside each request: graph nodes, tool calls, model calls with token counts, background upload, index and alert jobs, and one step for each page built by code alone; old trace rows with no patient are deleted after 30 days (ADR-0064). Prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged; only recording was added."
 }

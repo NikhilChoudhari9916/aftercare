@@ -104,6 +104,7 @@ class ExpiryResult(BaseModel):
     skipped_recent_upload: int
     file_failures: int
     invites_purged: int
+    traces_purged: int = 0
 
 
 def _blank_patient_for(db: Session, owner_user_id: str) -> None:
@@ -254,6 +255,22 @@ def newest_upload_date(db: Session, patient_id: str) -> date | None:
     return uploaded.date() if uploaded is not None else None
 
 
+def purge_old_traces(db: Session, settings: Settings, today: date) -> int:
+    """Delete trace rows tied to no patient once older than `trace_retention_days`; returns how
+    many requests went. A patient's own rows go with the patient instead (ADR-0064)."""
+    cutoff = datetime.combine(today, time.min, tzinfo=UTC) - timedelta(
+        days=settings.trace_retention_days
+    )
+    db.exec(delete(TraceStep).where(TraceStep.patient_id.is_(None), TraceStep.created_at < cutoff))
+    result = db.exec(
+        delete(RequestTrace).where(
+            RequestTrace.patient_id.is_(None), RequestTrace.created_at < cutoff
+        )
+    )
+    db.commit()
+    return result.rowcount
+
+
 def expire_old_patients(
     db: Session,
     settings: Settings,
@@ -296,6 +313,7 @@ def expire_old_patients(
         skipped_recent_upload=skipped_recent,
         file_failures=file_failures,
         invites_purged=purge_old_invites(db, settings, today),
+        traces_purged=purge_old_traces(db, settings, today),
     )
 
 
@@ -334,12 +352,13 @@ def run_cleanup(settings: Settings | None = None) -> ExpiryResult:
     logger.info(
         "Cleanup run: patients_deleted=%d skipped_no_discharge_date=%d skipped_recent_upload=%d "
         "file_failures=%d "
-        "invites_purged=%d",
+        "invites_purged=%d traces_purged=%d",
         result.patients_deleted,
         result.skipped_no_discharge_date,
         result.skipped_recent_upload,
         result.file_failures,
         result.invites_purged,
+        result.traces_purged,
     )
     return result
 

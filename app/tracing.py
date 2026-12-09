@@ -6,21 +6,22 @@ an exception is reduced to a fixed category, because its message can echo patien
 (ADR-0031). Recording must never fail a request, so every write error is logged by type only.
 """
 
+import functools
 import logging
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, TypeVar
 
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
 from app.config import get_settings
 from app.llm import LLMError, LLMUnavailable
-from app.models import RequestTrace, TraceStep
+from app.models import Patient, RequestTrace, TraceStep
 
 # The same lock as the model-usage rows: requests finishing on several threads at once must write
 # one at a time, or SQLite refuses one and that trace is lost.
@@ -73,14 +74,23 @@ class TraceBuffer:
         self._steps: list[tuple[int, StepRecord]] = []
         self._next_seq = 1
 
-    def add(self, record: StepRecord) -> None:
+    def reserve(self) -> int:
+        """The next step number, taken when a step starts, so a step is numbered before the
+        steps it contains (a model call inside its agent node)."""
         with self._lock:
-            self._steps.append((self._next_seq, record))
+            seq = self._next_seq
             self._next_seq += 1
+            return seq
+
+    def add(self, record: StepRecord, seq: int | None = None) -> None:
+        if seq is None:
+            seq = self.reserve()
+        with self._lock:
+            self._steps.append((seq, record))
 
     def steps(self) -> list[tuple[int, StepRecord]]:
         with self._lock:
-            return list(self._steps)
+            return sorted(self._steps, key=lambda pair: pair[0])
 
     def take_steps(self) -> list[tuple[int, StepRecord]]:
         """Return the steps and clear them, for a background job's own write. Seq keeps counting."""
@@ -96,10 +106,26 @@ def get_trace() -> TraceBuffer | None:
     return current_trace.get()
 
 
+def category_for_status(status: int) -> ErrorCategory | None:
+    """The category of an HTTP status the app answered with; None for a success."""
+    if status in (401, 403):
+        return "access_denied"
+    if status == 404:
+        return "not_found"
+    if 400 <= status < 500:
+        return "bad_input"
+    if status >= 500:
+        return "internal_error"
+    return None
+
+
 def error_category(error: BaseException) -> ErrorCategory:
     """A fixed category for an exception. Never its message, which can hold patient text."""
     from app.deadline import DeadlinePassed  # here, so the deadline module stays independent
 
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):  # a refusal the route raised on purpose (HTTPException)
+        return category_for_status(status) or "internal_error"
     if isinstance(error, DeadlinePassed):
         return "deadline"
     if isinstance(error, TimeoutError) or (
@@ -117,6 +143,7 @@ def trace_step(
 ) -> Iterator[StepRecord]:
     """Time a block as one step. The caller may set the yielded record's status or counts."""
     target = buffer if buffer is not None else get_trace()
+    seq = target.reserve() if target is not None else None
     record = StepRecord(step=step, attempt=attempt)
     started = time.monotonic()
     try:
@@ -128,7 +155,55 @@ def trace_step(
     finally:
         record.ms = int((time.monotonic() - started) * 1000)
         if target is not None:
-            target.add(record)
+            target.add(record, seq)
+
+
+S = TypeVar("S")
+
+
+def traced_node(
+    name: str,
+    node: Callable[[S], dict[str, Any]],
+    *,
+    prefix: str = "",
+    buffer: TraceBuffer | None = None,
+) -> Callable[[S], dict[str, Any]]:
+    """Wrap a graph node so each run is one step, named after the node."""
+
+    def run(state: S) -> dict[str, Any]:
+        attempt = 1
+        if isinstance(state, dict):
+            attempt = (state.get("attempts") or 0) + 1
+        with trace_step(prefix + name, buffer=buffer, attempt=attempt) as record:
+            update = node(state)
+            if name == "fallback" or update.get("outcome") == "fallback":
+                record.status = "fallback"
+            elif name == "retry":
+                record.status = "retry"
+            validation = update.get("validation")
+            if validation is not None and not validation.passed:
+                record.error_category = "validation_failed"
+            return update
+
+    return run
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def traced_route(name: str) -> Callable[[F], F]:
+    """Record a whole route body as one step called `name`. For the pages built by code alone,
+    which have no graph nodes or model calls of their own to trace (ADR-0064)."""
+
+    def decorate(route: F) -> F:
+        @functools.wraps(route)
+        def run(*args: Any, **kwargs: Any) -> Any:
+            with trace_step(name):
+                return route(*args, **kwargs)
+
+        return run  # type: ignore[return-value]
+
+    return decorate
 
 
 def flush(
@@ -177,6 +252,11 @@ def flush(
             for seq, record in buffer.take_steps()
         )
         with BOOKKEEPING_WRITE_LOCK, Session(engine) as db:
+            if buffer.patient_id is not None and db.get(Patient, buffer.patient_id) is None:
+                # Deleted while this request or its job was still running: tie nothing to them,
+                # so the rows fall under the 30-day purge instead of outliving the patient.
+                for row in rows:
+                    row.patient_id = None
             db.add_all(rows)
             db.commit()
     except Exception as error:  # noqa: BLE001  (a trace must never fail the request)

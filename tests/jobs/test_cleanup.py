@@ -668,4 +668,5 @@ def test_the_command_prints_counts_only(db: Session, cfg, memory, capsys, monkey
         "skipped_recent_upload",
         "file_failures",
         "invites_purged",
+        "traces_purged",
     }

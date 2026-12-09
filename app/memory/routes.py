@@ -29,6 +29,8 @@ from app.safety.gate import run_gate
 from app.safety.messages import care_team_line
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
+from app.tracing import get_trace, traced_route
+from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
@@ -37,6 +39,7 @@ MemoryLLM = Annotated[LLM, Depends(get_question_llm)]
 
 
 @router.get("/patients/{patient_id}/visit-prep", response_model=VisitPrep)
+@traced_route("visit_prep")
 def get_visit_prep(patient_id: str, _access: Owner, db: DbSession, response: Response) -> VisitPrep:
     response.headers["Cache-Control"] = "no-store"
     return build_visit_prep(db, patient_id, _profile(db, patient_id))
@@ -97,6 +100,7 @@ class PreviewOut(BaseModel):
 
 
 @router.post("/patients/{patient_id}/memory/preview", response_model=PreviewOut)
+@traced_route("memory")
 def preview_entry(
     patient_id: str,
     body: EntryIn,
@@ -114,10 +118,12 @@ def preview_entry(
         body.text if name is None else f"I report a {body.dose_status.lower()} dose of {name}."
     )
     metered = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
+    model: LLM = DeadlineLLM(metered, time.monotonic() + settings.question_deadline_seconds)
+    trace = get_trace()
     gate = run_gate(
         safety_text,
         safety_context(profile),
-        llm=DeadlineLLM(metered, time.monotonic() + settings.question_deadline_seconds),
+        llm=model if trace is None else TracingLLM(model, trace),
         settings=settings,
     )
     message = gate.fixed_reply or "Review your entry below. Nothing has been saved yet."
@@ -233,6 +239,7 @@ def _save(
 
 
 @router.post("/patients/{patient_id}/symptoms", response_model=EntryOut, status_code=201)
+@traced_route("memory")
 def save_symptom(
     patient_id: str,
     body: SaveEntryIn,
@@ -246,6 +253,7 @@ def save_symptom(
 
 
 @router.post("/patients/{patient_id}/doses", response_model=EntryOut, status_code=201)
+@traced_route("memory")
 def save_dose(
     patient_id: str,
     body: SaveEntryIn,
@@ -259,6 +267,7 @@ def save_dose(
 
 
 @router.post("/patients/{patient_id}/questions", response_model=EntryOut, status_code=201)
+@traced_route("memory")
 def save_question(
     patient_id: str,
     body: SaveEntryIn,
@@ -272,6 +281,7 @@ def save_question(
 
 
 @router.get("/patients/{patient_id}/memory", response_model=list[EntryOut])
+@traced_route("memory")
 def get_memory(
     patient_id: str, _access: Owner, db: DbSession, response: Response
 ) -> list[EntryOut]:
@@ -280,6 +290,7 @@ def get_memory(
 
 
 @router.get("/patients/{patient_id}/questions", response_model=list[EntryOut])
+@traced_route("memory")
 def get_questions(
     patient_id: str, _access: Owner, db: DbSession, response: Response
 ) -> list[EntryOut]:
@@ -293,6 +304,7 @@ def get_questions(
 
 
 @router.delete("/patients/{patient_id}/memory/{entry_id}", status_code=204)
+@traced_route("memory")
 def delete_entry(
     patient_id: str,
     entry_id: str,
@@ -308,6 +320,7 @@ def delete_entry(
 
 
 @router.delete("/patients/{patient_id}/memory", status_code=204)
+@traced_route("memory")
 def delete_memory(
     patient_id: str, _access: Owner, db: DbSession, confirm: Annotated[bool, Query()] = False
 ) -> Response:

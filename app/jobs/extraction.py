@@ -18,6 +18,7 @@ from app.models import (
     utc_now,
 )
 from app.storage import get_pdf
+from app.tracing import TraceBuffer, flush
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +32,27 @@ def run_extraction_job(
     session_factory: Callable[[], Session],
     llm: LLM,
     settings: Settings,
+    trace: TraceBuffer | None = None,
 ) -> None:
-    """Run the upload graph for one document and store what it found as a DRAFT profile."""
+    """Run the upload graph for one document and store what it found as a DRAFT profile.
+
+    Its steps join the upload request's trace and are written when the job ends, crash or not,
+    because the request's own trace was written when it returned 202 (ADR-0064)."""
+    try:
+        _run_job(job_id, session_factory, llm, settings, trace)
+    finally:
+        if trace is not None:
+            with session_factory() as db:
+                flush(db.get_bind(), trace, http_status=None, total_ms=None, write_request=False)
+
+
+def _run_job(
+    job_id: str,
+    session_factory: Callable[[], Session],
+    llm: LLM,
+    settings: Settings,
+    trace: TraceBuffer | None,
+) -> None:
     with session_factory() as db:
         job = db.get(Job, job_id)
         if job is None:
@@ -42,7 +62,7 @@ def run_extraction_job(
         db.add(job)
         db.commit()
         try:
-            _run(db, job, llm, settings)
+            _run(db, job, llm, settings, trace)
         except Exception as error:  # a worker thread must never die silently
             db.rollback()
             # The type only: exception messages can echo document text (ADR-0031).
@@ -59,11 +79,11 @@ def _fail(db: Session, job_id: str, code: str) -> None:
     db.commit()
 
 
-def _run(db: Session, job: Job, llm: LLM, settings: Settings) -> None:
+def _run(db: Session, job: Job, llm: LLM, settings: Settings, trace: TraceBuffer | None) -> None:
     pdf_bytes = get_pdf(settings.storage_dir, job.patient_id, job.document_id)
 
     final: dict = {}
-    for node, update in iter_upload(llm, settings, pdf_bytes):
+    for node, update in iter_upload(llm, settings, pdf_bytes, trace=trace):
         final.update(update)
         job.step = node
         db.add(job)

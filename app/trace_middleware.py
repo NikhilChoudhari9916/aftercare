@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.models import RequestTrace
-from app.tracing import ErrorCategory, TraceBuffer, current_trace, flush, workflow_for
+from app.tracing import TraceBuffer, category_for_status, current_trace, flush, workflow_for
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _SAFE_ID = re.compile(r"^[0-9a-f]{32}$")  # what uuid4().hex gives; it cannot carry words
@@ -24,18 +24,6 @@ _NOT_TRACED = {"/health"}
 
 def valid_request_id(value: str | None) -> bool:
     return value is not None and bool(_SAFE_ID.match(value))
-
-
-def _category_for(status: int) -> ErrorCategory | None:
-    if status in (401, 403):
-        return "access_denied"
-    if status == 404:
-        return "not_found"
-    if 400 <= status < 500:
-        return "bad_input"
-    if status >= 500:
-        return "internal_error"
-    return None
 
 
 def _already_used(engine, request_id: str) -> bool:
@@ -84,7 +72,7 @@ class TraceMiddleware:
             buffer.route = getattr(route, "path", "unmatched")
             buffer.workflow = workflow_for(buffer.route)
             if buffer.error_category is None:
-                buffer.error_category = _category_for(status)
+                buffer.error_category = category_for_status(status)
             if buffer.outcome is None:
                 buffer.outcome = "error" if status >= 400 else "ok"
             total_ms = int((time.monotonic() - started) * 1000)
