@@ -6,6 +6,7 @@ split, unknown medicines are dropped, and a plan that loses a medicine or a "wha
 question is thrown away, so a rewording can never switch a check off.
 """
 
+import logging
 import threading
 from dataclasses import dataclass
 from typing import Literal
@@ -17,6 +18,8 @@ from app.qa.excerpts import PURPOSE
 from app.qa.references import named_medicines
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
+
+logger = logging.getLogger(__name__)
 
 
 class PlanPart(BaseModel):
@@ -40,6 +43,14 @@ class CleanPlan:
 def orchestrator_on(settings: Settings) -> bool:
     """The orchestrator runs only with the specialist agents it hands parts to (ADR-0063)."""
     return settings.orchestrator and settings.specialist_agents
+
+
+def warn_if_orchestrator_cannot_run(settings: Settings) -> None:
+    """Say at startup when ORCHESTRATOR is on but has no specialists to hand parts to."""
+    if settings.orchestrator and not settings.specialist_agents:
+        logger.warning(
+            "ORCHESTRATOR is on but SPECIALIST_AGENTS is off, so the orchestrator will not run"
+        )
 
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:

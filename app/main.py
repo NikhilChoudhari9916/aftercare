@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI
 from sqlmodel import Session
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.agents.plan import warn_if_orchestrator_cannot_run
 from app.auth.dependencies import check_origin
 from app.auth.invites import router as invites_router
 from app.auth.routes import router as auth_router
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     with Session(engine) as db:
         mark_interrupted_jobs(db)  # work from before a restart is gone, so say so (ADR-0034)
     settings = get_settings()
+    warn_if_orchestrator_cannot_run(settings)
     runner = ThreadJobRunner(settings.job_workers, settings.job_queue_limit)
     app.state.job_runner = runner
     warm_embedder(settings)  # in the background, so the first question does not wait for it

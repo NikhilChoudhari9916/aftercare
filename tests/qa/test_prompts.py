@@ -1,7 +1,9 @@
 import pytest
 
+from app.agents.plan import warn_if_orchestrator_cannot_run
+from app.prompts import load_prompt
 from app.qa import prompts
-from app.qa.prompts import PLACEHOLDERS, fill_prompt, load_answer_prompt
+from app.qa.prompts import PLACEHOLDERS, fill_prompt, load_answer_prompt, specialist_templates
 from tests.auth.helpers import make_settings
 
 
@@ -90,3 +92,29 @@ def test_v12_is_v11_plus_formatting_rules_and_nothing_loosened():
     assert "[L#]" not in added and "may now" not in added.casefold()
     for placeholder in ("{patient_profile}", "{retrieved_sources}", "{user_question}"):
         assert v12.count(placeholder) == 1
+
+
+# --- the orchestrator's planner (ADR-0065) ---
+
+
+def test_the_planner_prompt_names_the_four_routes():
+    text = load_prompt("planner_system_prompt_v1.txt")
+
+    for route in ("MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"):
+        assert route in text
+
+
+def test_the_planner_prompt_is_loaded_only_when_the_orchestrator_can_run():
+    assert "planner_prompt" not in specialist_templates(make_settings(specialist_agents=True))
+    assert "planner_prompt" not in specialist_templates(make_settings(orchestrator=True))
+    both = specialist_templates(make_settings(orchestrator=True, specialist_agents=True))
+    assert both["planner_prompt"].startswith("<role>\nYou are the planner for AfterCare")
+
+
+def test_turning_on_the_orchestrator_alone_logs_a_warning(caplog):
+    warn_if_orchestrator_cannot_run(make_settings(orchestrator=True))
+    warn_if_orchestrator_cannot_run(make_settings(orchestrator=True, specialist_agents=True))
+
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "SPECIALIST_AGENTS" in warnings[0].getMessage()
