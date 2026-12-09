@@ -1,11 +1,9 @@
 # Reliability report: traces, latency, concurrency and failures
 
 **Owner:** Tirth (orchestration and reliability, Assignment 6). **Decision:** ADR-0064.
-**Code:** request IDs and traces (#81, merged), step traces (#82, merged), the Ask limit (#83, **not
-merged yet**: it waits for the team's OK because its reply is safety-related; ADR-0064 is still
-Proposed), and this report's tools (`app/trace_report.py`, `scripts/load_test.py`, `DemoAskLLM` in
-`tests/demo_llm.py`). The numbers below were measured on the branch that includes #83. Until #83 is
-merged, `main` has no Ask limit.
+**Code:** request IDs and traces (#81), step traces (#82), the Ask limit (#83), all merged, and this
+report's tools (`app/trace_report.py`, `scripts/load_test.py`, `DemoAskLLM` in
+`tests/demo_llm.py`). The numbers below were measured on code identical to what is now on `main`.
 **Field list:** [`trace-fields.md`](trace-fields.md).
 
 ## What this covers
@@ -146,7 +144,7 @@ All of these are per backend process and set in `app/config.py`.
   20 more jobs can wait (`JOB_QUEUE_LIMIT`), so at most 22 jobs are in flight. Beyond that an upload
   gets 503 "busy" at once, before anything is saved. Aide alerts and the search-index warm-up use the same queue; when it is full they are
   skipped and the patient sees no difference.
-- **Ask (#83, awaiting the team's OK):** at most 8 questions at once (`MAX_CONCURRENT_QUESTIONS`). The 9th gets 503 at once with the
+- **Ask (#83):** at most 8 questions at once (`MAX_CONCURRENT_QUESTIONS`). The 9th gets 503 at once with the
   care-team-led busy reply. Nothing waits in a queue: a refused patient sees the reply immediately and
   can try again. The keyword emergency rules run before the limit, so a keyword emergency always gets
   the 911 words. Why 8: the backend's thread pool has about 40 threads, and each question can take up
