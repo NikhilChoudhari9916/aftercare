@@ -88,3 +88,30 @@ def test_the_limit_refuses_only_beyond_its_size():
     assert not two.try_enter()
     two.leave()
     assert two.try_enter()
+
+
+def test_the_slot_comes_back_even_if_recording_the_limit_step_fails(
+    client: TestClient,
+    confirmed_patient: str,
+    limit: AskLimit,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import contextlib
+
+    import app.qa.routes as routes
+
+    real = routes.trace_step
+
+    @contextlib.contextmanager
+    def failing_after(step: str, **kwargs):
+        with real(step, **kwargs) as record:
+            yield record
+        if step == "ask_limit":
+            raise RuntimeError("the trace could not be recorded")
+
+    monkeypatch.setattr(routes, "trace_step", failing_after)
+
+    with pytest.raises(RuntimeError):
+        ask(client, confirmed_patient)
+
+    assert limit.try_enter()

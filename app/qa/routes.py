@@ -292,15 +292,17 @@ def ask(
 
     # The limit is checked only now: the keyword emergency rules above always run first, so a
     # keyword emergency gets the 911 words even when Ask is full (ADR-0064).
-    with trace_step("ask_limit") as slot_step:
-        entered = limit.try_enter()
-        if not entered:
-            slot_step.status = "skipped"
+    entered = limit.try_enter()
     if not entered:
+        with trace_step("ask_limit") as slot_step:
+            slot_step.status = "skipped"
         if trace is not None:
             trace.error_category = "busy"
         raise HTTPException(status_code=503, detail=busy_reply(profile))
     try:
+        # Recorded inside the try, so even a failure here gives the slot back.
+        with trace_step("ask_limit"):
+            pass
         session_key = hash_token(request.cookies.get(COOKIE_NAME, ""))
         try:
             deps = QuestionDeps(
