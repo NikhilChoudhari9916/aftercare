@@ -36,7 +36,9 @@ def test_an_answered_question_records_each_node_in_order(
 
     steps = steps_of(db, ask(client, confirmed_patient, "What dose of furosemide is listed?"))
 
-    assert [step.step for step in steps] == [
+    graph_steps = [step.step for step in steps if not step.step.startswith("model:")]
+    assert graph_steps == [
+        "safety_rules",
         "safety_gate",
         "load_context",
         "router",

@@ -9,12 +9,14 @@ gate wants to run (ADR-0041).
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.engine import Engine
 
 from app.agents.question_graph import (
     ALL_AGENT_TOOLS,
@@ -50,6 +52,8 @@ from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier, apply_rules
 from app.summary.profile import load_confirmed_profile
 from app.tools import ToolContext, default_registry
+from app.tracing import TraceBuffer, flush, get_trace, trace_step
+from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
 
 logger = logging.getLogger(__name__)
@@ -190,13 +194,27 @@ def _alert_aides(
     try:
         if not runner.has_room():
             return
-        runner.submit(
-            partial(deliver_alerts, db.get_bind(), settings, get_mailer(settings), patient_id, tier)
+        send = partial(
+            deliver_alerts, db.get_bind(), settings, get_mailer(settings), patient_id, tier
         )
+        runner.submit(partial(_traced_alert, db.get_bind(), send, get_trace()))
     except Exception as error:  # noqa: BLE001  (an alert problem must never reach the patient)
         logger.warning(
             "could not queue an alert for patient %s: %s", patient_id, type(error).__name__
         )
+
+
+def _traced_alert(engine: Engine, send: Callable[[], None], trace: TraceBuffer | None) -> None:
+    """Send the alerts as an `alert_email` step of the question that caused them (ADR-0064).
+    The request's own trace is written by then, so this step is written on its own."""
+    if trace is None:
+        send()
+        return
+    try:
+        with trace_step("alert_email", buffer=trace):
+            send()
+    finally:
+        flush(engine, trace, http_status=None, total_ms=None, write_request=False)
 
 
 def _emergency_answer(db: DbSession, patient_id: str, user: CurrentUser, begun: float) -> AskOut:
@@ -232,6 +250,9 @@ def ask(
     # and must end by the question's deadline (ADR-0058).
     metered = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
     llm = DeadlineLLM(metered, time.monotonic() + settings.question_deadline_seconds)
+    trace = get_trace()
+    if trace is not None:
+        llm = TracingLLM(llm, trace)  # each call is one step (ADR-0064)
     profile_unreadable = False
     try:
         profile = load_confirmed_profile(db, patient_id)
@@ -246,7 +267,11 @@ def ask(
     # profile, a long question). Without a profile only the shared red-flag list can apply.
     begun = time.monotonic()
     context = safety_context(profile) if profile is not None else PatientSafetyContext()
-    if apply_rules(body.question, context).tier == Tier.EMERGENCY:
+    with trace_step("safety_rules"):
+        keyword_emergency = apply_rules(body.question, context).tier == Tier.EMERGENCY
+    if keyword_emergency:
+        if trace is not None:
+            trace.outcome = "emergency"
         answer = _emergency_answer(db, patient_id, user, begun)
         _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
         return answer
@@ -290,11 +315,15 @@ def ask(
         # needs none of these, so it still runs. IDs only in the log: never patient text.
         logger.exception("Could not prepare the question for patient %s", patient_id)
         if _gate_says_emergency(question, context, llm, settings):
+            if trace is not None:
+                trace.outcome = "emergency"
             answer = _emergency_answer(db, patient_id, user, begun)
             _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
             return answer
         raise HTTPException(status_code=503, detail=COULD_NOT_ANSWER) from None
     result = run_question(deps, question)
+    if trace is not None:
+        trace.outcome = result.outcome
 
     if result.outcome in ("answered", "redirect", "out_of_scope"):
         # An emergency or a failed answer is never remembered: memory is ignored on the

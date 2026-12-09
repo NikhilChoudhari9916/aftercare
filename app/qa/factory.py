@@ -11,6 +11,7 @@ from app.enrichment.openfda import OpenFdaClient
 from app.qa.embedding_search import EmbeddingSearch
 from app.qa.embeddings import EmbeddingUnavailable, SentenceTransformerEmbedder
 from app.qa.retriever import Retriever
+from app.tracing import TraceBuffer, flush, trace_step
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,9 @@ def warm_embedder(settings: Settings) -> None:
         _embedder(settings.embedding_model).start_loading()
 
 
-def warm_patient_index(engine: Engine, settings: Settings, patient_id: str) -> None:
+def warm_patient_index(
+    engine: Engine, settings: Settings, patient_id: str, *, trace: TraceBuffer | None = None
+) -> None:
     """Build a patient's meaning index in the background right after they confirm.
 
     Best effort: the patient has already confirmed, and a question builds the index itself if
@@ -68,7 +71,15 @@ def warm_patient_index(engine: Engine, settings: Settings, patient_id: str) -> N
     if not _warm_up_on(settings):
         return
     try:
-        with Session(engine) as db:
+        _warm(engine, settings, patient_id, trace)
+    finally:
+        if trace is not None:  # the confirm request's trace was written when it returned
+            flush(engine, trace, http_status=None, total_ms=None, write_request=False)
+
+
+def _warm(engine: Engine, settings: Settings, patient_id: str, trace: TraceBuffer | None) -> None:
+    try:
+        with trace_step("job:index", buffer=trace), Session(engine) as db:
             build_retriever(db, settings).warm(patient_id)
     except EmbeddingUnavailable:
         logger.warning(

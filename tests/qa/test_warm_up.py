@@ -251,7 +251,7 @@ def test_confirming_through_the_api_starts_the_warm_up_for_that_patient(client, 
     started: list[str] = []
     monkeypatch.setattr(
         "app.documents.routes.warm_patient_index",
-        lambda engine, settings, patient: started.append(patient),
+        lambda engine, settings, patient, **_traced: started.append(patient),
     )
 
     response = client.put(f"/patients/{patient_id}/profile", json=decide_all(extraction))
