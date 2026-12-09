@@ -1,5 +1,6 @@
 import re
 from typing import Any
+from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel
@@ -303,6 +304,15 @@ class VisitPrep(BaseModel):
     review_notices: list[str]
 
 
+async def _add_request_id(request: httpx.Request) -> None:
+    """A new ID for every backend call, so the call can be found in the backend's trace (ADR-0064).
+    Random and holding nothing about the person."""
+    request.headers["X-Request-ID"] = uuid4().hex
+
+
+REQUEST_ID_HOOKS = {"request": [_add_request_id]}
+
+
 class BackendClient:
     """The only place in ui/ that talks to the backend (ADR-0003, ADR-0033)."""
 
@@ -320,7 +330,10 @@ class BackendClient:
     async def google_available(self) -> bool:
         try:
             async with httpx.AsyncClient(
-                base_url=self._base_url, transport=self._transport, timeout=self._timeout
+                base_url=self._base_url,
+                transport=self._transport,
+                timeout=self._timeout,
+                event_hooks=REQUEST_ID_HOOKS,
             ) as http:
                 response = await http.get("/auth/options")
         except httpx.HTTPError as error:
@@ -341,7 +354,10 @@ class BackendClient:
             return None
         try:
             async with httpx.AsyncClient(
-                base_url=self._base_url, transport=self._transport, timeout=self._timeout
+                base_url=self._base_url,
+                transport=self._transport,
+                timeout=self._timeout,
+                event_hooks=REQUEST_ID_HOOKS,
             ) as http:
                 response = await http.get(
                     "/me", headers={"Cookie": f"{COOKIE_NAME}={session_token}"}
@@ -371,7 +387,10 @@ class BackendClient:
             raise NotSignedIn
         try:
             async with httpx.AsyncClient(
-                base_url=self._base_url, transport=self._transport, timeout=timeout or self._timeout
+                base_url=self._base_url,
+                transport=self._transport,
+                timeout=timeout or self._timeout,
+                event_hooks=REQUEST_ID_HOOKS,
             ) as http:
                 response = await http.request(
                     method, path, headers={"Cookie": f"{COOKIE_NAME}={session_token}"}, **kwargs

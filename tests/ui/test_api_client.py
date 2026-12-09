@@ -1,4 +1,5 @@
 import asyncio
+import re
 
 import httpx
 import pytest
@@ -396,3 +397,23 @@ def test_google_readiness_needs_no_cookie_and_sends_no_credentials(available):
 def test_malformed_readiness_is_reported_as_unavailable(body):
     with pytest.raises(BackendUnavailable):
         asyncio.run(client_with(lambda request: httpx.Response(200, json=body)).google_available())
+
+
+def test_every_backend_call_sends_a_fresh_request_id():
+    # One ID per call ties the UI request to the backend's trace (ADR-0064).
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("X-Request-ID"))
+        if request.url.path == "/auth/options":
+            return httpx.Response(200, json={"google_available": False})
+        return httpx.Response(200, json=ME)
+
+    client = client_with(handler)
+    ask(client, TOKEN)
+    ask(client, TOKEN)
+    asyncio.run(client.google_available())
+
+    assert len(seen) == 3
+    assert all(value and re.fullmatch(r"[0-9a-f]{32}", value) for value in seen)
+    assert len(set(seen)) == 3
