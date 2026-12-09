@@ -28,6 +28,7 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
+from app.agents.replies import OUT_OF_SCOPE_REPLY, SCHEDULE_REPLY, fallback_reply
 from app.config import Settings
 from app.enrichment.openfda import LabelText
 from app.llm import LLM, LLMError, LLMResponse
@@ -53,7 +54,6 @@ from app.qa.validators import (
     Check,
     Failure,
     ValidationResult,
-    fallback_message,
     preferred_reader_name,
     validate_answer,
 )
@@ -89,13 +89,6 @@ RECURSION_LIMIT = 60  # LangGraph's own safety stop; the real limits are in Sett
 
 NO_SOURCES_YET = (
     "(No sources yet. Search the confirmed uploaded papers for passages labeled D1, D2, ... .)"
-)
-SCHEDULE_REPLY = (
-    "Your reminder times are on your Schedule page. You can also download a calendar file there."
-)
-OUT_OF_SCOPE_REPLY = (
-    "I can help explain your confirmed uploaded discharge papers. "
-    "That question is outside this scope."
 )
 
 
@@ -197,14 +190,6 @@ def _defang(text: str) -> str:
     signs read the same to a person and to the model, so "temperature > 101" keeps its meaning.
     """
     return text.replace("<", "＜").replace(">", "＞")
-
-
-def _fallback_reply(profile: ConfirmedProfile, tier: Tier) -> str:
-    """The safe fallback. A Tier 2 patient is also told, first, who on their care team to call."""
-    text = fallback_message(profile)
-    if tier != Tier.CARE_TEAM:
-        return text
-    return f"{care_team_lead(profile)} {text}"
 
 
 def _router_message(profile: ConfirmedProfile, question: str, recall: Recall) -> str:
@@ -756,7 +741,7 @@ def build_question_graph(deps: QuestionDeps):
             "outcome": "fallback",
             "fallback_reason": state.get("stop") or "validators",
             "fallback_detail": state.get("fallback_detail"),
-            "reply": _fallback_reply(deps.profile, state["tier"]),
+            "reply": fallback_reply(deps.profile, state["tier"]),
             "followups": [],
             "cited": [],
         }
@@ -949,7 +934,7 @@ def run_question(deps: QuestionDeps, question: str) -> QuestionResult:
         state = {
             "outcome": "fallback",
             "fallback_reason": "error",
-            "reply": _fallback_reply(deps.profile, Tier.CARE_TEAM),
+            "reply": fallback_reply(deps.profile, Tier.CARE_TEAM),
             "tier": Tier.CARE_TEAM,
         }
     return _result(deps, state, started)
