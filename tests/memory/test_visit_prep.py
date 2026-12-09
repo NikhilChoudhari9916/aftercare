@@ -504,3 +504,22 @@ def test_consumed_previews_cannot_restore_old_reports_after_forget_or_correction
     assert client.post(path + "/symptoms", json=body).status_code == 409
     rows = client.get(path + "/memory").json()
     assert len(rows) == (1 if action == "correct" else 0)
+
+
+def test_the_preview_safety_check_records_its_three_model_steps(client, confirmed_patient, llm, db):
+    from collections import Counter
+
+    from sqlmodel import select
+
+    from app.models import TraceStep
+
+    for _ in range(3):
+        llm.queue_reply(reply("TIER 3"))
+    response = client.post(
+        f"/patients/{confirmed_patient}/memory/preview",
+        json=make_entry(client, confirmed_patient),
+    )
+
+    request_id = response.headers["x-request-id"]
+    steps = db.exec(select(TraceStep).where(TraceStep.request_id == request_id)).all()
+    assert Counter(step.step for step in steps)["model:safety_classifier"] == 3

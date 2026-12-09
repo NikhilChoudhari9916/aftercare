@@ -16,7 +16,8 @@ from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.reminder_time import interpret_time
 from app.summary.schedule import Schedule, Slot, build_schedule
 from app.summary.summary import AbbreviationNote, Summary, build_summary
-from app.tracing import traced_route
+from app.tracing import get_trace, traced_route
+from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
@@ -96,7 +97,9 @@ def read_reminder_time(
             detail=f"Please keep it under {settings.reminder_time_max_chars} characters.",
         )
     metered = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
-    return ReminderTimeOut(time=interpret_time(metered, settings, body.slot, text))
+    trace = get_trace()
+    model = metered if trace is None else TracingLLM(metered, trace)
+    return ReminderTimeOut(time=interpret_time(model, settings, body.slot, text))
 
 
 @router.get("/patients/{patient_id}/schedule.ics")

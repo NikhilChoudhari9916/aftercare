@@ -4,8 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app.agents.question_graph import Route
 from app.agents.upload_graph import iter_upload
 from app.config import Settings
+from app.llm import LLMResponse, ToolCall
 from app.models import TraceStep
 from app.tools.registry import ToolRegistry
 from app.tracing import TraceBuffer
@@ -43,8 +45,8 @@ def test_an_answered_question_records_each_node_in_order(
         "load_context",
         "router",
         "agent",
-        "tool:search_patient_document",
         "tools",
+        "tool:search_patient_document",
         "agent",
         "validators",
         "finalize",
@@ -135,3 +137,43 @@ def test_the_upload_graph_records_job_steps():
         "job:check_quotes",
         "job:normalize",
     ]
+
+
+def test_a_tool_name_the_model_made_up_is_stored_as_unknown(
+    client: TestClient, confirmed_patient: str, llm: FakeLLM, db: Session
+):
+    made_up = "lookup_lisinopril_for_jane_doe"
+    for _ in range(3):
+        llm.queue_reply(reply("TIER 3"))
+    llm.queue_extraction(
+        Route(route="MEDICINE", rewritten_question="What is it for?", focus_medicine="furosemide")
+    )
+    call = ToolCall(id="t1", name=made_up, input={})
+    block = {"type": "tool_use", "id": "t1", "name": made_up, "input": {}}
+    llm.queue_reply(
+        LLMResponse(text="", tool_calls=[call], stop_reason="tool_use", content=[block])
+    )
+    llm.queue_reply(reply(BAD))
+    llm.queue_reply(reply(BAD))
+
+    steps = steps_of(db, ask(client, confirmed_patient))
+
+    names = [step.step for step in steps]
+    assert "tool:unknown" in names
+    assert not [name for name in names if "jane" in name or "lisinopril" in name]
+
+
+def test_steps_are_numbered_in_the_order_they_started(
+    client: TestClient, confirmed_patient: str, llm: FakeLLM, db: Session
+):
+    _, answer = cited_answer(db, confirmed_patient)
+    script_question(llm, answer)
+
+    names = [step.step for step in steps_of(db, ask(client, confirmed_patient))]
+
+    gate = names.index("safety_gate")
+    assert names[gate + 1 : gate + 4] == ["model:safety_classifier"] * 3
+    agent = names.index("agent")
+    assert names[agent + 1] == "model:agent"
+    tools = names.index("tools")
+    assert names[tools + 1] == "tool:search_patient_document"

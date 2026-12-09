@@ -38,6 +38,20 @@ def test_each_code_only_page_records_one_step(
 
     assert response.status_code < 300
     request_id = response.headers["x-request-id"]
-    steps = db.exec(select(TraceStep).where(TraceStep.request_id == request_id)).all()
+    found = db.exec(select(TraceStep).where(TraceStep.request_id == request_id)).all()
+    steps = [step for step in found if not step.step.startswith("model:")]  # their own test
     assert [(step.step, step.status) for step in steps] == [(kind, "ok")]
     assert steps[0].patient_id == confirmed_patient
+
+
+def test_the_reminder_time_model_call_is_its_own_step(
+    client: TestClient, confirmed_patient: str, llm: FakeLLM, db: Session
+):
+    llm.queue_extraction(TimeGuess(time="07:30"))
+    response = client.post(
+        f"/patients/{confirmed_patient}/reminder-time", json={"slot": "MORNING", "text": "7:30"}
+    )
+
+    request_id = response.headers["x-request-id"]
+    steps = db.exec(select(TraceStep).where(TraceStep.request_id == request_id)).all()
+    assert sorted(step.step for step in steps) == ["model:reminder_time", "reminder_time"]

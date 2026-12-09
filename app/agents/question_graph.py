@@ -612,8 +612,12 @@ def build_question_graph(deps: QuestionDeps):
 
     def run_tool(state: QuestionState, name: str, raw_input: dict[str, Any]) -> dict[str, Any]:
         try:
-            with trace_step(f"tool:{name}") as record:
-                result = registries[_agent_route(state)].run(name, raw_input, deps.tools)
+            registry = registries[_agent_route(state)]
+            # Only a tool this agent really has is named: the model chose the name, and a made-up
+            # one could carry patient words into the trace (ADR-0031).
+            known = name if name in registry.names else "unknown"
+            with trace_step(f"tool:{known}") as record:
+                result = registry.run(name, raw_input, deps.tools)
                 if not result.get("ok"):
                     record.status = "error"
                     record.error_category = "tool_error"

@@ -85,3 +85,20 @@ def test_upload_steps_are_filed_under_the_upload_request(
     names = [step.step for step in steps]
     assert "job:extract" in names and "model:upload_extract" in names
     assert all(step.patient_id == patient_id for step in steps)
+
+
+def test_a_job_that_finishes_after_its_patient_was_deleted_stores_no_patient_id(
+    client: TestClient, confirmed_patient: str, db: Session
+):
+    from app.tracing import StepRecord, TraceBuffer, flush
+
+    buffer = TraceBuffer("c" * 32)
+    buffer.patient_id = confirmed_patient
+    buffer.add(StepRecord(step="job:extract"))
+    assert client.delete(f"/patients/{confirmed_patient}?confirm=true").status_code == 200
+
+    flush(db.get_bind(), buffer, http_status=None, total_ms=None, write_request=False)
+
+    db.expire_all()
+    step = db.exec(select(TraceStep).where(TraceStep.request_id == "c" * 32)).one()
+    assert step.patient_id is None

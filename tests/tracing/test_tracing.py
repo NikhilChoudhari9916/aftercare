@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app.db import make_engine
 from app.deadline import DeadlinePassed
 from app.llm import LLMError, LLMUnavailable
-from app.models import RequestTrace, TraceStep
+from app.models import Patient, RequestTrace, TraceStep, User
 from app.tracing import TraceBuffer, current_trace, flush, trace_step
 
 
@@ -121,6 +121,11 @@ def _filled_buffer() -> TraceBuffer:
 
 
 def test_flush_writes_request_and_steps_in_one_commit(engine: Engine):
+    with Session(engine) as db:  # a patient that still exists keeps its ID on the rows
+        db.add(User(id="user-1", google_sub="sub-1", email="u@example.com", display_name="U"))
+        db.commit()
+        db.add(Patient(id="patient-1", owner_user_id="user-1"))
+        db.commit()
     flush(engine, _filled_buffer(), http_status=200, total_ms=12, write_request=True)
 
     with Session(engine) as db:

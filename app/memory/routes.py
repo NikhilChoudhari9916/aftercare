@@ -29,7 +29,8 @@ from app.safety.gate import run_gate
 from app.safety.messages import care_team_line
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
-from app.tracing import traced_route
+from app.tracing import get_trace, traced_route
+from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
 
 router = APIRouter()
@@ -117,10 +118,12 @@ def preview_entry(
         body.text if name is None else f"I report a {body.dose_status.lower()} dose of {name}."
     )
     metered = MeteredLLM(llm, UsageRecorder(db.get_bind()), patient_id=patient_id, user_id=user.id)
+    model: LLM = DeadlineLLM(metered, time.monotonic() + settings.question_deadline_seconds)
+    trace = get_trace()
     gate = run_gate(
         safety_text,
         safety_context(profile),
-        llm=DeadlineLLM(metered, time.monotonic() + settings.question_deadline_seconds),
+        llm=model if trace is None else TracingLLM(model, trace),
         settings=settings,
     )
     message = gate.fixed_reply or "Review your entry below. Nothing has been saved yet."
