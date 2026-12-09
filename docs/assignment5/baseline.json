@@ -2,7 +2,7 @@
   "schema_version": 1,
   "baseline_id": "assignment5-bm25-r25",
   "source": {
-    "commit": "80267b1c2a2e82600f0754b28be98bde19b21fcf",
+    "commit": "1fc3de100c2285a7f091edc5abd9e44a0d711b3c",
     "branch_at_capture": "feat/orchestrator-planner",
     "paths": [
       "app",
@@ -21,8 +21,8 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 196,
-    "sha256": "66d7df1fbb53f6ee90e77d055adb7473fff8b6974ebf523b32fcb718085659b1",
+    "file_count": 197,
+    "sha256": "b423164888c3c230424d27ccd7bb29b8ee998500cfb9647c478c2903c1e06a53",
     "working_tree_changes": []
   },
   "python_major_minor": [
