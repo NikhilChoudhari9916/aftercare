@@ -207,17 +207,6 @@ def _fallback_reply(profile: ConfirmedProfile, tier: Tier) -> str:
     return f"{care_team_lead(profile)} {text}"
 
 
-def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
-    """The profile's own name for a medicine the router named, or None if it is not theirs."""
-    if not name:
-        return None
-    wanted = name.strip().casefold()
-    for medicine in profile.medicines:
-        if wanted in (n.casefold() for n in (medicine.name_as_written, *medicine.other_names)):
-            return medicine.name_as_written
-    return None
-
-
 def _router_message(profile: ConfirmedProfile, question: str, recall: Recall) -> str:
     medicines = _defang(
         "\n".join("- " + ", ".join([m.name_as_written, *m.other_names]) for m in profile.medicines)
