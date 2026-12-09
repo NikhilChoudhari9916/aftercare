@@ -1,0 +1,289 @@
+"""The orchestrator (ADR-0065, Proposed): behind ORCHESTRATOR, a planner splits a question into
+parts, each part runs the same code paths and specialist loop as a whole question, and code
+merges them. Every limit is per question, and every check still runs on every part."""
+
+import threading
+import time
+from dataclasses import replace
+
+from app.agents.plan import Plan, PlanPart
+from app.agents.question_graph import Route, run_question
+from app.agents.replies import fallback_reply
+from app.llm import LLMResponse, LLMUnavailable, ToolCall
+from app.qa.grounding import CLARIFY_MEDICINE
+from app.safety.messages import TIER1_MESSAGE
+from app.safety.rules import Tier
+from app.tools.registry import Tool, ToolContext, ToolRegistry
+from app.tracing import TraceBuffer, current_trace
+from tests.agents.keyed_llm import KeyedLLM
+from tests.agents.test_question_graph import GOOD, SEARCH, say, use_tool
+from tests.agents.test_specialist_agents import ALL_TOOLS, VISIT_GOOD, specialist_deps
+
+QUESTION = "How much furosemide do I take, and when should I call about my weight?"
+MED_Q = "How much furosemide do I take?"
+SUM_Q = "When should I call about my weight?"
+TWO_PARTS = Plan(
+    parts=[
+        PlanPart(route="MEDICINE", question=MED_Q, focus_medicine="furosemide"),
+        PlanPart(route="SUMMARY", question=SUM_Q),
+    ]
+)
+
+
+def deps(llm, *, on: bool = True, tier: Tier = Tier.GENERAL, specialists=True, **settings):
+    built = specialist_deps(llm, on=specialists, tier=tier, orchestrator=on, **settings)
+    return replace(built, planner_prompt="PLANNER")
+
+
+def both_answer() -> dict[str, list]:
+    return {
+        MED_Q: [use_tool(), say(GOOD)],
+        SUM_Q: [use_tool(call_id="t2"), say(VISIT_GOOD)],
+    }
+
+
+def alone(question: str, route_name: str, replies: list) -> str:
+    """Today's reply for one part's question asked on its own, with the switch off."""
+    llm = KeyedLLM(
+        routes=[Route(route=route_name, rewritten_question=question)], replies={question: replies}
+    )
+    return run_question(deps(llm, on=False), question).reply
+
+
+# --- the switch ---
+
+
+def test_switch_off_never_calls_the_planner():
+    llm = KeyedLLM(
+        routes=[Route(route="MEDICINE", rewritten_question=QUESTION)],
+        replies={QUESTION: [use_tool(), say(GOOD)]},
+    )
+
+    result = run_question(deps(llm, on=False), QUESTION)
+
+    assert llm.planner_calls() == []
+    assert result.task == "MEDICINE"
+
+
+def test_switch_on_without_specialists_never_calls_the_planner():
+    llm = KeyedLLM(
+        routes=[Route(route="MEDICINE", rewritten_question=QUESTION)],
+        replies={QUESTION: [use_tool(), say(GOOD)]},
+    )
+
+    run_question(deps(llm, specialists=False), QUESTION)
+
+    assert llm.planner_calls() == []
+
+
+# --- one part: today's path ---
+
+
+def test_one_part_plan_matches_todays_result():
+    plan = Plan(parts=[PlanPart(route="MEDICINE", question=MED_Q, focus_medicine="furosemide")])
+    llm = KeyedLLM(plan=plan, replies={MED_Q: [use_tool(), say(GOOD)]})
+
+    result = run_question(deps(llm), MED_Q)
+
+    assert result.task == "MEDICINE"
+    assert result.reply == alone(MED_Q, "MEDICINE", [use_tool(), say(GOOD)])
+    assert [c.id for c in result.citations] == ["D1"]
+
+
+# --- several parts ---
+
+
+def test_two_parts_are_both_answered_in_plan_order():
+    llm = KeyedLLM(plan=TWO_PARTS, replies=both_answer())
+
+    result = run_question(deps(llm), QUESTION)
+
+    first = alone(MED_Q, "MEDICINE", [use_tool(), say(GOOD)])
+    second = alone(SUM_Q, "SUMMARY", [use_tool(), say(VISIT_GOOD)])
+    assert result.outcome == "answered"
+    assert result.reply == f"{first}\n\n{second}"
+    assert result.task == "MULTI:MEDICINE+SUMMARY"
+    assert [c.id for c in result.citations] == ["D1", "D4"]
+    assert result.focus_medicine == "furosemide"
+
+
+def test_each_part_runs_the_code_paths_first():
+    # "it" with no medicine named gets the fixed clarifying question, as a whole question would.
+    vague = "When do I take it?"
+    plan = Plan(
+        parts=[
+            PlanPart(route="MEDICINE", question=vague),
+            PlanPart(route="SUMMARY", question=SUM_Q),
+        ]
+    )
+    llm = KeyedLLM(plan=plan, replies={SUM_Q: [use_tool(), say(VISIT_GOOD)]})
+
+    result = run_question(deps(llm), f"{vague} {SUM_Q}")
+
+    assert result.reply.startswith(CLARIFY_MEDICINE)
+    assert len(llm.agent_prompts()) == 2  # only the summary part reached an agent
+    assert result.task == "MULTI:CLARIFY+SUMMARY"
+
+
+def test_one_part_fails_the_other_is_still_shown():
+    llm = KeyedLLM(
+        plan=TWO_PARTS,
+        replies={MED_Q: [use_tool(), say(GOOD)], SUM_Q: [LLMUnavailable("down")]},
+    )
+
+    result = run_question(deps(llm), QUESTION)
+
+    first = alone(MED_Q, "MEDICINE", [use_tool(), say(GOOD)])
+    fallback = fallback_reply(deps(llm).profile, Tier.GENERAL)
+    assert result.outcome == "answered"
+    assert result.reply == f"{first}\n\n{fallback}"
+
+
+def test_a_911_reply_in_a_part_makes_the_whole_reply_911():
+    llm = KeyedLLM(
+        plan=TWO_PARTS,
+        replies={MED_Q: [use_tool(), say(GOOD)], SUM_Q: [say(TIER1_MESSAGE)]},
+    )
+
+    result = run_question(deps(llm), QUESTION)
+
+    assert result.reply == TIER1_MESSAGE
+    assert result.outcome == "emergency"
+    assert result.citations == []
+
+
+# --- when the plan is not used ---
+
+
+def test_tier2_question_is_not_split():
+    symptom = "My ankles are swelling, and when is my visit?"
+    llm = KeyedLLM(
+        plan=TWO_PARTS,
+        routes=[Route(route="MEDICINE", rewritten_question=symptom)],
+        replies={symptom: [use_tool(), say(GOOD)]},
+    )
+
+    run_question(deps(llm, tier=Tier.CARE_TEAM), symptom)
+
+    assert llm.planner_calls() == []
+
+
+def test_planner_error_uses_the_router():
+    llm = KeyedLLM(
+        plan=LLMUnavailable("down"),
+        routes=[Route(route="MEDICINE", rewritten_question=QUESTION)],
+        replies={QUESTION: [use_tool(), say(GOOD)]},
+    )
+
+    result = run_question(deps(llm), QUESTION)
+
+    assert len(llm.planner_calls()) == 1
+    assert result.task == "MEDICINE"
+    assert result.outcome == "answered"
+
+
+def test_rejected_plan_uses_the_router():
+    question = "What is furosemide for, and when should I call about my weight?"
+    dropped = Plan(
+        parts=[
+            PlanPart(route="MEDICINE", question=MED_Q, focus_medicine="furosemide"),
+            PlanPart(route="SUMMARY", question=SUM_Q),
+        ]
+    )
+    llm = KeyedLLM(
+        plan=dropped,
+        routes=[Route(route="MEDICINE", rewritten_question=question)],
+        replies={question: [use_tool(), say(GOOD)]},
+    )
+
+    result = run_question(deps(llm), question)
+
+    assert result.task == "MEDICINE"
+
+
+# --- limits are per question ---
+
+
+def four_tool_calls(prefix: str) -> LLMResponse:
+    calls = [
+        ToolCall(id=f"{prefix}{n}", name="search_patient_document", input={"query": "q"})
+        for n in range(4)
+    ]
+    blocks = [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.input} for c in calls]
+    return LLMResponse(text="", tool_calls=calls, stop_reason="tool_use", content=blocks)
+
+
+def test_parts_share_one_tool_budget():
+    llm = KeyedLLM(
+        plan=TWO_PARTS,
+        replies={
+            MED_Q: [four_tool_calls("a"), say(GOOD)],
+            SUM_Q: [four_tool_calls("b"), say(VISIT_GOOD)],
+        },
+    )
+
+    result = run_question(deps(llm), QUESTION)
+
+    fallback = fallback_reply(deps(llm).profile, Tier.GENERAL)
+    # 4 + 4 is more than the question's 6, so exactly one part stops at the limit.
+    assert result.reply.count(fallback) == 1
+    assert result.outcome == "answered"
+
+
+def test_parts_share_the_question_timeout():
+    times = iter([0.0, 0.0, 0.0])
+
+    def clock() -> float:
+        return next(times, 1000.0)
+
+    llm = KeyedLLM(plan=TWO_PARTS, replies=both_answer())
+
+    result = run_question(deps(llm, clock=clock), QUESTION)
+
+    assert result.outcome == "fallback"
+    assert llm.agent_prompts() == []
+
+
+def test_part_tools_never_use_the_database_at_once():
+    in_use = threading.Lock()
+    overlaps: list[bool] = []
+
+    def careful(context: ToolContext, arguments):
+        overlaps.append(not in_use.acquire(blocking=False))
+        time.sleep(0.05)
+        if not overlaps[-1]:
+            in_use.release()
+        return SEARCH.handler(context, arguments)
+
+    slow_search = Tool(
+        name="search_patient_document",
+        description="d",
+        input_model=SEARCH.input_model,
+        handler=careful,
+    )
+    registry = ToolRegistry(
+        [slow_search, *(ALL_TOOLS._tools[n] for n in ALL_TOOLS.names if n != slow_search.name)]
+    )
+    llm = KeyedLLM(plan=TWO_PARTS, replies=both_answer())
+
+    result = run_question(replace(deps(llm), registry=registry), QUESTION)
+
+    assert result.outcome == "answered"
+    assert overlaps == [False, False]
+
+
+def test_part_steps_are_traced_with_a_prefix():
+    buffer = TraceBuffer("request-1")
+    token = current_trace.set(buffer)
+    try:
+        run_question(deps(KeyedLLM(plan=TWO_PARTS, replies=both_answer())), QUESTION)
+    finally:
+        current_trace.reset(token)
+
+    names = [record.step for _, record in buffer.steps()]
+    assert "planner" in names
+    assert "parts" in names
+    for n in (1, 2):
+        assert f"part{n}:agent" in names
+        assert f"part{n}:validators" in names
+    assert not any("furosemide" in name or "weight" in name for name in names)

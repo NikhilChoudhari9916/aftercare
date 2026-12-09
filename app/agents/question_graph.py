@@ -16,18 +16,23 @@ Nothing in the result or in the logs holds patient text except the answer the pa
 to read (ADR-0031).
 """
 
+import contextvars
 import json
 import logging
 import re
+import threading
 import time
 import traceback
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
+from app.agents.merge import PartResult, merge_parts
+from app.agents.plan import Plan, PlanPart, ToolBudget, clean_plan, orchestrator_on
 from app.agents.replies import OUT_OF_SCOPE_REPLY, SCHEDULE_REPLY, fallback_reply
 from app.config import Settings
 from app.enrichment.openfda import LabelText
@@ -85,6 +90,13 @@ AGENT_TOOLS = {"MEDICINE": MEDICATION_TOOLS, "SUMMARY": SUMMARY_TOOLS, "SCHEDULE
 ALL_AGENT_TOOLS = tuple(dict.fromkeys(name for names in AGENT_TOOLS.values() for name in names))
 MAX_ATTEMPTS = 2  # the first answer, and one retry that tells the model what failed
 RECENT_TURNS = 4  # how much of the conversation the router may read
+# Routes whose reply code wrote from original text: only model words count towards the merged
+# word limit (ADR-0065).
+CODE_WRITTEN_ROUTES = frozenset(
+    {"LABEL_PURPOSE", "PAPER_LIST", "PAPER_EXCERPT", "CLARIFY", "ABBREVIATION_KEY"}
+)
+# Inside a part these run without the parts' shared lock, so the parts' model calls overlap.
+MODEL_NODES = frozenset({"agent", "validators"})
 RECURSION_LIMIT = 60  # LangGraph's own safety stop; the real limits are in Settings
 
 NO_SOURCES_YET = (
@@ -160,6 +172,10 @@ class QuestionState(TypedDict, total=False):
     cited: list[str]
     evidence: list[Evidence]
     historical_gap: bool
+    budget: ToolBudget  # the question's tool calls, shared by every part (ADR-0065)
+    plan: list[PlanPart]  # two or three parts from the planner, after code's checks
+    preset_route: str | None  # a part's route, chosen by the planner and checked by code
+    original_question: str  # inside a part: the patient's whole question
 
 
 @dataclass(frozen=True)
@@ -180,6 +196,8 @@ class QuestionDeps:
     # Used only when settings.specialist_agents is on (ADR-0063).
     summary_template: str = ""
     schedule_template: str = ""
+    # Used only when the orchestrator is on (ADR-0065).
+    planner_prompt: str = ""
 
 
 def _defang(text: str) -> str:
@@ -218,7 +236,15 @@ def _first_message(question: str, tier: Tier) -> str:
     )
 
 
-def build_question_graph(deps: QuestionDeps):
+def build_question_graph(
+    deps: QuestionDeps,
+    *,
+    part_prefix: str | None = None,
+    part_lock: "threading.Lock | None" = None,
+):
+    """The whole-question graph, or with `part_prefix` the graph for one orchestrator part: it
+    starts after the gate and context (they ran once for the whole question) and its route was
+    already chosen by the planner and checked by code (ADR-0065)."""
     settings = deps.settings
     registries = {
         route: deps.registry.only(name for name in names if name in deps.registry.names)
@@ -336,6 +362,18 @@ def build_question_graph(deps: QuestionDeps):
                 "evidence": gap.evidence(),
             }
         # Short-term memory was loaded by the endpoint into deps.recall; start a clean run.
+        return {
+            "messages": [],
+            "tool_names": [],
+            "sources": SourceBook(),
+            "attempts": 0,
+            "failed_checks": [],
+            "stop": None,
+            "budget": ToolBudget(settings.max_tool_calls),
+        }
+
+    def part_start(_state: QuestionState) -> dict[str, Any]:
+        # The budget, the start time, the tier and the gate come from the whole question.
         return {
             "messages": [],
             "tool_names": [],
@@ -507,19 +545,66 @@ def build_question_graph(deps: QuestionDeps):
     def after_paper_list(state: QuestionState) -> str:
         return END if state.get("outcome") == "answered" else "router"
 
-    def router(state: QuestionState) -> dict[str, Any]:
-        question, explicit_focus = resolve_reference(deps.profile, state["question"], deps.recall)
+    def planner(state: QuestionState) -> dict[str, Any]:
+        """Ask the planner. Two or three parts go to the `parts` node. A one-part plan keeps
+        today's path with the planner's route; an error or a plan code rejects keeps today's path
+        exactly, router included (ADR-0065)."""
+        question, _ = resolve_reference(deps.profile, state["question"], deps.recall)
         try:
-            decision = deps.llm.extract(
+            plan = deps.llm.extract(
                 model=settings.model_fast,
-                system=deps.router_prompt,
+                system=deps.planner_prompt,
                 user=_router_message(deps.profile, question, deps.recall),
-                schema=Route,
-                max_tokens=settings.router_max_tokens,
+                schema=Plan,
+                max_tokens=settings.planner_max_tokens,
             )
         except LLMError:
-            # Unsure goes to the medication agent, which has its own scope rule (prompt rule 6).
-            decision = Route(route="MEDICINE", rewritten_question=question)
+            return {}
+        cleaned = clean_plan(
+            plan,
+            profile=deps.profile,
+            question=question,
+            tier=state["tier"],
+            max_parts=settings.max_plan_parts,
+        )
+        if cleaned is None:
+            return {}
+        checks = [*state["failed_checks"], *(["PLAN_TRUNCATED"] if cleaned.truncated else [])]
+        if len(cleaned.parts) == 1:
+            return {"preset_route": cleaned.parts[0].route, "failed_checks": checks}
+        return {"route": "MULTI", "plan": cleaned.parts, "failed_checks": checks}
+
+    def after_load(state: QuestionState) -> str:
+        if (
+            not state.get("historical_gap")
+            and orchestrator_on(settings)
+            and state["tier"] != Tier.CARE_TEAM
+        ):
+            return "planner"
+        return after_context(state)
+
+    def after_planner(state: QuestionState) -> str:
+        return "parts" if state.get("route") == "MULTI" else after_context(state)
+
+    def router(state: QuestionState) -> dict[str, Any]:
+        question, explicit_focus = resolve_reference(deps.profile, state["question"], deps.recall)
+        decision: Route | None = None
+        if state.get("preset_route"):
+            # The planner chose and code checked the route (ADR-0065).
+            decision = Route(route=state["preset_route"], rewritten_question=question)
+            explicit_focus = explicit_focus or state.get("focus_medicine")
+        if decision is None:
+            try:
+                decision = deps.llm.extract(
+                    model=settings.model_fast,
+                    system=deps.router_prompt,
+                    user=_router_message(deps.profile, question, deps.recall),
+                    schema=Route,
+                    max_tokens=settings.router_max_tokens,
+                )
+            except LLMError:
+                # Unsure goes to the medication agent, which has its own scope rule (rule 6).
+                decision = Route(route="MEDICINE", rewritten_question=question)
 
         route = decision.route
         if route == "SUMMARY" and not settings.specialist_agents:
@@ -603,7 +688,13 @@ def build_question_graph(deps: QuestionDeps):
     def tools(state: QuestionState) -> dict[str, Any]:
         reply = state["last_reply"]
         names = list(state["tool_names"])
-        if len(names) + len(reply.tool_calls) > settings.max_tool_calls:
+        budget = state.get("budget")
+        over = (
+            not budget.take(len(reply.tool_calls))
+            if budget is not None
+            else len(names) + len(reply.tool_calls) > settings.max_tool_calls
+        )
+        if over:
             with trace_step("tool_limit") as record:
                 record.status = "fallback"
             return {"stop": "tool_limit"}
@@ -643,7 +734,7 @@ def build_question_graph(deps: QuestionDeps):
             retrieved=sources.texts,
             settings=settings,
             evidence=sources.evidence,
-            reader_name=preferred_reader_name(state["question"]),
+            reader_name=preferred_reader_name(state.get("original_question") or state["question"]),
         )
         if result.passed and tier != Tier.EMERGENCY:
             if deps.clock() - state["started"] > settings.agent_timeout_seconds:
@@ -790,13 +881,112 @@ def build_question_graph(deps: QuestionDeps):
             ],
         }
 
+    def run_part(state: QuestionState, number: int, part: PlanPart, lock: "threading.Lock"):
+        """One part through the same code paths and specialist loop as a whole question."""
+        graph = build_question_graph(deps, part_prefix=f"part{number}:", part_lock=lock)
+        try:
+            final = graph.invoke(
+                {
+                    "question": part.question,
+                    "original_question": state["question"],
+                    "preset_route": part.route,
+                    "focus_medicine": part.focus_medicine,
+                    "started": state["started"],
+                    "gate": state["gate"],
+                    "tier": state["tier"],
+                    "budget": state["budget"],
+                },
+                {"recursion_limit": RECURSION_LIMIT},
+            )
+        except Exception as error:  # noqa: BLE001  (one failed part must not hide the others)
+            logger.error("question part failed: %s at %s", type(error).__name__, _where(error))
+            failed = PartResult(
+                route=part.route,
+                outcome="fallback",
+                reply=fallback_reply(deps.profile, state["tier"]),
+                cited=[],
+                evidence=[],
+                failed_checks=[],
+                tool_names=[],
+                focus_medicine=None,
+            )
+            return failed, SourceBook()
+        route = final.get("route") or part.route
+        result = PartResult(
+            route=route,
+            outcome=final["outcome"],
+            reply=final["reply"],
+            cited=final.get("cited", []),
+            evidence=final.get("evidence", []),
+            failed_checks=final.get("failed_checks", []),
+            tool_names=final.get("tool_names", []),
+            focus_medicine=final.get("focus_medicine"),
+            model_written=route not in CODE_WRITTEN_ROUTES,
+        )
+        return result, final.get("sources") or SourceBook()
+
+    def parts(state: QuestionState) -> dict[str, Any]:
+        """Run the planner's parts at the same time, then let code join their checked answers.
+
+        Model calls overlap; every other step holds one lock, because the parts share the
+        request's database session (ADR-0065)."""
+        lock = threading.Lock()
+        planned = state["plan"]
+        with ThreadPoolExecutor(max_workers=len(planned)) as pool:
+            futures = [
+                # Each part gets its own copy of the request context, so its trace steps and
+                # model usage still belong to this request.
+                pool.submit(contextvars.copy_context().run, run_part, state, number, part, lock)
+                for number, part in enumerate(planned, 1)
+            ]
+            done = [future.result() for future in futures]
+        merged = merge_parts(
+            [result for result, _ in done],
+            profile=deps.profile,
+            tier=state["tier"],
+            max_words=settings.max_answer_words,
+        )
+        sources = SourceBook()
+        for _, book in done:
+            sources.texts.update(book.texts)
+            sources.meta.update(book.meta)
+            sources.evidence.extend(book.evidence)
+        return {
+            "outcome": merged.outcome,
+            "route": "MULTI:" + "+".join(result.route for result, _ in done),
+            "reply": merged.reply,
+            "followups": choose_followups(
+                state["question"], tier=state["tier"], focus_medicine=merged.focus_medicine
+            )
+            if merged.outcome == "answered"
+            else [],
+            "cited": merged.cited,
+            "evidence": merged.evidence,
+            "sources": sources,
+            "failed_checks": [*state["failed_checks"], *merged.failed_checks],
+            "tool_names": merged.tool_names,
+            "focus_medicine": merged.focus_medicine,
+        }
+
+    def locked(node: Callable[[QuestionState], dict[str, Any]]):
+        def run(state: QuestionState) -> dict[str, Any]:
+            with part_lock:
+                return node(state)
+
+        return run
+
     graph = StateGraph(QuestionState)
-    for name, node in (
+    whole_only = (
         ("safety_gate", safety_gate),
         ("emergency", emergency),
         ("document_changes", document_changes),
         ("paper_term", paper_term),
         ("load_context", load_context),
+        ("planner", planner),
+        ("parts", parts),
+    )
+    for name, node in (
+        *(whole_only if part_prefix is None else (("part_start", part_start),)),
         ("paper_list", paper_list),
         ("label_purpose", label_purpose),
         ("clarify_reference", clarify_reference),
@@ -810,31 +1000,51 @@ def build_question_graph(deps: QuestionDeps):
         ("fallback", fallback),
         ("finalize", finalize),
     ):
-        graph.add_node(name, traced_node(name, node))
+        if part_lock is not None and name not in MODEL_NODES:
+            node = locked(node)
+        graph.add_node(name, traced_node(name, node, prefix=part_prefix or ""))
 
-    graph.add_edge(START, "safety_gate")
+    if part_prefix is None:
+        graph.add_edge(START, "safety_gate")
+        graph.add_conditional_edges(
+            "safety_gate",
+            after_gate,
+            {
+                "emergency": "emergency",
+                "document_changes": "document_changes",
+                "paper_term": "paper_term",
+                "load_context": "load_context",
+            },
+        )
+        graph.add_edge("emergency", END)
+        graph.add_edge("document_changes", END)
+        graph.add_edge("paper_term", END)
+        graph.add_edge("parts", END)
+        graph.add_conditional_edges(
+            "planner",
+            after_planner,
+            {
+                "parts": "parts",
+                "paper_list": "paper_list",
+                "label_purpose": "label_purpose",
+                "clarify_reference": "clarify_reference",
+                "router": "router",
+            },
+        )
+        start, choose = "load_context", after_load
+    else:
+        graph.add_edge(START, "part_start")
+        start, choose = "part_start", after_context
     graph.add_conditional_edges(
-        "safety_gate",
-        after_gate,
-        {
-            "emergency": "emergency",
-            "document_changes": "document_changes",
-            "paper_term": "paper_term",
-            "load_context": "load_context",
-        },
-    )
-    graph.add_edge("emergency", END)
-    graph.add_edge("document_changes", END)
-    graph.add_edge("paper_term", END)
-    graph.add_conditional_edges(
-        "load_context",
-        after_context,
+        start,
+        choose,
         {
             END: END,
             "paper_list": "paper_list",
             "label_purpose": "label_purpose",
             "clarify_reference": "clarify_reference",
             "router": "router",
+            **({"planner": "planner"} if part_prefix is None else {}),
         },
     )
     graph.add_edge("clarify_reference", END)

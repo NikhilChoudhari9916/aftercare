@@ -6,6 +6,7 @@ split, unknown medicines are dropped, and a plan that loses a medicine or a "wha
 question is thrown away, so a rewording can never switch a check off.
 """
 
+import threading
 from dataclasses import dataclass
 from typing import Literal
 
@@ -95,3 +96,19 @@ def clean_plan(
     if not set(named_medicines(profile, question)) <= set(named_medicines(profile, asked)):
         return None
     return CleanPlan(parts=parts, truncated=truncated)
+
+
+class ToolBudget:
+    """The question's tool calls, shared by every part (CLAUDE.md section 4: at most 6)."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._used = 0
+        self._lock = threading.Lock()
+
+    def take(self, n: int) -> bool:
+        with self._lock:
+            if self._used + n > self._limit:
+                return False
+            self._used += n
+            return True
