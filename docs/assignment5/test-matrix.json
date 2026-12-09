@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r19",
+  "baseline_id": "assignment5-bm25-r20",
   "execution_status": "planned",
   "benchmark_path": "tests/eval/eval_cases.json",
   "repetitions": 3,

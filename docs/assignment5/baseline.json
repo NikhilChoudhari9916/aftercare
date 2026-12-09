@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r19",
+  "baseline_id": "assignment5-bm25-r20",
   "source": {
-    "commit": "84754725ecfb0b9b1e6c1f6b428ac5ee94261002",
-    "branch_at_capture": "vinayarekha",
+    "commit": "d0d421377dea5efc90adb971371dc78621b3094f",
+    "branch_at_capture": "feat/request-traces",
     "paths": [
       "app",
       "ui",
@@ -21,29 +21,9 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 188,
-    "sha256": "78daa023a02314de7f3b1e223c15019f490ed51ed629228437de2d71de3d8aaa",
-    "working_tree_changes": [
-      "M app/agents/question_graph.py",
-      " M app/auth/routes.py",
-      " M app/documents/changes.py",
-      " M app/qa/medicine_answers.py",
-      " M app/summary/routes.py",
-      " M app/summary/summary.py",
-      " M ui/api_client.py",
-      " M ui/components/shell.py",
-      " M ui/content.py",
-      " M ui/main.py",
-      " M ui/pages/confirm.py",
-      " M ui/pages/recommendations.py",
-      " M ui/pages/summary.py",
-      " M ui/pages/upload.py",
-      " M ui/theme.py",
-      "?? app/qa/abbreviation_answers.py",
-      "?? app/summary/paper_purposes.py",
-      "?? data/abbreviation_key.json",
-      "?? data/synthetic/patient_discharge_sample.pdf"
-    ]
+    "file_count": 190,
+    "sha256": "dafc0b1545e43467967e49c1c37f68c87e99625d4eabd0f5d00fa9be76d974a5",
+    "working_tree_changes": []
   },
   "python_major_minor": [
     "3",
@@ -184,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Paper 4 feedback, controlled reference definitions, bounded edit comparison and reviewed Summary corrections; 2286 offline tests passed.",
+    "current_revision": "Request IDs and request-level traces (ADR-0064, PR 1); evaluated behaviour unchanged since revision 19.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -222,6 +202,6 @@
     "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
     "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v18.json",
-  "change_note": "I shortened edit notices without removing original/extracted/edited distinctions or the clinical review block, added controlled document-occurrence abbreviation explanations, and clarified missing medicine details. Prompts, model settings, emergency rules and clinical answer validators are unchanged. The fresh Summary follow-up preserves the original urgent destination and avoids repeating identical timing words."
+  "previous_baseline": "docs/assignment5/baseline-v19.json",
+  "change_note": "I added request IDs and per-request step traces (RequestTrace and TraceStep, no patient text; ADR-0064). Prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged; only recording was added."
 }
