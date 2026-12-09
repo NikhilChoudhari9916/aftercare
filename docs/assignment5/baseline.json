@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r22",
+  "baseline_id": "assignment5-bm25-r23",
   "source": {
-    "commit": "2143592f743062338b2407ac8ca9dc2da836a783",
-    "branch_at_capture": "feat/ask-limit",
+    "commit": "c4b6a7d829090085a75264486d0f4409ebfd8e0e",
+    "branch_at_capture": "feat/reliability-report",
     "paths": [
       "app",
       "ui",
@@ -21,8 +21,8 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 192,
-    "sha256": "e0319ed160575639567894817eb3f078b9dbf4876ad2d729d218a8fda61e7332",
+    "file_count": 193,
+    "sha256": "3f3696ff21382503ec7df5a9d259fc49cb14145fa12fe0dd728dfb304292a45c",
     "working_tree_changes": []
   },
   "python_major_minor": [
@@ -164,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Ask limit with a care-team-led busy reply (ADR-0064, PR 3); evaluated behaviour below the limit unchanged since revision 19.",
+    "current_revision": "Trace report, demo Ask model and load test (ADR-0064, PR 4); evaluated behaviour below the Ask limit unchanged since revision 19.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -202,6 +202,6 @@
     "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
     "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v21.json",
-  "change_note": "I added a limit on simultaneous questions (MAX_CONCURRENT_QUESTIONS, 8). Over the limit a question gets HTTP 503 before any model call; the keyword emergency rules still run first, and the busy reply leads with the care team line (Tier 2, ADR-0064). Below the limit, prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged."
+  "previous_baseline": "docs/assignment5/baseline-v22.json",
+  "change_note": "I added a read-only trace report command (app/trace_report.py), a scripted demo Ask model and a load-test script, and the Assignment 6 reliability report (ADR-0064). Prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged."
 }
