@@ -2,7 +2,7 @@
   "schema_version": 1,
   "baseline_id": "assignment5-bm25-r22",
   "source": {
-    "commit": "4a287c7a684d32fc7265c97ef367ba85ca0b5d3d",
+    "commit": "2143592f743062338b2407ac8ca9dc2da836a783",
     "branch_at_capture": "feat/ask-limit",
     "paths": [
       "app",
@@ -22,7 +22,7 @@
       "pyproject.toml"
     ],
     "file_count": 192,
-    "sha256": "cc5ae137c068fbbcdbac986c841c97b6880c01cafbd246cc9197c74109f93301",
+    "sha256": "e0319ed160575639567894817eb3f078b9dbf4876ad2d729d218a8fda61e7332",
     "working_tree_changes": []
   },
   "python_major_minor": [
