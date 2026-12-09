@@ -22,6 +22,10 @@ from app.config import get_settings
 from app.llm import LLMError, LLMUnavailable
 from app.models import RequestTrace, TraceStep
 
+# The same lock as the model-usage rows: requests finishing on several threads at once must write
+# one at a time, or SQLite refuses one and that trace is lost.
+from app.usage import _WRITE_LOCK as BOOKKEEPING_WRITE_LOCK  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
 ErrorCategory = Literal[
@@ -172,7 +176,7 @@ def flush(
             )
             for seq, record in buffer.take_steps()
         )
-        with Session(engine) as db:
+        with BOOKKEEPING_WRITE_LOCK, Session(engine) as db:
             db.add_all(rows)
             db.commit()
     except Exception as error:  # noqa: BLE001  (a trace must never fail the request)
