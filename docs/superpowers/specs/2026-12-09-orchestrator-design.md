@@ -109,8 +109,11 @@ right specialist. Every sentence the patient sees must still pass the same check
 4b. **Code paths per part (my call).** Before a part goes to an agent, it goes through the same
    code-written paths a whole question would: the FDA/papers purpose reply (ADR-0048) and the list
    reply (ADR-0061). So "What is furosemide for, and when is my follow-up?" gives the same purpose
-   reply as asking the first half alone. Paths that only make sense for a whole question (emergency,
-   document changes, clarify reference) stay before the planner.
+   reply as asking the first half alone. The asking-which-medicine reply (clarify reference) also
+   runs per part. Only the safety gate's own replies (emergency, document changes, abbreviation
+   key) and the history-gap reply stay before the planner. So the planner runs right after the
+   context step: two or three parts go to the parts runner; a one-part plan, a planner error or a
+   rejected plan carries on along today's exact path (revised while building, PR 2).
 5. **Running parts.** A one-part plan continues through the existing graph nodes exactly as now.
    A plan with 2–3 parts goes to a new `parts` node that runs one sub-graph per part (the existing
    agent → tools → validators → retry/fallback/finalize nodes, built once and invoked per part) in a

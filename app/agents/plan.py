@@ -6,6 +6,8 @@ split, unknown medicines are dropped, and a plan that loses a medicine or a "wha
 question is thrown away, so a rewording can never switch a check off.
 """
 
+import logging
+import threading
 from dataclasses import dataclass
 from typing import Literal
 
@@ -14,8 +16,11 @@ from pydantic import BaseModel, Field
 from app.config import Settings
 from app.qa.excerpts import PURPOSE
 from app.qa.references import named_medicines
+from app.qa.text import tokens
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
+
+logger = logging.getLogger(__name__)
 
 
 class PlanPart(BaseModel):
@@ -39,6 +44,14 @@ class CleanPlan:
 def orchestrator_on(settings: Settings) -> bool:
     """The orchestrator runs only with the specialist agents it hands parts to (ADR-0063)."""
     return settings.orchestrator and settings.specialist_agents
+
+
+def warn_if_orchestrator_cannot_run(settings: Settings) -> None:
+    """Say at startup when ORCHESTRATOR is on but has no specialists to hand parts to."""
+    if settings.orchestrator and not settings.specialist_agents:
+        logger.warning(
+            "ORCHESTRATOR is on but SPECIALIST_AGENTS is off, so the orchestrator will not run"
+        )
 
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
@@ -73,6 +86,18 @@ def clean_plan(
         # A symptom always gets the one care-team answer, in the patient's own words.
         return CleanPlan(parts=[PlanPart(route="MEDICINE", question=question)], truncated=False)
 
+    # The parts, before any are cut, must still ask everything the patient asked: no meaningful
+    # word of the question may be missing from all of them (medicine names are checked below).
+    every_part = " ".join(p.question for p in plan.parts)
+    medicine_words = {
+        word
+        for medicine in profile.medicines
+        for name in (medicine.name_as_written, *medicine.other_names)
+        for word in tokens(name)
+    }
+    if set(tokens(question)) - set(tokens(every_part)) - medicine_words:
+        return None
+
     truncated = len(plan.parts) > max_parts
     parts = [
         p.model_copy(update={"focus_medicine": known_medicine(profile, p.focus_medicine)})
@@ -92,6 +117,25 @@ def clean_plan(
                 for p in parts
             ):
                 return None
-    if not set(named_medicines(profile, question)) <= set(named_medicines(profile, asked)):
+    named = set(named_medicines(profile, question))
+    if named != set(named_medicines(profile, asked)):
+        # A lost medicine leaves part of the question unanswered; an added one is the planner's
+        # guess, which would skip the "which medicine do you mean?" question (CLAUDE.md).
         return None
     return CleanPlan(parts=parts, truncated=truncated)
+
+
+class ToolBudget:
+    """The question's tool calls, shared by every part (CLAUDE.md section 4: at most 6)."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._used = 0
+        self._lock = threading.Lock()
+
+    def take(self, n: int) -> bool:
+        with self._lock:
+            if self._used + n > self._limit:
+                return False
+            self._used += n
+            return True

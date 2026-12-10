@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r24",
+  "baseline_id": "assignment5-bm25-r25",
   "source": {
-    "commit": "f9c6c372afc39ffb6258b06eb844167591911336",
-    "branch_at_capture": "feat/orchestrator-plan-merge",
+    "commit": "c0572610ee462a26afc311892ecbc605bfdc8377",
+    "branch_at_capture": "feat/orchestrator-planner",
     "paths": [
       "app",
       "ui",
@@ -21,8 +21,8 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 196,
-    "sha256": "a46ca6be893a506acae6588aafa3b8cad614155133d80fcfbc1bbece4f26e40d",
+    "file_count": 197,
+    "sha256": "90f1990ffd7619d965524585349c9ce77805f72e3b2b1d23d2046a11ab988ea5",
     "working_tree_changes": []
   },
   "python_major_minor": [
@@ -164,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Orchestrator plan and merge code, not wired (ADR-0065, PR 1); evaluated behaviour unchanged since revision 19.",
+    "current_revision": "Orchestrator planner and parts behind an off switch (ADR-0065, PR 2); evaluated behaviour unchanged since revision 19.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -202,6 +202,6 @@
     "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
     "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v23.json",
-  "change_note": "I added the orchestrator's plan checks (app/agents/plan.py) and the code that joins part answers (app/agents/merge.py), moved the fixed reply texts to app/agents/replies.py, and added ORCHESTRATOR settings, off by default (ADR-0065, Proposed). Nothing is wired into Ask yet: prompts, model settings, emergency rules, answer validators and every Ask decision are unchanged."
+  "previous_baseline": "docs/assignment5/baseline-v24.json",
+  "change_note": "I added the orchestrator's planner node and the parts runner to the question graph (ADR-0065, Proposed), behind ORCHESTRATOR, which is off by default and also needs SPECIALIST_AGENTS. Off, the graph takes exactly the same path as before; one new shared tool-call counter replaces the old per-question count with the same limit of 6. Prompts, model settings, emergency rules and answer validators are unchanged."
 }

@@ -24,13 +24,21 @@ def load_answer_prompt(version: str, agent: str = "answer") -> str:
 
 
 def specialist_templates(settings: Settings) -> dict[str, str]:
-    """The summary and schedule agents' prompts, loaded only when those agents are on."""
+    """The summary and schedule agents' prompts, loaded only when those agents are on, and the
+    orchestrator's planner prompt when it can run too (ADR-0063, ADR-0065)."""
     if not settings.specialist_agents:
         return {}
-    return {
+    templates = {
         "summary_template": load_answer_prompt(settings.summary_prompt_version, "summary"),
         "schedule_template": load_answer_prompt(settings.schedule_prompt_version, "schedule"),
     }
+    if settings.orchestrator:
+        if not _VERSION.fullmatch(settings.planner_prompt_version):
+            raise ValueError("A prompt version looks like v7")
+        templates["planner_prompt"] = (
+            PROMPTS_DIR / f"planner_system_prompt_{settings.planner_prompt_version}.txt"
+        ).read_text(encoding="utf-8")
+    return templates
 
 
 def fill_prompt(
