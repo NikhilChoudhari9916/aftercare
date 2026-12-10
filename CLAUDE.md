@@ -48,7 +48,9 @@ D ID or synthesized profile passage is not proof. FDA, RxNorm, MedlinePlus, gene
 and conversation answers are not evidence. Memory may identify a medicine reference only.
 Confirmation edits/removals retain separate before/after history and visible original-page,
 originally-extracted and user-edited comparisons. Disputed values are withheld from clinical
-instructions; Ask and calendar export stop for review. Missing historical metadata is disclosed,
+instructions; calendar export stops for review. Ask keeps answering without the edited item
+(left out of the profile and search) and adds a fixed note (ADR-0066); only a profile whose edit
+history is missing still stops Ask. Missing historical metadata is disclosed,
 never invented. Fixed emergency handling still runs first. Answer prompt v11 is unchanged; its full
 live benchmark remains pending under the user's maximum $2 spending limit. Every model call is
 counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage` table;

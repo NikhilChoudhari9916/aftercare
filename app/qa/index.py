@@ -1,5 +1,6 @@
 from sqlmodel import Session, delete, select
 
+from app.documents.changes import edited_item_markers, mentions_any
 from app.models import Chunk, ChunkSource, DocumentPage, ProfileItem, ProfileVersion, RetrievalState
 from app.qa.chunker import chunk_pages
 from app.summary.profile import load_confirmed_profile
@@ -39,9 +40,14 @@ def index_patient(db: Session, patient_id: str) -> int:
     ).first()
     if unconfirmed is not None:
         state.include_document_text = False
-    chunks = (
-        chunk_pages(pages) if state.include_document_text and not profile.review_notices else []
-    )
+    edited = bool(profile.review_notices) and not profile.review_blocks_answers
+    if unconfirmed is None and (state.include_document_text or edited):
+        # With a recorded edit the original papers stay searchable, minus every passage that
+        # names an edited or removed item (ADR-0066). The stored flag keeps its old meaning.
+        markers = edited_item_markers(db, version) if edited else []
+        chunks = [c for c in chunk_pages(pages) if not mentions_any(c.text, markers)]
+    else:
+        chunks = []
     db.exec(delete(Chunk).where(Chunk.patient_id == patient_id))
     for number, raw in enumerate(chunks, start=1):
         db.add(

@@ -9,6 +9,7 @@ from app.agents.question_graph import Route
 from app.auth.dependencies import DbSession
 from app.auth.session import COOKIE_NAME, hash_token
 from app.config import get_settings
+from app.documents.changes import EDITED_ITEMS_NOTE
 from app.llm import LLMResponse, ToolCall
 from app.memory.session import get_session_memory
 from app.models import Chunk, PatientAccess, QALog, Role, User
@@ -539,24 +540,27 @@ def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instructio
         json=decide_all(extraction, **{item["id"]: {"data": edited}}),
     )
     assert confirmed.status_code == 200
+    # Ask goes on (ADR-0066). The model even tries to state the edited dose: it must not pass.
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
-    calls_before = len(llm.calls)
+    llm.queue_extraction(
+        Route(route="MEDICINE", rewritten_question="What dose of metoprolol is listed?")
+    )
+    llm.queue_reply(tool_call("metoprolol"))
+    llm.queue_reply(reply("Your discharge papers say metoprolol is 37 mg. [D1]"))
+    llm.queue_reply(reply("Your discharge papers say metoprolol is 37 mg. [D1]"))
     body = ask(client, patient_id, "What dose of metoprolol is listed?").json()
 
-    assert body["outcome"] == "conflict"
-    assert "Original document (page 1):" in body["answer"]
-    assert 'Originally extracted dose (check against the document): "25 mg"' in body["answer"]
-    assert 'Your edited dose: "37 mg" (user-entered, not document evidence)' in body["answer"]
-    assert "Please check your documents or call your healthcare provider." in body["answer"]
-    assert body["citations"] == []  # the edit is never a paper citation
-    assert all(c["kind"] == "complete" and not c["tools"] for c in llm.calls[calls_before:])
+    assert body["outcome"] != "conflict"
+    assert body["answer"].endswith(EDITED_ITEMS_NOTE)
+    shown = body["answer"] + str(body["evidence"]) + str(body["citations"])
+    assert "37 mg" not in shown  # the edit is never released as a document instruction
+    assert "25 mg" not in shown  # nor the disputed original value
     result = default_registry().run(
         "get_confirmed_medicines", {}, ToolContext(db=db, patient_id=patient_id)
     )
     assert "37 mg" not in str(result)
     row = db.exec(select(QALog).where(QALog.patient_id == patient_id)).one()
-    assert row.attempts == 0 and row.tool_calls == 0
     assert "37 mg" not in str(row.model_dump()) and "25 mg" not in str(row.model_dump())
     session_key = hash_token(client.cookies.get(COOKIE_NAME))
     assert get_session_memory().recall(session_key, patient_id).turns == ()
