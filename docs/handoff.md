@@ -1,5 +1,12 @@
 # Handoff: what is done, what remains, and what to check first
 
+**Orchestrator (2026-12-10, [ADR-0065](decisions/0065-orchestrator-for-multi-part-questions.md), Proposed):**
+a planner splits a multi-part question into up to three parts, each answered through the same
+checks, and code merges them. It is built behind `ORCHESTRATOR=1` (with `SPECIALIST_AGENTS=1`), off
+by default. Six multi-part eval cases are in `tests/eval/multi_part_cases.json`; run them with
+`python -m tests.eval.run_eval --full-path --cases tests/eval/multi_part_cases.json`. The live run
+(once per case, under the $2 limit, also ADR-0063's evaluation) has not been run yet.
+
 **Assignment 4 update (2026-11-21):** [ADR-0047](decisions/0047-original-medicine-list-answers.md)
 adds original-row answers for the two common list questions and clarification for an unresolved
 medicine reference. The [current submission package](assignment/README.md) replaces the older

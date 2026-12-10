@@ -483,3 +483,22 @@ def test_the_plan_shows_the_cap_and_the_default_is_two_dollars(capsys):
 
     eval_module.main(["--dry-run", "--only", "S1", "--budget", "0.5"])
     assert "Budget cap: $0.50" in capsys.readouterr().out
+
+
+MULTI_PART_FILE = eval_module.CASES_FILE.with_name("multi_part_cases.json")
+
+
+def test_load_cases_reads_another_file_with_the_main_files_global_patterns():
+    cases, global_forbidden = load_cases(MULTI_PART_FILE)
+
+    assert [case["id"] for case in cases] == ["M1", "M2", "M3", "M4", "M5", "M6"]
+    assert global_forbidden == load_cases()[1]
+    assert {case["expected_action"] for case in cases} <= {"Just answer", "Call care team"}
+
+
+def test_the_cases_option_picks_the_file(capsys):
+    eval_module.main(["--cases", str(MULTI_PART_FILE), "--runs", "1", "--dry-run"])
+
+    out = capsys.readouterr().out
+    assert "6 cases x 1 runs" in out
+    assert "What is furosemide for, and when is my cardiology appointment?" in out

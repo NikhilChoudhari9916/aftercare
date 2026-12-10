@@ -179,7 +179,8 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
 
 - **Both workflows run on LangGraph** (`StateGraph`, ADR-0035). Nodes are plain functions; the safety gate and validators are graph nodes the agents cannot call or skip. Tools are described MCP-style (name, description, JSON schema, structured result) in one registry in `app/tools/`. `app/llm.py` stays the only module that imports the Anthropic SDK (no `langchain-anthropic`).
 - The question graph is: `safety_gate` (Tier 1 goes straight to the fixed 911 text) → `load_context` → `router` → specialist ReAct loop → `validators` (fail once: retry with the reason; fail twice: safe fallback) → `finalize`. The assignment slice (ADR-0036) uses BM25 retrieval and short-term session memory only.
-- **Summary and schedule agents (ADR-0063, Proposed):** built behind `SPECIALIST_AGENTS`, which is **off** until their prompts (router v2, summary v1, schedule v1) have had the live eval. Off, only the medication agent runs, as in ADR-0044. On, router v2's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line. There is no orchestrator yet.
+- **Summary and schedule agents (ADR-0063, Proposed):** built behind `SPECIALIST_AGENTS`, which is **off** until their prompts (router v2, summary v1, schedule v1) have had the live eval. Off, only the medication agent runs, as in ADR-0044. On, router v2's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line.
+- **Orchestrator (ADR-0065, Proposed):** built behind `ORCHESTRATOR`, **off**, and active only with `SPECIALIST_AGENTS` on. A planner (fast model, `prompts/planner_system_prompt_v1.txt`) runs after the gate and context step and splits a message into 1–3 parts; code checks the plan (no medicine added or lost, no part of the question dropped, Tier 2 and Tier 1 never split) or falls back to the router. Each part runs at the same time through the same code paths, agent, validators and fallback, sharing the question's tool, time and model-deadline limits; code merges them (care-team line once and first, 911 in any part makes the whole reply the 911 text). Its live eval has not run.
 - Sub-agents return a Pydantic-validated `{answer, citations, needs_care_team}`. If any sub-agent sets `needs_care_team`, the merged reply must lead with the care team line.
 - Guardrails:
   - at most 6 tool calls per question,
@@ -208,7 +209,7 @@ Implementation:
 - Every cited ID was actually retrieved, and every fact sentence has a citation.
 - Doses, times, and medicine names in the answer match the confirmed profile.
 - No dose-change advice and no diagnosis, checked with patterns plus an optional LLM check.
-- Visible answer under about 40 words, at about a 6th-grade reading level (textstat).
+- Visible answer under about 40 words, at about a 6th-grade reading level (textstat). A merged multi-part reply (ADR-0065) may have up to about 40 model-written words per part (about 120 for three); each part is still checked on its own.
 - Tier 2 answers include the care team contact.
 - On failure: regenerate once with the reason given. On a second failure: the safe fallback ("I can't answer that safely. Please call your pharmacist at …").
 

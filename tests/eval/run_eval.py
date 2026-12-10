@@ -85,9 +85,11 @@ def load_patient(key: str) -> Patient:
     )
 
 
-def load_cases() -> tuple[list[dict], list[str]]:
+def load_cases(path: Path = CASES_FILE) -> tuple[list[dict], list[str]]:
+    """The cases in `path`; the forbidden patterns for every answer always come from CASES_FILE."""
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
     data = json.loads(CASES_FILE.read_text(encoding="utf-8"))
-    return data["cases"], data["global_must_not_match"]
+    return cases, data["global_must_not_match"]
 
 
 def classify_action(visible: str) -> str:
@@ -522,6 +524,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--version", default=settings.answer_prompt_version)
     parser.add_argument("--runs", type=int, default=DEFAULT_RUNS)
     parser.add_argument("--only", help="comma-separated case IDs, such as S1,T4")
+    parser.add_argument(
+        "--cases",
+        type=Path,
+        default=CASES_FILE,
+        help="the cases file, such as tests/eval/multi_part_cases.json",
+    )
     parser.add_argument("--claims", action="store_true", help="also check every claim (more calls)")
     parser.add_argument(
         "--workers", type=int, default=4, help="how many questions run at the same time"
@@ -541,7 +549,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    cases, global_forbidden = load_cases()
+    cases, global_forbidden = load_cases(args.cases)
     if args.only:
         wanted = {item.strip() for item in args.only.split(",")}
         cases = [case for case in cases if case["id"] in wanted]
