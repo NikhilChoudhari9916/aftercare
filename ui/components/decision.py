@@ -20,14 +20,14 @@ class Decision:
                     keep_label, icon="check", color=None, on_click=lambda: self.set_value(KEEP)
                 )
                 .props("unelevated no-caps")
-                .classes("ac-choice")
+                .classes("ac-choice ac-choice-keep")
             )
             self._remove = (
                 ui.button(
                     "Remove", icon="close", color=None, on_click=lambda: self.set_value(REMOVE)
                 )
                 .props("unelevated no-caps")
-                .classes("ac-choice")
+                .classes("ac-choice ac-choice-remove")
             )
         self._refresh()
 
