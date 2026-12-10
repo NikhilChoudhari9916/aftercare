@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r25",
+  "baseline_id": "assignment5-bm25-r26",
   "source": {
-    "commit": "c0572610ee462a26afc311892ecbc605bfdc8377",
-    "branch_at_capture": "feat/orchestrator-planner",
+    "commit": "338dc9df18e02413a16ea1bdac058976b833c393",
+    "branch_at_capture": "docs/orchestrator-adr-eval",
     "paths": [
       "app",
       "ui",
@@ -21,8 +21,8 @@
       "requirements-embeddings.txt",
       "pyproject.toml"
     ],
-    "file_count": 197,
-    "sha256": "90f1990ffd7619d965524585349c9ce77805f72e3b2b1d23d2046a11ab988ea5",
+    "file_count": 198,
+    "sha256": "90d8314b7c03eff521464535ee4185bace7f312f1c39f09214d969d7dcc2f714",
     "working_tree_changes": []
   },
   "python_major_minor": [
@@ -164,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Orchestrator planner and parts behind an off switch (ADR-0065, PR 2); evaluated behaviour unchanged since revision 19.",
+    "current_revision": "Multi-part eval cases and runner option for the orchestrator (ADR-0065, PR 3); evaluated behaviour unchanged since revision 19.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -202,6 +202,6 @@
     "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
     "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v24.json",
-  "change_note": "I added the orchestrator's planner node and the parts runner to the question graph (ADR-0065, Proposed), behind ORCHESTRATOR, which is off by default and also needs SPECIALIST_AGENTS. Off, the graph takes exactly the same path as before; one new shared tool-call counter replaces the old per-question count with the same limit of 6. Prompts, model settings, emergency rules and answer validators are unchanged."
+  "previous_baseline": "docs/assignment5/baseline-v25.json",
+  "change_note": "Eval runner --cases option and six multi-part cases in their own file (ADR-0065, PR 3); the 38-case list is unchanged."
 }
