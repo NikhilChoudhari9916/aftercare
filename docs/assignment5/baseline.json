@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "baseline_id": "assignment5-bm25-r28",
+  "baseline_id": "assignment5-bm25-r29",
   "source": {
-    "commit": "5ce456637da47c618fa6e7236ffcd7899f0a7e12",
-    "branch_at_capture": "feat/ask-answers-with-edits",
+    "commit": "bc980d7f0ed97220a78d33339950c31c5fd4ce75",
+    "branch_at_capture": "feat/confirm-screen-cards",
     "paths": [
       "app",
       "ui",
@@ -22,7 +22,7 @@
       "pyproject.toml"
     ],
     "file_count": 198,
-    "sha256": "77f484b64847b23294361baba429cc8ce4209ac84e8adaa180f059a803c4d069",
+    "sha256": "536a884520d1e170597b67d7ce390bb9b25270e63162a0511fce790d3115b109",
     "working_tree_changes": []
   },
   "python_major_minor": [
@@ -164,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Ask keeps answering after a recorded edit, without the edited item (ADR-0066); not live-evaluated, and the 38 eval cases have no edited profiles.",
+    "current_revision": "Confirm screen cards and guidance (UI only), on top of ADR-0066; not live-evaluated.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -202,6 +202,6 @@
     "status": "2286 offline tests passed; lint, formatting, baseline, matrix and whitespace passed. Final live and browser results, remaining mismatches and scope are recorded separately.",
     "report": "docs/assignment5/final-review.md"
   },
-  "previous_baseline": "docs/assignment5/baseline-v27.json",
-  "change_note": "A recorded confirmation edit no longer stops Ask: the edited item is left out of the profile and search, and a fixed note follows each non-emergency answer (ADR-0066). Prompts, model settings, emergency rules and answer validators are unchanged."
+  "previous_baseline": "docs/assignment5/baseline-v28.json",
+  "change_note": "The Confirm screen shows simpler cards, clearer guidance and checked fix boxes (UI only). Backend, prompts, model settings, emergency rules and answer validators are unchanged."
 }
