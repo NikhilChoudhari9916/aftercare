@@ -33,6 +33,9 @@ PEACH = "#FFEDE0"
 DANGER = "#B42318"
 DANGER_SOFT = "#FFE1DC"
 DANGER_INK = "#7A1F12"
+NOTE_SOFT = "#FFF4DB"  # a gentle "please note" box on a sheet
+NOTE_EDGE = "#D9A441"  # its left edge, decoration only
+ROW_TINT = "#F4F8F6"  # every other row of a list on a sheet
 
 FONT_STACK = (
     '"Inter", system-ui, -apple-system, "Segoe UI Variable", "Segoe UI", Roboto, '
@@ -77,6 +80,14 @@ TEXT_PAIRS = {
     "fact value on a soft tile": (INK, PRIMARY_SOFT),
     "selected keep button": (WHITE, PRIMARY),
     "selected remove button": (WHITE, DANGER),
+    "emergency strip text": (WHITE, DANGER),
+    "button on the emergency strip": (DANGER, WHITE),
+    "suggestion chip on a sheet": (PRIMARY_DARK, SURFACE),
+    "your question bubble": (WHITE, PRIMARY),
+    "note box on a sheet": (INK, NOTE_SOFT),
+    "tinted list row": (INK, ROW_TINT),
+    "citation tag on a tinted row": ("#0A4F41", "#E0F2EC"),
+    "suggestion chip on the dark backdrop": (WHITE, NIGHT),
     **{f"{name.lower()} chip": (fg, bg) for name, (bg, fg) in CHIP_COLORS.items()},
 }
 
@@ -87,6 +98,7 @@ ROOT = f"""
   --primary: {PRIMARY}; --primary-dark: {PRIMARY_DARK}; --primary-soft: {PRIMARY_SOFT};
   --coral: {CORAL}; --coral-ink: {CORAL_INK}; --peach: {PEACH};
   --danger: {DANGER}; --danger-soft: {DANGER_SOFT}; --danger-ink: {DANGER_INK};
+  --note-soft: {NOTE_SOFT}; --note-edge: {NOTE_EDGE}; --row-tint: {ROW_TINT};
   --font: {FONT_STACK};
 }}
 """
@@ -261,6 +273,42 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
 .ac-card .q-btn.ac-btn-soft { background: var(--primary-soft); color: var(--primary-dark); border-color: transparent; }
 .ac-card .q-btn.ac-btn-ghost { color: var(--ink); border-color: var(--line); }
 .q-btn.ac-btn.disabled, .q-btn.ac-btn[disabled] { opacity: 0.45; box-shadow: none; }
+/* Ask page. The 911 strip is red so it never looks like an answer card. */
+.ac-emergency {
+  background: var(--danger); color: var(--white); border-radius: 20px; padding: 12px 12px 12px 20px;
+  width: 100%; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+}
+.ac-emergency .q-btn.ac-btn-primary { background: var(--white); color: var(--danger); box-shadow: none; }
+.ac-emergency .q-btn.ac-btn-primary .ac-arrow { background: var(--danger); color: var(--white); }
+/* Your question: a solid green bubble on the right, like a sent message. */
+.ac-question {
+  align-self: flex-end; max-width: 88%; padding: 14px 18px; border-radius: 22px 22px 6px 22px;
+  background: var(--primary); color: var(--white); font-weight: 500; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+/* The answer itself is dark ink, not the softer grey used for introductions. */
+.ac-answer { font-size: 1.05rem; color: var(--ink); }
+.ac-answer p { margin: 0 0 12px; }
+.ac-answer > :last-child { margin-bottom: 0; }
+.ac-answer-list { list-style: none; margin: 4px 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.ac-answer-list li { padding: 12px 16px; line-height: 1.5; }
+.ac-answer-list li + li { border-top: 1px solid var(--line); }
+.ac-answer-list li:nth-child(even) { background: var(--row-tint); }
+.ac-answer .ac-answer-note {
+  background: var(--note-soft); border-left: 4px solid var(--note-edge); border-radius: 12px;
+  padding: 12px 14px; font-size: 0.95rem;
+}
+/* Follow-ups and suggestions: small outlined chips, so the one solid button is "Ask". */
+.ac-suggest-label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.q-btn.ac-btn.ac-suggest {
+  width: auto; min-height: 48px; padding: 6px 18px; font-size: 0.95rem; font-weight: 600;
+  text-align: left; background: transparent; color: var(--white); box-shadow: none; backdrop-filter: none;
+  border: 1.5px solid rgba(110, 231, 194, 0.55);
+}
+.q-btn.ac-btn.ac-suggest .q-btn__content { white-space: normal; justify-content: flex-start; text-align: left; }
+.q-btn.ac-btn.ac-suggest:hover { background: rgba(110, 231, 194, 0.12); }
+.ac-card .q-btn.ac-btn.ac-suggest { background: var(--surface); color: var(--primary-dark); border-color: var(--primary); }
+.ac-card .q-btn.ac-btn.ac-suggest:hover { background: var(--primary-soft); }
+
 /* Real <button> elements inside plain forms (test sign-in, sign out) */
 .ac-nbtn {
   width: 100%; min-height: 48px; border-radius: 999px; font: inherit; font-weight: 600; font-size: 0.98rem;

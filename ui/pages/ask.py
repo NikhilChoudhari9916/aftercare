@@ -41,14 +41,14 @@ READ_AND_CLEAR_JS = (
 
 def _emergency_banner() -> None:
     """Always on screen: it stays under the menu while the conversation scrolls."""
-    with ui.element("div").classes("ac-card w-full").style("position:sticky;top:5.5rem;z-index:5"):
+    with ui.element("div").classes("ac-emergency").style("position:sticky;top:5.5rem;z-index:5"):
         with ui.row().classes("w-full items-center justify-between no-wrap gap-3"):
             ui.label(EMERGENCY_BANNER).classes("font-bold")
             button("Call 911", href="tel:911", fit=True, compact=True)
 
 
 def _question_bubble(text: str) -> None:
-    ui.label(text).classes("ac-glass-card").style("align-self:flex-end;max-width:90%")
+    ui.label(text).classes("ac-question")
 
 
 def _answer_card(answer: Answer, on_followup: Callable[[str], Awaitable[None]]) -> None:
@@ -59,7 +59,7 @@ def _answer_card(answer: Answer, on_followup: Callable[[str], Awaitable[None]]) 
         elif answer.tier == 2:
             chip("Call your care team", "CALL_CARE_TEAM")
         labels = {} if emergency else citation_labels(answer.citations)
-        ui.html(answer_html(answer.answer, labels), sanitize=False).classes("ac-lead")
+        ui.html(answer_html(answer.answer, labels), sanitize=False).classes("ac-answer")
         if emergency:
             button("Call 911", href="tel:911", fit=True)
         if answer.evidence and not emergency:
@@ -68,6 +68,7 @@ def _answer_card(answer: Answer, on_followup: Callable[[str], Awaitable[None]]) 
                     ui.label(evidence_heading(passage.page)).classes("ac-small font-bold")
                     ui.label(passage.text).classes("whitespace-pre-wrap")  # plain text: escaped
         if answer.followups:
+            ui.label("You could also ask").classes("ac-suggest-label")
             with ui.row().classes("w-full gap-2"):
                 for question in answer.followups:
                     button(
@@ -75,7 +76,7 @@ def _answer_card(answer: Answer, on_followup: Callable[[str], Awaitable[None]]) 
                         kind="soft",
                         arrow=False,
                         on_click=lambda asked=question: on_followup(asked),
-                    )
+                    ).classes("ac-suggest")
         ui.label(ASK_DISCLAIMER).classes("ac-small")
 
 
@@ -168,5 +169,5 @@ async def ask_page(request: Request, about: int | None = None) -> None:
                     kind="soft",
                     arrow=False,
                     on_click=lambda asked=example: send(asked),
-                )
+                ).classes("ac-suggest")
         button("Home", kind="ghost", href="/")

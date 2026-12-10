@@ -48,3 +48,28 @@ def test_the_not_confirmed_screen_carries_the_same_911_line_as_the_ask_page():
     layout = Path(__file__).resolve().parents[2] / "ui" / "layout.py"
 
     assert EMERGENCY_BANNER in layout.read_text(encoding="utf-8")
+
+
+def test_a_medicine_by_medicine_answer_becomes_one_list_of_rows():
+    text = "Here is what I can verify:\n\n- **furosemide**: one. [D1]\n\n- **lisinopril**: two."
+    html = answer_html(text, citation_labels([PAPER]))
+
+    assert html.count('<ul class="ac-answer-list">') == 1
+    assert "<li><b>furosemide</b>: one." in html and "<li><b>lisinopril</b>: two.</li>" in html
+    assert html.startswith("<p>Here is what I can verify:</p>")
+
+
+def test_the_edited_details_note_gets_its_own_box():
+    from app.documents.changes import EDITED_ITEMS_NOTE
+    from ui.content import EDITED_NOTE_START
+
+    assert EDITED_ITEMS_NOTE.startswith(EDITED_NOTE_START)  # the UI matches the backend's words
+    html = answer_html(f"Limit salt. [D1]\n\n{EDITED_ITEMS_NOTE}", citation_labels([PAPER]))
+
+    assert f'<p class="ac-answer-note">{EDITED_ITEMS_NOTE}</p>' in html
+
+
+def test_a_list_line_cannot_smuggle_html():
+    html = answer_html("- <script>x</script>\n- ok", {})
+
+    assert "<script>" not in html and "<li>&lt;script&gt;x&lt;/script&gt;</li>" in html
