@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlmodel import Session, select
 
+from app.documents.changes import edited_item_markers, mentions_any
 from app.extraction.injection_scan import PATTERNS
 from app.models import DocumentPage, ProfileStatus, ProfileVersion
 
@@ -46,11 +47,14 @@ def paper_abbreviations(db: Session, patient_id: str) -> list[dict]:
         )
         .order_by(DocumentPage.number)
     ).all()
+    markers = edited_item_markers(db, version)
     found = {}
     for page in pages:
         for line in page.text.splitlines():
             if any(p.search(line) for p in PATTERNS.values()):
                 continue
+            if mentions_any(line, markers):
+                continue  # an edited or removed detail is never quoted back (ADR-0066)
             for term, entry in KEY.items():
                 if term not in found and re.search(r"(?<!\w)" + term + r"(?!\w)", line):
                     found[term] = {

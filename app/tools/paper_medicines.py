@@ -6,6 +6,7 @@ from collections import Counter
 from pydantic import BaseModel
 from sqlmodel import select
 
+from app.documents.changes import edited_item_markers, mentions_any
 from app.models import DocumentPage, ProfileVersion
 from app.summary.profile import load_confirmed_profile
 from app.tools.profile_tools import Passage
@@ -41,6 +42,7 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
         )
         .order_by(DocumentPage.number)
     ).all()
+    markers = edited_item_markers(context.db, version)
     first_words = Counter(m.name_as_written.split()[0].casefold() for m in profile.medicines)
     entries = []
     status_count = 0
@@ -86,6 +88,10 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
             status = STATUS.search(row)
             if status is None:
                 continue  # unknown layout: use the regular question path; do not guess a row
+            if mentions_any(row, markers):
+                # A row holding a detail the patient edited or removed (ADR-0066) must not
+                # bring it back as evidence; a partial list is refused below like any other.
+                continue
             flat = " ".join(row.split())
             purpose = None
             for sentence in re.split(r"(?<=[.!?])\s+", flat):

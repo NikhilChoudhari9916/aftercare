@@ -23,7 +23,7 @@ def normalize_for_matching(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
-def _share_of_quote_found(page_text: str, quote: str) -> float:
+def share_of_quote_found(page_text: str, quote: str) -> float:
     if not quote:
         return 0.0
     if quote in page_text:
@@ -37,7 +37,7 @@ def _share_of_quote_found(page_text: str, quote: str) -> float:
 def _check_one(quote: str, claimed_page: int, pages: list[PdfPage]) -> tuple[str, int | None]:
     normalized_quote = normalize_for_matching(quote)
     shares = {
-        page.number: _share_of_quote_found(normalize_for_matching(page.text), normalized_quote)
+        page.number: share_of_quote_found(normalize_for_matching(page.text), normalized_quote)
         for page in pages
     }
     if shares.get(claimed_page, 0.0) >= FUZZY_MIN_SHARE:

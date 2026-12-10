@@ -653,6 +653,18 @@ def test_the_changes_need_checking_reply_leads_with_the_contact_for_a_tier_2_pat
     assert NO_CARE_TEAM_LINE not in result.reply
 
 
+def test_an_unrecoverable_edit_history_also_stops_the_abbreviation_reply():
+    # The SOB/Na reply quotes the papers, so a legacy profile stops it like any other answer.
+    deps = make_deps(scripted(), tier=Tier.GENERAL)
+    blocked = {"review_notices": ["Dose was edited."], "review_blocks_answers": True}
+    deps = replace(deps, profile=deps.profile.model_copy(update=blocked))
+
+    result = run_question(deps, "What does SOB mean?")
+
+    assert result.outcome == "conflict"
+    assert "shortness of breath" not in result.reply
+
+
 def test_a_recorded_edit_no_longer_stops_the_answer_and_adds_the_fixed_note_last():
     llm = scripted(
         routes=[route("SCHEDULE", "my ankles are swollen", None)],

@@ -243,15 +243,39 @@ def test_a_medicine_name_line_keeps_its_other_names_in_brackets():
 
 def test_the_change_note_drops_only_the_status_word_the_chip_already_shows():
     note = "CHANGED: dose increased. Previously 20 mg once daily."
-    assert change_line(note) == "What changed: dose increased. Previously 20 mg once daily."
-    assert change_line("Changed - was 20 mg") == "What changed: was 20 mg"
-    assert change_line("CONTINUE: no change") == "What changed: no change"
+    assert change_line(note, "CHANGED") == (
+        "What changed: dose increased. Previously 20 mg once daily."
+    )
+    assert change_line("Changed - was 20 mg", "CHANGED") == "What changed: was 20 mg"
+    assert change_line("CONTINUE: no change", "CONTINUED") == "What changed: no change"
     # Only a status word followed by a colon or dash is left out, never the instruction itself.
-    assert change_line("STOP taking this medicine.") == "What changed: STOP taking this medicine."
+    assert change_line("STOP taking this medicine.", "STOPPED") == (
+        "What changed: STOP taking this medicine."
+    )
     # A note that does not start with a status word is shown as written.
-    assert change_line("Dose changed from 20 mg") == "What changed: Dose changed from 20 mg"
-    assert change_line("CHANGED:") is None
+    assert change_line("Dose changed from 20 mg", "CHANGED") == (
+        "What changed: Dose changed from 20 mg"
+    )
+    assert change_line("CHANGED:", "CHANGED") is None
     assert change_line(None) is None
+
+
+def test_the_change_note_keeps_words_that_are_not_the_cards_own_status():
+    # The papers' "Stop:" on a CHANGED card is part of the instruction, not the chip's word.
+    note = "Stop: metoprolol tartrate; start carvedilol"
+    assert change_line(note, "CHANGED") == f"What changed: {note}"
+    # A hyphenated word is not a status prefix.
+    assert change_line("New-onset atrial fibrillation", "NEW") == (
+        "What changed: New-onset atrial fibrillation"
+    )
+    # With no status known, nothing is left out.
+    assert change_line("CHANGED: dose increased") == "What changed: CHANGED: dose increased"
+    assert item_lines("medicines", {"status": "CHANGED", "change_note": note}) == [
+        f"What changed: {note}"
+    ]
+
+
+def test_dates_read_as_short_month_names():
     assert end_date_note("2026-11-20") == "Until Nov 20, 2026"
     assert end_date_note(None) is None
     assert end_date_note("soon") is None

@@ -309,3 +309,15 @@ def test_a_dose_needs_an_amount():
     assert field_problem("dose", "one tablet", "40 mg") is None
     assert field_problem("dose", "half a tablet", "40 mg") is None
     assert field_problem("dose", "20 mg", "40 mg") is None
+
+
+def test_unchanged_words_from_the_papers_never_block_the_step():
+    # "Looks right" re-checks every box; the papers' own phone numbers must pass as written.
+    for number in ("988", "TTY 711", "555-123-4567, option 2"):
+        assert field_problem("phone", number, number) is None
+    assert field_problem("end_date", "Dec 31", "Dec 31") is None
+    long_words = "take with food " * 40
+    assert field_problem("timing", long_words, long_words) is None
+    # A changed box is still checked, and an empty required box is still flagged.
+    assert field_problem("phone", "988", "555-123-4567") is not None
+    assert field_problem("text", "", "") == "Please fill this in, or remove the item."
