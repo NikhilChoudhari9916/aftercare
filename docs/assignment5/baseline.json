@@ -2,7 +2,7 @@
   "schema_version": 1,
   "baseline_id": "assignment5-bm25-r26",
   "source": {
-    "commit": "aa6244a659263b2615b10ec5cd43f0315b655fc0",
+    "commit": "83a03c424801031b5fe2537b9def4f1b1b040d6c",
     "branch_at_capture": "docs/orchestrator-adr-eval",
     "paths": [
       "app",
@@ -22,7 +22,7 @@
       "pyproject.toml"
     ],
     "file_count": 198,
-    "sha256": "4b01262b6065a11987617ac9796d079a32747433e6a5edef2b6054f537f7921c",
+    "sha256": "bc9aa6877240fb9732fd9c4e0ed0396698960f0edacd7ea7d6692ce6229edaaf",
     "working_tree_changes": []
   },
   "python_major_minor": [
