@@ -102,3 +102,16 @@ def test_document_only_eval_profiles_preserve_every_existing_keyword_floor(case)
 
     context = safety_context(PROFILES[case["patient"]])
     assert apply_rules(case["question"], context).tier == rules_tier(case)
+
+
+MULTI_PART_CASES = json.loads(
+    (Path(__file__).resolve().parents[1] / "eval" / "multi_part_cases.json").read_text(
+        encoding="utf-8"
+    )
+)["cases"]
+
+
+@pytest.mark.parametrize("case", MULTI_PART_CASES, ids=[c["id"] for c in MULTI_PART_CASES])
+def test_the_rules_alone_give_each_multi_part_case_its_expected_tier(case):
+    context = CONTEXTS[case["patient"]]()
+    assert apply_rules(case["question"], context).tier == rules_tier(case)

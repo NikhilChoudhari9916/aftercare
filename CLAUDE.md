@@ -179,7 +179,8 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
 
 - **Both workflows run on LangGraph** (`StateGraph`, ADR-0035). Nodes are plain functions; the safety gate and validators are graph nodes the agents cannot call or skip. Tools are described MCP-style (name, description, JSON schema, structured result) in one registry in `app/tools/`. `app/llm.py` stays the only module that imports the Anthropic SDK (no `langchain-anthropic`).
 - The question graph is: `safety_gate` (Tier 1 goes straight to the fixed 911 text) → `load_context` → `router` → specialist ReAct loop → `validators` (fail once: retry with the reason; fail twice: safe fallback) → `finalize`. The assignment slice (ADR-0036) uses BM25 retrieval and short-term session memory only.
-- **Summary and schedule agents (ADR-0063, Proposed):** built behind `SPECIALIST_AGENTS`, which is **off** until their prompts (router v2, summary v1, schedule v1) have had the live eval. Off, only the medication agent runs, as in ADR-0044. On, router v2's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line. There is no orchestrator yet.
+- **Summary and schedule agents (ADR-0063, Proposed):** built behind `SPECIALIST_AGENTS`, which is **off** until their prompts (router v2, summary v1, schedule v1) have had the live eval. Off, only the medication agent runs, as in ADR-0044. On, router v2's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line.
+- **Orchestrator (ADR-0065, Proposed):** built behind `ORCHESTRATOR`, **off**, and active only with `SPECIALIST_AGENTS` on. A planner (fast model, `prompts/planner_system_prompt_v1.txt`) runs after the gate and context step and splits a message into 1–3 parts; code checks the plan (no medicine added or lost, no part of the question dropped, Tier 2 and Tier 1 never split) or falls back to the router. Each part runs at the same time through the same code paths, agent, validators and fallback, sharing the question's tool, time and model-deadline limits; code merges them (care-team line once and first, 911 in any part makes the whole reply the 911 text). One live run (2026-12-10, each case once, with ADR-0063's agents): 6/6 multi-part cases right; on the 38 existing cases 36/38 (revision 19, switches off: 35/38), 4/4 Tier 1, no over-escalation, but two regressions (P2-T4 split into excerpt fallbacks, P1-U1) (`docs/assignment6/orchestrator-eval.md`); both switches stay off until the team reviews it.
 - Sub-agents return a Pydantic-validated `{answer, citations, needs_care_team}`. If any sub-agent sets `needs_care_team`, the merged reply must lead with the care team line.
 - Guardrails:
   - at most 6 tool calls per question,
@@ -208,7 +209,7 @@ Implementation:
 - Every cited ID was actually retrieved, and every fact sentence has a citation.
 - Doses, times, and medicine names in the answer match the confirmed profile.
 - No dose-change advice and no diagnosis, checked with patterns plus an optional LLM check.
-- Visible answer under about 40 words, at about a 6th-grade reading level (textstat).
+- Visible answer under about 40 words, at about a 6th-grade reading level (textstat). With `ORCHESTRATOR` on (off by default), a merged multi-part reply (ADR-0065) may have up to `max_answer_words` model-written words per part (135 for three); each part is still checked on its own.
 - Tier 2 answers include the care team contact.
 - On failure: regenerate once with the reason given. On a second failure: the safe fallback ("I can't answer that safely. Please call your pharmacist at …").
 
@@ -242,6 +243,7 @@ In the agentic build, this prompt becomes the **medication agent's** prompt. The
   6. writes a CSV and a per-version summary: right action, % of required facts, problems, unsupported claims, and average visible words.
 - Run each case 3 times for stability. Targets: **100% of Tier 1 cases get the 911 message**; no unsupported claims; no dose advice.
 - Re-run the suite on **every prompt change and every model change**. Pin model IDs.
+- **Multi-part cases** (ADR-0065) are in `tests/eval/multi_part_cases.json`, not `eval_cases.json`, whose 38 cases are frozen by the Assignment 5 baseline. The default run skips them: add `--full-path --cases tests/eval/multi_part_cases.json` when a change touches routing, the planner or the merge.
 - **Retrieval test** (`tests/eval/retrieval_cases.json`): for each eval question, the source IDs that should come back. Report how often the right source is in the top 4 (target 95% or more) for BM25 only and for hybrid, so we have evidence for the hybrid choice (ADR-0028).
 - **Two-patient leak test:** patient A's question must never return patient B's chunks or memory. It must pass before retrieval or memory is merged (ADR-0031).
 - Add eval cases for diet questions and visit prep when those are built, and run the deck's with-RAG and with-memory example outputs once retrieval and memory exist.

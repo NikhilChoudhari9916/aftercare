@@ -90,6 +90,36 @@ def test_one_part_plan_matches_todays_result():
     assert [c.id for c in result.citations] == ["D1"]
 
 
+def test_a_lone_out_of_scope_plan_still_asks_the_router():
+    # A one-part plan skips the router's model call, so a planner slip would be final. Saying
+    # "out of scope" refuses the patient, so that one route gets the router's own reading too.
+    question = "Can I take Advil for my back?"
+    llm = KeyedLLM(
+        plan=Plan(parts=[PlanPart(route="OUT_OF_SCOPE", question=question)]),
+        routes=[Route(route="MEDICINE", rewritten_question=question)],
+        replies={question: [use_tool(), say(GOOD)]},
+    )
+
+    result = run_question(deps(llm), question)
+
+    assert [c for c in llm.calls if c.get("schema") is Route] != []
+    assert result.task == "MEDICINE"
+    assert result.outcome == "answered"
+
+
+def test_the_router_can_still_agree_it_is_out_of_scope():
+    question = "Can you help me with my car insurance?"
+    llm = KeyedLLM(
+        plan=Plan(parts=[PlanPart(route="OUT_OF_SCOPE", question=question)]),
+        routes=[Route(route="OUT_OF_SCOPE", rewritten_question=question)],
+    )
+
+    result = run_question(deps(llm), question)
+
+    assert result.task == "OUT_OF_SCOPE"
+    assert result.outcome == "out_of_scope"
+
+
 # --- several parts ---
 
 
