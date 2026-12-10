@@ -5,7 +5,9 @@ a planner splits a multi-part question into up to three parts, each answered thr
 checks, and code merges them. It is built behind `ORCHESTRATOR=1` (with `SPECIALIST_AGENTS=1`), off
 by default. Six multi-part eval cases are in `tests/eval/multi_part_cases.json`; run them with
 `python -m tests.eval.run_eval --full-path --cases tests/eval/multi_part_cases.json`. The live run
-(once per case, under the $2 limit, also ADR-0063's evaluation) has not been run yet.
+(2026-12-10, once per case, $0.72, also ADR-0063's evaluation) is in
+[`assignment6/orchestrator-eval.md`](assignment6/orchestrator-eval.md): 6/6 multi-part and 36/38
+existing cases right, 4/4 Tier 1, no over-escalation. Both switches stay off until the team reviews it.
 
 **Assignment 4 update (2026-11-21):** [ADR-0047](decisions/0047-original-medicine-list-answers.md)
 adds original-row answers for the two common list questions and clarification for an unresolved

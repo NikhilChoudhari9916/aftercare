@@ -1,6 +1,6 @@
 # ADR-0063: Summary and schedule agents, behind a switch until their live evaluation
 
-- **Status:** Proposed (built behind `SPECIALIST_AGENTS`, which is off; live evaluation not yet run)
+- **Status:** Proposed (built behind `SPECIALIST_AGENTS`, which is off; live evaluation run once on 2026-12-10 with ADR-0065's orchestrator, see `docs/assignment6/orchestrator-eval.md`; awaiting the team's review)
 - **Date:** 2026-12-03
 - **Deciders:** Tirth, drafted with Claude; needs the team's review
 - **Supersedes:** none (extends ADR-0044, which kept one medication agent "for now")
