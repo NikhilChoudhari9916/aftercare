@@ -420,3 +420,27 @@ def test_an_edited_contact_hides_only_passages_with_its_disputed_old_value(clien
     assert all("8:00 AM to 5:00 PM" not in t for t in texts)  # the edit is never indexed
     if contact["data"].get("hours"):
         assert all(contact["data"]["hours"] not in t for t in texts)
+
+
+def test_an_index_that_stays_empty_after_edits_is_rebuilt_only_once(client, db, ready, monkeypatch):
+    patient_id, extraction = ready
+    removed = next(
+        i
+        for i in extraction["items"]
+        if i["section"] == "medicines" and i["data"]["name_as_written"] == "amlodipine"
+    )
+    client.put(
+        f"/patients/{patient_id}/profile",
+        json=decide_all(extraction, **{removed["id"]: {"action": "remove"}}),
+    )
+    for chunk in chunks_of(db, patient_id):
+        db.delete(chunk)
+    db.commit()
+    rebuilds = []
+    # Edits that hide every passage leave the rebuilt index empty as well.
+    monkeypatch.setattr("app.qa.retriever.index_patient", lambda _db, pid: rebuilds.append(pid))
+
+    for _ in range(3):
+        assert search(db, patient_id, "furosemide") == []
+
+    assert rebuilds == [patient_id]

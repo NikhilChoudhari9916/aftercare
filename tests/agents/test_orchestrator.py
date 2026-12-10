@@ -8,8 +8,9 @@ from dataclasses import replace
 
 from app.agents.plan import Plan, PlanPart
 from app.agents.question_graph import Route, run_question
-from app.agents.replies import fallback_reply
+from app.agents.replies import PLAN_TRUNCATED_REPLY, fallback_reply
 from app.llm import LLMResponse, LLMUnavailable, ToolCall
+from app.memory.session import Recall, Turn
 from app.qa.grounding import CLARIFY_MEDICINE
 from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
@@ -333,3 +334,85 @@ def test_a_guessed_medicine_name_still_gets_the_clarifying_question():
 
     assert result.reply == CLARIFY_MEDICINE
     assert llm.agent_prompts() == []
+
+
+# --- review fixes: the planner's medicine, dropped parts, code-written words ---
+
+
+def test_a_parts_medicine_comes_from_the_planner_not_the_earlier_conversation():
+    # "it" in part 2 is furosemide (the planner's checked focus), even when the last turn was
+    # about metoprolol, and with no earlier turn it is not a "which medicine?" question.
+    vague = "When do I take it?"
+    plan = Plan(
+        parts=[
+            PlanPart(route="MEDICINE", question=MED_Q, focus_medicine="furosemide"),
+            PlanPart(route="SCHEDULE", question=vague, focus_medicine="furosemide"),
+        ]
+    )
+    earlier = Recall(turns=(Turn("What is metoprolol succinate ER for?", "It is for the heart."),))
+    for recall in (earlier, Recall()):
+        llm = KeyedLLM(
+            plan=plan,
+            replies={
+                MED_Q: [use_tool(), say(GOOD)],
+                "When do I take furosemide?": [use_tool(call_id="t2"), say(GOOD)],
+            },
+        )
+
+        result = run_question(replace(deps(llm), recall=recall), f"{MED_Q} {vague}")
+
+        assert result.outcome == "answered"
+        assert result.task == "MULTI:MEDICINE+SCHEDULE"
+        assert CLARIFY_MEDICINE not in result.reply
+        prompts = llm.agent_prompts()
+        assert any("When do I take furosemide?" in prompt for prompt in prompts)
+        assert not any("When do I take metoprolol" in prompt for prompt in prompts)
+
+
+def test_parts_cut_by_the_limit_are_not_dropped_silently():
+    extra = ["Can you help with my car insurance?", "Can you book me a taxi?"]
+    plan = Plan(
+        parts=[
+            *TWO_PARTS.parts,
+            *(PlanPart(route="OUT_OF_SCOPE", question=q, focus_medicine=None) for q in extra),
+        ]
+    )
+    llm = KeyedLLM(plan=plan, replies=both_answer())
+
+    result = run_question(deps(llm), " ".join([MED_Q, SUM_Q, *extra]))
+
+    assert result.outcome == "answered"
+    assert "PLAN_TRUNCATED" in result.failed_checks
+    assert result.reply.endswith(PLAN_TRUNCATED_REPLY)
+
+
+def test_a_part_that_ends_in_code_written_text_is_marked_so():
+    # Only the model's words count towards the merged word limit (ADR-0065): a part whose
+    # answer was replaced by code's own text (here the fixed "couldn't verify" reply, as a
+    # long code-written list would be) must say so to the merge.
+    from app.agents.question_graph import build_question_graph
+    from tests.agents.test_question_graph import gate_result, make_deps
+
+    question = "How much furosemide do I take?"
+    # A condition word the cited passage does not use: the last gate blocks it (ADR-0059).
+    blocked = GOOD.replace("in the morning**.", "in the morning** for pneumonia.")
+    llm = KeyedLLM(replies={question: [use_tool(), say(blocked)]})
+    graph = build_question_graph(
+        make_deps(llm, answer_release="model"), part_prefix="part1:", part_lock=threading.Lock()
+    )
+
+    final = graph.invoke(
+        {
+            "question": question,
+            "original_question": question,
+            "preset_route": "MEDICINE",
+            "planned_focus": "furosemide",
+            "started": time.monotonic(),
+            "gate": gate_result(Tier.GENERAL),
+            "tier": Tier.GENERAL,
+            "budget": None,
+        }
+    )
+
+    assert final["reply"] == "I couldn't verify an answer in the original document text."
+    assert final["code_written"] is True
