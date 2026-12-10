@@ -1,20 +1,32 @@
 from ui.api_client import DraftItem
 from ui.content import (
+    CARD_GUIDE,
     CONFIRMED_NEXT,
     EDIT_FIELDS,
+    FIELD_PLACEHOLDERS,
+    GROUP_ICONS,
     GROUP_INTRO,
+    HALF_HOURS,
     MEDICINE_FIX_TITLE,
     MEDICINE_FIX_WARNING,
+    MEDICINE_QUESTION,
     MISSING_FACT,
     PER_ITEM_SECTIONS,
     REMOVE_NOTE,
     SECTION_ORDER,
     STEP_NAMES,
+    TIER_KEY,
+    TYPO_PROBLEM,
     VISIT_CONFIRM_NOTE,
     build_steps,
+    field_problem,
+    hours_text,
     item_lines,
+    looks_like_typing_mistake,
     medicine_facts,
+    medicine_page_line,
     needs_close_look,
+    optional_hint,
     review_counts,
     step_heading,
 )
@@ -62,7 +74,8 @@ def test_the_time_of_day_choice_is_no_longer_a_box_on_the_check_screen():
 
 
 def test_changing_a_medicine_is_framed_as_a_mismatch_with_the_papers():
-    assert "doesn't match" in MEDICINE_FIX_TITLE
+    assert "different on my papers" in MEDICINE_FIX_TITLE
+    assert MEDICINE_QUESTION == "Does this match your papers?"
     assert "only change this if your papers say something different" in MEDICINE_FIX_WARNING.lower()
     assert "reminder times" in MEDICINE_FIX_WARNING
 
@@ -173,6 +186,10 @@ def test_the_remove_note_says_the_papers_are_not_changed_and_where_changes_are_l
     assert "Changes need checking" in REMOVE_NOTE
 
 
+def test_a_medicine_page_line_names_the_page_of_the_papers():
+    assert medicine_page_line(1) == "Page 1 of your papers"
+
+
 # --- the follow-up lines say what they are ---
 
 
@@ -190,3 +207,105 @@ def test_a_visit_shows_when_and_where_before_the_details():
 
 def test_a_visit_with_no_place_or_doctor_shows_only_when():
     assert item_lines("follow_ups", {"when": "In 1 week", "with_whom": None}) == ["When: In 1 week"]
+
+
+def test_the_card_guide_explains_the_page_the_buttons_and_that_papers_never_change():
+    words = " ".join(text for _, text in CARD_GUIDE)
+    assert "page in your papers" in words
+    assert "Looks right" in words and "Remove" in words
+    assert "Your papers never change" in words
+
+
+def test_the_warning_key_only_restates_what_the_papers_say():
+    assert [tier for tier, _ in TIER_KEY] == ["CALL_911", "CALL_CARE_TEAM"]
+    assert all(meaning.startswith("Your papers say") for _, meaning in TIER_KEY)
+    assert set(GROUP_ICONS) == set(GROUP_INTRO)
+
+
+def test_a_box_the_papers_must_have_cannot_be_left_empty_but_an_optional_one_can():
+    assert field_problem("text", "  ") == "Please fill this in, or remove the item."
+    assert field_problem("phone", "") is not None
+    assert field_problem("dose", "") is None
+    assert field_problem("end_date", None) is None
+
+
+def test_every_box_has_a_length_limit():
+    words = "take 1 " * 40  # real words, so only the length can be the problem
+    assert field_problem("timing", words[:200]) is None
+    assert "under 200" in field_problem("timing", words[:201] + "x")
+    assert field_problem("text", (words * 3)[:500]) is None
+    assert "under 500" in field_problem("text", (words * 3)[:501] + "x")
+
+
+def test_the_last_day_must_be_a_real_date():
+    assert field_problem("end_date", "2026-12-31") is None
+    assert field_problem("end_date", "2026-02-30") is not None
+    assert field_problem("end_date", "31/12/2026") is not None
+    assert field_problem("end_date", "next week") is not None
+
+
+def test_a_phone_number_must_look_like_one():
+    assert field_problem("phone", "555-123-4567") is None
+    assert field_problem("phone", "(617) 555-0100 ext 22") is None
+    assert field_problem("phone", "+1 617 555 0100") is None
+    assert field_problem("phone", "call the desk") is not None
+    assert field_problem("phone", "12345") is not None
+
+
+def test_every_editable_box_has_an_example_placeholder():
+    keys = {key for fields in EDIT_FIELDS.values() for key, _ in fields}
+    assert keys <= set(FIELD_PLACEHOLDERS)
+
+
+def test_picked_hours_become_plain_words():
+    assert hours_text("8:00 AM", "5:00 PM") == "8:00 AM to 5:00 PM"
+    assert hours_text("8:00 AM", None) is None
+    assert HALF_HOURS[0] == "12:00 AM" and HALF_HOURS[17] == "8:30 AM" and len(HALF_HOURS) == 48
+
+
+def test_the_optional_hint_names_the_boxes_it_means():
+    assert optional_hint("care_team") == "Hours can stay empty if your papers do not say."
+    assert optional_hint("medicines") == (
+        "Dose, How often, Timing words in your papers, What changed and Last day "
+        "can stay empty if your papers do not say."
+    )
+    assert optional_hint("allergies") is None
+
+
+def test_keyboard_mashing_typed_into_a_box_is_caught():
+    for typed in (
+        "40 mgergergergerg",
+        "once dailywefwefef2f",
+        "in the morning23rf23rf23reff2ef23f23",
+        "dose increased. f13f2qefwrefwefwef",
+        "qwrtzp",
+    ):
+        assert looks_like_typing_mistake(typed), typed
+
+
+def test_ordinary_words_from_discharge_papers_are_not_caught():
+    for typed in (
+        "40 mg",
+        "40mg",
+        "Vitamin B12 1000 mcg",
+        "once daily in the morning",
+        "every 4 to 6 hours as needed for pain",
+        "hydrochlorothiazide",
+        "CHANGED: dose increased. Previously 20 mg once daily.",
+        "Mon-Fri 8:00 AM to 5:00 PM",
+        "Dr. Rivera, Heart Center",
+    ):
+        assert not looks_like_typing_mistake(typed), typed
+
+
+def test_a_changed_box_is_checked_but_the_papers_own_words_never_are():
+    assert field_problem("frequency", "once dailywefwefwef", "once daily") == TYPO_PROBLEM
+    assert field_problem("text", "heart murmur", "chest pain") is None  # a real doubled word
+    assert field_problem("text", "qwrtzp", "qwrtzp") is None  # unchanged words from the papers
+
+
+def test_a_dose_needs_an_amount():
+    assert field_problem("dose", "tablet", "40 mg") is not None
+    assert field_problem("dose", "one tablet", "40 mg") is None
+    assert field_problem("dose", "half a tablet", "40 mg") is None
+    assert field_problem("dose", "20 mg", "40 mg") is None

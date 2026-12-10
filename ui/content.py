@@ -124,6 +124,104 @@ OPTIONAL_FIELDS = {
     "hours",
     "who_follows_up",
 }
+# An example in each empty box. Optional boxes may stay empty when the papers leave them out.
+FIELD_PLACEHOLDERS = {
+    "dose": "e.g. 40 mg",
+    "frequency": "e.g. twice a day",
+    "timing": "e.g. with breakfast",
+    "change_note": "e.g. dose went up",
+    "end_date": "e.g. 2026-12-31",
+    "text": "As your papers say it",
+    "what": "e.g. Heart clinic visit",
+    "when": "e.g. in 1 week",
+    "with_whom": "e.g. Dr. Rivera, Heart Center",
+    "name": "e.g. Nurse line",
+    "phone": "e.g. 555-123-4567",
+    "hours": "e.g. 8 AM to 5 PM",
+    "who_follows_up": "e.g. your heart doctor",
+}
+
+
+def optional_hint(section: str) -> str | None:
+    """Names the boxes that may stay empty, so "leave it empty" is never vague."""
+    labels = [label.split(" (")[0] for key, label in EDIT_FIELDS[section] if key in OPTIONAL_FIELDS]
+    if not labels:
+        return None
+    names = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
+    return f"{names} can stay empty if your papers do not say."
+
+
+LONG_FIELDS = {"text", "change_note", "what", "who_follows_up"}
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_PHONE_CHARS = re.compile(r"[\d\s()+.\-]+(?:\s*(?:x|ext\.?)\s*\d+)?", re.IGNORECASE)
+
+
+_REPEATED_CHUNK = re.compile(r"([a-z]{2,4})\1{1,}[a-z]*\1", re.IGNORECASE)
+_NO_VOWEL_RUN = re.compile(r"[b-df-hj-np-tv-xz]{6,}", re.IGNORECASE)
+_NUMBER_WORDS = re.compile(r"\b(one|two|three|four|five|six|half|quarter|a|an)\b|\d", re.IGNORECASE)
+TYPO_PROBLEM = "This doesn't look like words from your papers. Please check for typing mistakes."
+
+
+def looks_like_typing_mistake(value: str) -> bool:
+    """A rough check for keyboard mashing ("ergergerg", "23rf23rf", "qwrtzp"), not spelling."""
+    for token in re.findall(r"[A-Za-z0-9]+", value):
+        letter_digit_switches = sum(
+            1 for a, b in zip(token, token[1:], strict=False) if a.isdigit() != b.isdigit()
+        )
+        if (
+            letter_digit_switches >= 2  # "40mg" and "B12" switch once
+            or _REPEATED_CHUNK.search(token)
+            or _NO_VOWEL_RUN.search(token)
+            or len(token) > 25  # longer than any medicine name
+        ):
+            return True
+    return False
+
+
+def field_problem(key: str, raw: str | None, original: str | None = None) -> str | None:
+    """A plain-words problem with one box on the confirm screen, or None if it is fine.
+
+    `original` is what the papers said: unchanged words are never called a typing mistake."""
+    value = (raw or "").strip()
+    unchanged = value == (original or "").strip()
+    if not value:
+        return None if key in OPTIONAL_FIELDS else "Please fill this in, or remove the item."
+    limit = 500 if key in LONG_FIELDS else 200
+    if len(value) > limit:
+        return f"Please keep this under {limit} letters."
+    if key == "end_date":
+        try:
+            ok = bool(_DATE.fullmatch(value)) and date.fromisoformat(value) is not None
+        except ValueError:
+            ok = False
+        if not ok:
+            return "Use a real date like 2026-12-31, or pick one from the calendar."
+    if key == "phone":
+        digits = sum(char.isdigit() for char in value)
+        if not _PHONE_CHARS.fullmatch(value) or not 7 <= digits <= 15:
+            return "Use a phone number like 555-123-4567."
+    if unchanged or key in ("end_date", "phone"):
+        return None
+    if looks_like_typing_mistake(value):
+        return TYPO_PROBLEM
+    if key == "dose" and not _NUMBER_WORDS.search(value):
+        return "A dose needs an amount, like 40 mg or one tablet."
+    return None
+
+
+def hours_text(opens: str | None, closes: str | None) -> str | None:
+    """The words a picked opening and closing time put in the Hours box."""
+    return f"{opens} to {closes}" if opens and closes else None
+
+
+# Every half hour, for the Hours picker's two dropdowns.
+HALF_HOURS = [
+    f"{(hour % 12) or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+    for hour in range(24)
+    for minute in (0, 30)
+]
+
+
 SELECT_FIELDS: dict[str, tuple[str, dict[str, str]]] = {
     "medicines": ("status", STATUS_WORDS),
     "warning_signs": ("tier", TIER_WORDS),
@@ -177,7 +275,7 @@ def item_lines(section: str, data: dict) -> list[str]:
     """The details under an item's headline, in plain words."""
     lines: list[str] = []
     if section == "medicines":
-        lines += [data.get("change_note")]
+        lines += [change_line(data.get("change_note"))]
         if data.get("end_date"):
             lines.append(f"Last day: {data['end_date']}")
     elif section == "follow_ups":
@@ -268,6 +366,27 @@ def medicine_title(name: str, dose: str | None) -> str:
 def also_called(other_names: list[str]) -> str | None:
     names = [name for name in other_names if name]
     return f"Also called {', '.join(names)}" if names else None
+
+
+def medicine_name_line(data: dict) -> str:
+    """The name as written with its other names in brackets: "furosemide (LASIX)"."""
+    name = data.get("name_as_written", "")
+    others = [other for other in data.get("other_names") or [] if other]
+    return f"{name} ({', '.join(others)})" if others else name
+
+
+# The papers often start a change note with the status ("CHANGED: dose increased"), which the
+# card's colored chip already says, so only that repeated word is left out; the rest is unchanged.
+_STATUS_PREFIX = re.compile(
+    r"^\s*(new|changed?|stop(?:ped)?|paused?|continued?|as[ _]needed|not[ _]stated)"
+    r"\s*[:\-\u2013]\s*",
+    re.IGNORECASE,
+)
+
+
+def change_line(change_note: str | None) -> str | None:
+    note = _STATUS_PREFIX.sub("", change_note or "").strip()
+    return f"What changed: {note}" if note else None
 
 
 def end_date_note(end_date: str | None) -> str | None:
@@ -648,7 +767,20 @@ MISSING_FACT = "Not stated in your papers"
 NO_SCHEDULE_FACTS = {"STOPPED": "Stopped, no schedule", "PAUSED": "Paused, no schedule"}
 FLAGGED_CHIP = "Check this one"
 CHANGED_CHIP = "You changed this"
-MEDICINE_FIX_TITLE = "This doesn't match my papers"
+MEDICINE_FIX_TITLE = "Something is different on my papers"
+MEDICINE_QUESTION = "Does this match your papers?"
+REMOVE_INFO_LABEL = "What does Remove do?"
+DATE_PICKER_LABEL = "Pick a date"
+HOURS_PICKER_LABEL = "Pick opening hours"
+FIX_PROBLEM = "Please fix the boxes marked in red first."
+CARD_GUIDE_TITLE = "What each card shows"
+CARD_GUIDE = (
+    ("description", "One thing from your papers, like a medicine, and its details."),
+    ("menu_book", "The page in your papers where it is, so you can check it."),
+    ("check_circle", "Looks right keeps it. Remove takes it out of AfterCare only."),
+    ("edit", "Something different? Open the box at the bottom to fix it."),
+    ("lock", "Your papers never change."),
+)
 MEDICINE_FIX_WARNING = (
     "Only change this if your papers say something different. "
     "You will choose your own reminder times next, on your Schedule page."
@@ -696,11 +828,28 @@ STEP_NAMES = {
 }
 GROUP_OK = "These match my papers"
 GROUP_INTRO = {
-    "warning_signs": "Read each sign, and check that 911 or care team matches your papers.",
-    "care_team": "Check each phone number against your papers.",
-    "diet_limits": "Check each limit against your papers.",
-    "alerts": "Read each note and check it against your papers.",
+    "warning_signs": (
+        "Your papers list these signs to watch for at home. Read each one, and check that the "
+        "colored label says the same thing as your papers."
+    ),
+    "care_team": (
+        "These are the people your papers say to call. Check each name and phone number "
+        "against your papers."
+    ),
+    "diet_limits": "Your papers list these food and drink limits. Check each one against them.",
+    "alerts": "Your papers include these notes. Read each one and check it matches.",
 }
+GROUP_ICONS = {
+    "warning_signs": "health_and_safety",
+    "care_team": "call",
+    "diet_limits": "restaurant",
+    "alerts": "sticky_note_2",
+}
+# What each warning label means, in the papers' own terms: no advice of AfterCare's own.
+TIER_KEY = (
+    ("CALL_911", "Your papers say to call 911 for these."),
+    ("CALL_CARE_TEAM", "Your papers say to call your care team for these."),
+)
 
 # Where the patient is told something, not asked to verify a value, so the honest thing to
 # confirm is that they have read it (ADR-0056).
@@ -848,6 +997,10 @@ CITE_STYLE = (
 
 
 EVIDENCE_TITLE = "See the original wording in your papers"
+
+
+def medicine_page_line(page: object) -> str:
+    return f"Page {page} of your papers"
 
 
 def evidence_heading(page: int) -> str:

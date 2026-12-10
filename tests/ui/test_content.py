@@ -9,6 +9,7 @@ from ui.content import (
     apply_edits,
     ask_about_question,
     calendar_url,
+    change_line,
     clock_label,
     confirmed_note,
     describe_role,
@@ -21,6 +22,7 @@ from ui.content import (
     item_headline,
     item_lines,
     medicine_card_chip,
+    medicine_name_line,
     medicine_title,
     missed_line_label,
     quote_note,
@@ -116,7 +118,7 @@ def test_a_medicine_is_headlined_by_name_and_described_in_plain_words():
     # The dose and how often get their own big tiles (medicine_facts), not a line of text.
     assert item_headline("medicines", MEDICINE) == "furosemide"
     assert item_lines("medicines", MEDICINE) == [
-        "Previously 20 mg.",
+        "What changed: Previously 20 mg.",
         "Last day: 2026-11-01",
     ]
 
@@ -231,6 +233,25 @@ def test_medicine_lines_are_built_from_what_the_papers_gave():
     assert medicine_title("furosemide", None) == "furosemide"
     assert also_called(["LASIX", ""]) == "Also called LASIX"
     assert also_called([]) is None
+
+
+def test_a_medicine_name_line_keeps_its_other_names_in_brackets():
+    data = {"name_as_written": "furosemide", "other_names": ["LASIX", ""]}
+    assert medicine_name_line(data) == "furosemide (LASIX)"
+    assert medicine_name_line({"name_as_written": "lisinopril"}) == "lisinopril"
+
+
+def test_the_change_note_drops_only_the_status_word_the_chip_already_shows():
+    note = "CHANGED: dose increased. Previously 20 mg once daily."
+    assert change_line(note) == "What changed: dose increased. Previously 20 mg once daily."
+    assert change_line("Changed - was 20 mg") == "What changed: was 20 mg"
+    assert change_line("CONTINUE: no change") == "What changed: no change"
+    # Only a status word followed by a colon or dash is left out, never the instruction itself.
+    assert change_line("STOP taking this medicine.") == "What changed: STOP taking this medicine."
+    # A note that does not start with a status word is shown as written.
+    assert change_line("Dose changed from 20 mg") == "What changed: Dose changed from 20 mg"
+    assert change_line("CHANGED:") is None
+    assert change_line(None) is None
     assert end_date_note("2026-11-20") == "Until Nov 20, 2026"
     assert end_date_note(None) is None
     assert end_date_note("soon") is None

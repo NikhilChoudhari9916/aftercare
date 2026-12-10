@@ -6,40 +6,57 @@ from nicegui import ui
 from ui.api_client import BackendUnavailable, Draft, DraftItem, Me, NotSignedIn, Rejected
 from ui.backend import backend, session_token
 from ui.components.art import success_check
-from ui.components.basics import alert, button, chip, tip
+from ui.components.basics import alert, button, chip, status_note, tip
 from ui.components.decision import KEEP, REMOVE, Decision
 from ui.components.shell import app_shell
 from ui.content import (
+    CARD_GUIDE,
+    CARD_GUIDE_TITLE,
     CHANGED_CHIP,
     CONFIRMED_NEXT,
     COURSE_ENDED_CONFIRM,
+    DATE_PICKER_LABEL,
     EDIT_FIELDS,
+    FIELD_PLACEHOLDERS,
+    FIX_PROBLEM,
     FLAGGED_CHIP,
+    GROUP_ICONS,
     GROUP_INTRO,
+    HALF_HOURS,
+    HOURS_PICKER_LABEL,
     MEDICINE_FIX_TITLE,
     MEDICINE_FIX_WARNING,
+    MEDICINE_QUESTION,
     MISSED_INTRO,
     MISSED_TICK,
     MISSED_TITLE,
     NEEDS_LAST_DAY_CONFIRM,
+    REMOVE_INFO_LABEL,
     REMOVE_NOTE,
     REVIEW_LEAD,
     REVIEW_TITLE,
     SELECT_FIELDS,
+    TIER_KEY,
+    TIER_WORDS,
     VISIT_CONFIRM_NOTE,
     Step,
-    also_called,
     apply_edits,
     build_steps,
+    change_line,
+    field_problem,
     group_ok_label,
+    hours_text,
     injection_notice,
     item_chip,
     item_headline,
     item_lines,
     keep_label,
     medicine_facts,
+    medicine_name_line,
+    medicine_page_line,
     missed_line_label,
     needs_close_look,
+    optional_hint,
     quote_note,
     review_counts,
     step_heading,
@@ -100,6 +117,7 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
     decisions: dict[str, str | None] = {item.id: None for item in draft.items}
     editors: dict[str, dict[str, Any]] = {}
     choices: dict[str, Decision] = {}
+    panels: dict[str, ui.element] = {}
     panes: list[ui.element] = []
     position: dict[str, Any] = {"step": 0, "from_review": False}
     # With flagged lines, the patient must say they looked at them before confirming (ADR-0051).
@@ -136,8 +154,22 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
     def go_back() -> None:
         show(last if position["from_review"] else position["step"] - 1)
 
+    def valid(item_ids) -> bool:
+        """Kept items' boxes must pass their checks; a removed item is not checked."""
+        results = [
+            item_is_valid(editors[item_id], panels.get(item_id))
+            for item_id in item_ids
+            if decisions[item_id] != REMOVE
+        ]
+        if not all(results):
+            ui.notify(FIX_PROBLEM, type="warning", position="top")
+        return all(results)
+
     def decide(item_id: str, card: ui.element, value: str | None) -> None:
         """A choice on a single-item step: remember it and move on."""
+        if value == KEEP and not valid([item_id]):
+            choices[item_id].set_value(None)
+            return
         decisions[item_id] = value
         if value == REMOVE:
             card.classes(add="is-removed")
@@ -147,6 +179,8 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
             next_step()
 
     def group_ok(step: Step) -> None:
+        if not valid(step.item_ids):
+            return
         for item_id in step.item_ids:
             if decisions[item_id] is None:
                 decisions[item_id] = KEEP
@@ -166,6 +200,8 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
         confirm.set_enabled(value)
 
     async def submit() -> None:
+        if not valid([item.id for item in draft.items]):
+            return
         confirm.set_enabled(False)
         payload: list[dict[str, Any]] = []
         for item in draft.items:
@@ -245,6 +281,7 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
                     ui.label(line).classes("ac-small")
             if draft.discharge_date:
                 ui.label(f"Discharge date: {draft.discharge_date}").classes("ac-small")
+            card_guide()
 
         with ui.row().classes("w-full items-center justify-between no-wrap"):
             heading = ui.label().classes("font-bold").props('role="status"')
@@ -257,10 +294,16 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
         for step in steps:
             with ui.column().classes("w-full gap-3") as pane:
                 if step.kind == "item":
-                    item_card(by_id[step.item_ids[0]], choices, editors, decide)
+                    item_card(by_id[step.item_ids[0]], choices, editors, decide, panels)
                 else:
                     group_card(
-                        step, by_id, editors, decisions, toggle_remove, lambda s=step: group_ok(s)
+                        step,
+                        by_id,
+                        editors,
+                        decisions,
+                        toggle_remove,
+                        lambda s=step: group_ok(s),
+                        panels,
                     )
             panes.append(pane)
 
@@ -308,9 +351,10 @@ def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
     flagged = item.quote_status == "not_found"
     with ui.row().classes("w-full items-start justify-between no-wrap gap-3"):
         with ui.column().classes("gap-0 min-w-0"):
-            ui.label(item_headline(item.section, data)).classes("font-bold text-xl break-words")
-            if is_medicine and (names := also_called(data.get("other_names") or [])):
-                ui.label(names).classes("ac-small")
+            headline = (
+                medicine_name_line(data) if is_medicine else item_headline(item.section, data)
+            )
+            ui.label(headline).classes("font-bold text-xl break-words")
         with ui.column().classes("gap-1 items-end"):
             status = item_chip(item.section, data)
             if status:
@@ -321,18 +365,28 @@ def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
             changed_chip.set_visibility(False)
     if is_medicine:
         fact_tiles(data)
+    change = change_line(data.get("change_note")) if is_medicine else None
     for line in item_lines(item.section, data):
-        ui.label(line)
+        if line == change:  # in the status chip's colors, so the two read as one
+            status_note(line, data.get("status") or "NEUTRAL")
+        else:
+            ui.label(line)
     course_note = None
     if item.course:
         course_note = alert(
             COURSE_ENDED_CONFIRM if item.course == "ended" else NEEDS_LAST_DAY_CONFIRM
         )
-    ui.label(f"From your papers, page {data.get('source_page', '?')}").classes("ac-small")
+    page = data.get("source_page", "?")
+    page_line = medicine_page_line(page) if is_medicine else f"From your papers, page {page}"
+    ui.label(page_line).classes("ac-small")
     note = quote_note(item.quote_status)
     if note:
         alert(note)
     return changed_chip, course_note
+
+
+# Short values that sit two to a row on a wider screen; the rest take the full width.
+HALF_WIDTH_FIELDS = {"dose", "frequency", "end_date", "when", "phone", "hours"}
 
 
 def fix_panel(
@@ -341,8 +395,11 @@ def fix_panel(
     changed_chip: ui.element,
     on_save=None,
     course_note: ui.element | None = None,
+    panels: dict | None = None,
 ) -> None:
-    """The "Fix it" fields for one item. `on_save` adds a "Save and next" button."""
+    """The "Fix it" fields for one item. `on_save` adds a "Save and next" button.
+
+    `panels` remembers each item's panel, so a box with a problem can be opened and shown."""
     data = item.data
     is_medicine = item.section == "medicines"
 
@@ -354,59 +411,185 @@ def fix_panel(
 
     editors[item.id] = {}
     title = MEDICINE_FIX_TITLE if is_medicine else "Fix it"
-    with ui.expansion(title, icon="edit").classes("ac-fix w-full"):
+    with ui.expansion(title, icon="edit").classes("ac-fix w-full") as panel:
+        if panels is not None:
+            panels[item.id] = panel
         if is_medicine:
-            ui.label(MEDICINE_FIX_WARNING).classes("ac-small")
-        select = SELECT_FIELDS.get(item.section)
-        if select:
-            key, options = select
-            label = "Status" if key == "status" else "What to do"
-            editors[item.id][key] = ui.select(
-                options, value=data.get(key), label=label, on_change=refresh_changed
-            ).classes("w-full")
-        for key, label in EDIT_FIELDS[item.section]:
-            editors[item.id][key] = ui.input(
-                label, value=data.get(key) or "", on_change=refresh_changed
-            ).classes("w-full")
+            with ui.row().classes("ac-fix-note no-wrap items-start gap-2"):
+                ui.icon("info_outline").classes("text-lg")
+                ui.label(MEDICINE_FIX_WARNING)
+        with ui.element("div").classes("ac-fix-grid"):
+            select = SELECT_FIELDS.get(item.section)
+            if select:
+                key, options = select
+                label = "Status" if key == "status" else "What to do"
+                editors[item.id][key] = (
+                    ui.select(options, value=data.get(key), label=label, on_change=refresh_changed)
+                    # A plain dropdown everywhere: Quasar otherwise opens a full-screen dialog
+                    # on a phone, which looks broken here.
+                    .props(
+                        'outlined stack-label behavior=menu popup-content-class="ac-select-menu"'
+                    )
+                    .classes("ac-wide")
+                )
+            for key, label in EDIT_FIELDS[item.section]:
+                field = (
+                    ui.input(
+                        label,
+                        value=data.get(key) or "",
+                        on_change=refresh_changed,
+                        validation=lambda value, k=key: field_problem(k, value, data.get(k)),
+                    )
+                    .props(
+                        f'outlined stack-label hide-bottom-space '
+                        f'placeholder="{FIELD_PLACEHOLDERS.get(key, "")}"'
+                    )
+                    .classes("" if key in HALF_WIDTH_FIELDS else "ac-wide")
+                )
+                editors[item.id][key] = field
+                if key == "end_date":
+                    date_picker(field)
+                elif key == "hours":
+                    hours_picker(field)
+        hint = optional_hint(item.section)
+        if hint:
+            ui.label(hint).classes("ac-small")
         if on_save:
             button("Save and next", kind="soft", arrow=False, on_click=on_save)
 
 
-def item_card(item: DraftItem, choices: dict, editors: dict, decide) -> None:
+def hours_picker(field: ui.input) -> None:
+    """A clock button inside the Hours box: pick when the line opens and closes, and the box
+    reads "8:00 AM to 5:00 PM". The patient can still type days or anything else instead."""
+    with field:
+        with ui.menu().props("no-parent-event") as menu:
+            with ui.column().classes("ac-hours-menu gap-3"):
+                ui.label(HOURS_PICKER_LABEL).classes("font-bold")
+                pick = 'outlined dense behavior=menu popup-content-class="ac-select-menu"'
+                opens = ui.select(HALF_HOURS, value="8:00 AM", label="Opens").props(pick)
+                closes = ui.select(HALF_HOURS, value="5:00 PM", label="Closes").props(pick)
+                opens.classes("w-full")
+                closes.classes("w-full")
+
+                def use_hours() -> None:
+                    field.set_value(hours_text(opens.value, closes.value))
+                    menu.close()
+
+                # The menu is drawn outside the card, so this button carries its own style.
+                ui.button("Use these hours", icon="check", on_click=use_hours).props(
+                    "unelevated no-caps"
+                ).classes("ac-hours-use")
+        with field.add_slot("append"):
+            ui.button(icon="schedule", on_click=menu.open).props(
+                f'flat round dense aria-label="{HOURS_PICKER_LABEL}"'
+            ).classes("ac-date-button")
+
+
+def item_is_valid(fields: dict, panel: ui.element | None) -> bool:
+    """Check every box of one item; open its panel when one is wrong, so the red is seen."""
+    ok = all(
+        [widget.validate() for widget in fields.values() if getattr(widget, "validation", None)]
+    )
+    if not ok and panel is not None:
+        panel.open()
+    return ok
+
+
+def date_picker(field: ui.input) -> None:
+    """A calendar button inside a date box. A picked day fills the box as YYYY-MM-DD, the same
+    text the patient could type, so nothing about how the date is saved changes."""
+    with field:
+        with ui.menu().props("no-parent-event") as menu:
+            ui.date(on_change=menu.close).bind_value(field).props(
+                'mask="YYYY-MM-DD" minimal color="teal-9"'
+            ).classes("ac-date")
+        with field.add_slot("append"):
+            ui.button(icon="event", on_click=menu.open).props(
+                f'flat round dense aria-label="{DATE_PICKER_LABEL}"'
+            ).classes("ac-date-button")
+
+
+def remove_info_button() -> None:
+    """A small (i) that shows what Remove does on hover, so the note takes no room on the card.
+
+    The guide above the steps says the papers do not change, for screens without hover."""
+    # Plain CSS shows the note on hover or focus. Quasar's tooltip turns hover off on any
+    # screen it thinks is a touch screen, so it showed nothing there.
+    label = f"{REMOVE_INFO_LABEL} {REMOVE_NOTE}"
+    with ui.element("span").classes("ac-choice-info").props(f'tabindex=0 aria-label="{label}"'):
+        ui.icon("info_outline")
+        with ui.element("div").classes("ac-info-pop").props('aria-hidden="true"'):
+            ui.label(REMOVE_INFO_LABEL).classes("ac-info-pop-title")
+            ui.label(REMOVE_NOTE)
+
+
+def card_guide() -> None:
+    """Before the first step: what each card shows and what the buttons do."""
+    with ui.column().classes("ac-guide gap-2 fade-up"):
+        ui.label(CARD_GUIDE_TITLE).classes("font-bold")
+        for icon, text in CARD_GUIDE:
+            with ui.row().classes("items-start no-wrap gap-3"):
+                ui.icon(icon).classes("ac-guide-icon")
+                ui.label(text)
+
+
+def item_card(item: DraftItem, choices: dict, editors: dict, decide, panels: dict) -> None:
     """One step for one item: its details, "Looks right" or "Remove", and "Fix it"."""
     flagged = item.quote_status == "not_found"
     with ui.column().classes("ac-card fade-up" + (" is-flagged" if flagged else "")) as card:
         changed_chip, course_note = item_details(item)
         if item.section == "follow_ups":
             ui.label(VISIT_CONFIRM_NOTE).classes("ac-small")
+        is_medicine = item.section == "medicines"
+        if is_medicine:
+            with ui.row().classes("w-full items-center justify-between no-wrap"):
+                ui.label(MEDICINE_QUESTION).classes("font-bold")
+                remove_info_button()
         choices[item.id] = Decision(
             lambda value, i=item.id, c=card: decide(i, c, value),
             keep_label=keep_label(item.section),
         )
-        ui.label(REMOVE_NOTE).classes("ac-small")
+        if not is_medicine:
+            ui.label(REMOVE_NOTE).classes("ac-small")
         fix_panel(
             item,
             editors,
             changed_chip,
             on_save=lambda i=item.id: choices[i].set_value(KEEP),
             course_note=course_note,
+            panels=panels,
         )
 
 
-def group_card(step, by_id: dict, editors: dict, decisions: dict, toggle_remove, on_ok) -> None:
+def group_card(
+    step, by_id: dict, editors: dict, decisions: dict, toggle_remove, on_ok, panels: dict
+) -> None:
     """One step for a whole group: every item still shows its words and can be fixed or removed."""
     with ui.column().classes("ac-card fade-up"):
-        with ui.row().classes("items-center gap-2"):
+        with ui.row().classes("items-center no-wrap gap-3"):
+            ui.icon(GROUP_ICONS.get(step.section, "checklist")).classes("ac-group-icon")
             ui.label(step.label).classes("ac-h2")
             chip(str(len(step.item_ids)), "NEUTRAL")
-        ui.label(GROUP_INTRO.get(step.section, "")).classes("ac-small")
+        with ui.column().classes("ac-fix-note gap-2"):
+            with ui.row().classes("no-wrap items-start gap-2"):
+                ui.icon("info_outline").classes("text-lg")
+                ui.label(GROUP_INTRO.get(step.section, ""))
+            if step.section == "warning_signs":
+                for tier, meaning in TIER_KEY:
+                    with ui.row().classes("items-center no-wrap gap-2 ac-tier-key"):
+                        chip(TIER_WORDS[tier], tier)
+                        ui.label(meaning)
         for item_id in step.item_ids:
             item = by_id[item_id]
-            with ui.column().classes("ac-group-row") as row:
+            accent = item.data.get("tier") if step.section == "warning_signs" else None
+            with ui.column().classes(f"ac-group-row accent-{(accent or 'none').lower()}") as row:
                 changed_chip, _ = item_details(item)
                 with ui.row().classes("ac-row-actions items-center gap-2"):
-                    remove = ui.button("Remove", icon="close").props("flat no-caps")
+                    remove = ui.button("Remove", icon="close").props("flat no-caps dense")
+                    remove.classes("ac-row-remove")
                     remove.on_click(lambda i=item_id, r=row, b=remove: toggle_remove(i, r, b))
-                fix_panel(item, editors, changed_chip)
-        ui.label(REMOVE_NOTE).classes("ac-small")
+                fix_panel(item, editors, changed_chip, panels=panels)
+        with ui.row().classes("no-wrap items-start gap-2 ac-papers-note"):
+            ui.icon("lock").classes("text-base")
+            ui.label(REMOVE_NOTE)
         button(group_ok_label(step.section), on_click=on_ok, arrow=False)

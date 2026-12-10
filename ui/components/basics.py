@@ -46,6 +46,12 @@ def chip(label: str, kind: str = "NEUTRAL", icon: str | None = None) -> ui.eleme
     return el
 
 
+def status_note(text: str, kind: str) -> ui.label:
+    """A line in the same colors as the chip of that kind, such as a medicine's change note."""
+    background, color = CHIP_COLORS.get(kind, CHIP_COLORS["NEUTRAL"])
+    return ui.label(text).classes("ac-status-note").style(f"background:{background};color:{color}")
+
+
 def alert(text: str) -> ui.label:
     return ui.label(text).classes("ac-alert").props('role="alert"')
 

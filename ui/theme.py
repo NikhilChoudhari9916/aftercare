@@ -275,6 +275,7 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
 .ac-card :focus-visible, .ac-bar :focus-visible, .q-menu :focus-visible { outline-color: var(--primary); }
 
 /* Chips, notes and quotes */
+.ac-status-note { width: 100%; padding: 10px 14px; border-radius: 14px; font-weight: 600; }
 .ac-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 12px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; line-height: 1.5; width: fit-content; flex: none; white-space: nowrap; }
 .ac-alert { background: var(--danger-soft); color: var(--danger-ink); border-radius: 16px; padding: 12px 14px; font-weight: 600; width: 100%; }
 .ac-tip { background: rgba(110, 231, 194, 0.12); color: #DFF7EE; border: 1px solid rgba(110, 231, 194, 0.30); border-radius: 16px; padding: 12px 14px; width: 100%; }
@@ -289,8 +290,36 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
 .ac-fact.is-missing .ac-fact-label, .ac-fact.is-missing .ac-fact-value { color: var(--danger-ink); }
 .ac-card.is-flagged { box-shadow: 0 0 0 3px var(--coral); }
 /* One step that holds several items (warning signs, phone numbers, diet limits) */
-.ac-group-row { width: 100%; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
-.ac-card .ac-group-row:first-of-type { border-top: 0; padding-top: 4px; }
+.ac-group-row {
+  width: 100%; gap: 8px; padding: 14px 14px 12px 16px; border-radius: 16px;
+  border: 1px solid var(--line); border-left: 5px solid var(--primary-soft); background: var(--surface);
+}
+.ac-group-row.accent-call_911 { border-left-color: var(--danger); }
+.ac-group-row.accent-call_care_team { border-left-color: #E8A33D; }
+.ac-group-icon {
+  font-size: 1.5rem; color: var(--primary); background: var(--primary-soft); padding: 8px;
+  border-radius: 12px; flex: none;
+}
+.ac-tier-key { font-size: 0.88rem; flex-wrap: wrap; row-gap: 4px; }
+.q-btn.ac-row-remove {
+  padding: 2px 12px; border-radius: 999px; font-weight: 600; font-size: 0.88rem;
+  background: var(--danger-soft); color: var(--danger-ink) !important;
+}
+.ac-group-row.is-removed .q-btn.ac-row-remove { background: var(--primary-soft); color: var(--primary-dark) !important; }
+/* Inside a grouped row, "Fix it" is a quiet link-like line, not another boxed card. */
+.ac-group-row .q-expansion-item.ac-fix { border: 0; border-radius: 0; }
+.ac-group-row .ac-fix .q-expansion-item__container > .q-item {
+  min-height: 36px; padding: 0 4px; font-size: 0.92rem; font-weight: 600; color: var(--primary-dark);
+}
+.ac-group-row .ac-fix .q-item__section--avatar { min-width: 32px; }
+.ac-group-row .ac-fix .nicegui-expansion-content { padding: 6px 0 4px; }
+/* On a phone the label goes above a long sign, so the words get the full width. */
+@media (max-width: 520px) {
+  .ac-group-row { padding: 12px 12px 10px 14px; }
+  .ac-group-row > .nicegui-row:first-child { flex-direction: column-reverse; gap: 6px; }
+  .ac-group-row > .nicegui-row:first-child > .nicegui-column:last-child { align-items: flex-start; }
+}
+.ac-papers-note { font-size: 0.85rem; color: var(--ink-soft); line-height: 1.45; }
 .ac-group-row.is-removed > :not(.ac-row-actions) { opacity: 0.45; }
 .ac-row-actions .q-btn { color: var(--ink); }
 @media (max-width: 420px) { .ac-facts { grid-template-columns: 1fr; } }
@@ -307,9 +336,68 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
 .q-btn.ac-choice .q-icon { font-size: 1.2rem; }
 .q-btn.ac-choice .q-btn__content { flex-wrap: nowrap; white-space: nowrap; }
 .q-btn.ac-choice:active { transform: scale(0.97); }
+/* A light tint before a choice, so the two read as keep and remove; a choice fills it solid. */
+.q-btn.ac-choice-keep { background: var(--primary-soft); color: var(--primary-dark); border-color: #B5DDD0; }
+.q-btn.ac-choice-remove { background: var(--danger-soft); color: var(--danger-ink); border-color: #F5C2B9; }
 .q-btn.ac-choice.is-keep { background: var(--primary); color: #fff; border-color: var(--primary); }
 .q-btn.ac-choice.is-remove { background: var(--danger); color: #fff; border-color: var(--danger); }
-.q-expansion-item.ac-fix { border-radius: 16px; border: 1px solid var(--line); }
+.ac-choice-info {
+  position: relative; flex: 0 0 auto; display: inline-flex; font-size: 1.5rem;
+  color: var(--primary); cursor: default; transition: color 0.15s ease;
+}
+.ac-choice-info:hover, .ac-choice-info:focus-visible { color: var(--primary-dark); outline: none; }
+.ac-info-pop {
+  display: none; position: absolute; right: -9px; top: calc(100% + 12px); z-index: 20; width: 270px;
+  max-width: calc(100vw - 48px); padding: 12px 14px; border-radius: 14px; font-size: 0.9rem;
+  font-weight: 500; line-height: 1.45; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-top: 3px solid var(--primary);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
+}
+/* A small pointer from the card up to the (i). */
+.ac-info-pop::before {
+  content: ""; position: absolute; top: -9px; right: 14px; width: 12px; height: 12px;
+  background: var(--primary); transform: rotate(45deg); border-radius: 2px;
+}
+.q-btn.ac-date-button { color: var(--primary); }
+.ac-date { border-radius: 14px; }
+.ac-hours-menu { padding: 14px; width: 240px; }
+.q-btn.ac-hours-use {
+  width: 100%; min-height: 44px; border-radius: 999px; font-weight: 700;
+  background: var(--primary); color: #fff;
+}
+.ac-info-pop-title { font-weight: 700; color: var(--primary-dark); margin-bottom: 4px; }
+.ac-choice-info:hover .ac-info-pop, .ac-choice-info:focus .ac-info-pop { display: block; }
+.ac-guide {
+  width: 100%; padding: 16px 18px; border-radius: 20px; color: var(--white);
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.ac-guide-icon { font-size: 1.3rem; color: var(--mint); flex-shrink: 0; margin-top: 1px; }
+.q-expansion-item.ac-fix { border-radius: 16px; border: 1px solid var(--line); overflow: hidden; }
+.ac-fix .q-expansion-item__container > .q-item { min-height: 52px; }
+.ac-fix .q-expansion-item__container > .q-item .q-icon { color: var(--primary); }
+/* NiceGUI pads its own inner box, so only that one is set: no padding stacked on padding. */
+.ac-fix .nicegui-expansion-content { padding: 2px 12px 14px; gap: 14px; }
+.ac-fix-note {
+  width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 0.92rem; line-height: 1.45;
+  background: var(--primary-soft); color: var(--primary-dark);
+}
+.ac-fix-grid { display: grid; grid-template-columns: 1fr; gap: 14px; width: 100%; }
+@media (min-width: 560px) {
+  .ac-fix-grid { grid-template-columns: 1fr 1fr; }
+  .ac-fix-grid > .ac-wide { grid-column: 1 / -1; }
+}
+.ac-fix .q-field--outlined .q-field__control { border-radius: 12px; background: var(--surface); }
+.ac-fix .q-field--outlined .q-field__control:before { border-color: var(--line); }
+.ac-fix .q-field--outlined.q-field--focused .q-field__control:after { border-color: var(--primary); border-width: 2px; }
+.ac-fix .q-field--focused .q-field__label { color: var(--primary); }
+/* A box with a problem stays red, focused or not, so the teal focus never hides it. */
+.ac-fix .q-field--outlined.q-field--error .q-field__control:before,
+.ac-fix .q-field--outlined.q-field--error .q-field__control:after { border-color: var(--danger); }
+.ac-fix .q-field--error .q-field__label, .ac-fix .q-field--error .q-field__bottom { color: var(--danger); }
+.ac-fix .q-field__label { color: var(--ink-soft); font-weight: 600; }
+.q-menu.ac-select-menu { border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); padding: 4px 0; }
+.ac-select-menu .q-item { min-height: 44px; color: var(--ink); }
+.ac-select-menu .q-item--active { color: var(--primary-dark); background: var(--primary-soft); font-weight: 700; }
 
 /* Upload box: dark glass with a dashed edge */
 .q-uploader.ac-drop {
