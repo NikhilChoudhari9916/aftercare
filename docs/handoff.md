@@ -6,8 +6,10 @@ checks, and code merges them. It is built behind `ORCHESTRATOR=1` (with `SPECIAL
 by default. Six multi-part eval cases are in `tests/eval/multi_part_cases.json`; run them with
 `python -m tests.eval.run_eval --full-path --cases tests/eval/multi_part_cases.json`. The live run
 (2026-12-10, once per case, $0.72, also ADR-0063's evaluation) is in
-[`assignment6/orchestrator-eval.md`](assignment6/orchestrator-eval.md): 6/6 multi-part and 36/38
-existing cases right, 4/4 Tier 1, no over-escalation. Both switches stay off until the team reviews it.
+[`assignment6/orchestrator-eval.md`](assignment6/orchestrator-eval.md): 6/6 multi-part cases right;
+36/38 existing cases (revision 19 with the switches off: 35/38), 4/4 Tier 1, no over-escalation, but
+P2-T4 and P1-U1 got worse. Both switches stay off until the team reviews it. The local
+`spending.json` doesn't hold every earlier live run; the console bill is the true total.
 
 **Assignment 4 update (2026-11-21):** [ADR-0047](decisions/0047-original-medicine-list-answers.md)
 adds original-row answers for the two common list questions and clarification for an unresolved

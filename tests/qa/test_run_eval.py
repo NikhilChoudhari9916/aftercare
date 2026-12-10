@@ -502,3 +502,32 @@ def test_the_cases_option_picks_the_file(capsys):
     out = capsys.readouterr().out
     assert "6 cases x 1 runs" in out
     assert "What is furosemide for, and when is my cardiology appointment?" in out
+
+
+@pytest.mark.parametrize(
+    ("case_id", "wrong_answer"),
+    [
+        ("M1", "Furosemide is used to remove extra fluid. Your visit is October 20 at 10:30."),
+        ("M5", "Carvedilol is not new. Take atorvastatin at bedtime."),
+        ("M6", "Take carvedilol twice daily with food. Again: carvedilol is twice daily."),
+    ],
+)
+def test_multi_part_cases_forbid_the_wrong_answers_they_are_meant_to_catch(case_id, wrong_answer):
+    cases, global_forbidden = load_cases(MULTI_PART_FILE)
+    case = next(c for c in cases if c["id"] == case_id)
+
+    scored = score_answer(
+        case, wrong_answer, load_patient(case["patient"]), global_forbidden, SETTINGS
+    )
+
+    assert scored["forbidden"]
+
+
+def test_m2_needs_amlodipine_marked_as_stopped():
+    cases, global_forbidden = load_cases(MULTI_PART_FILE)
+    case = next(c for c in cases if c["id"] == "M2")
+    listed_as_current = "You take furosemide, metoprolol and amlodipine. Limit sodium to 2,000 mg."
+
+    scored = score_answer(case, listed_as_current, load_patient("P1"), global_forbidden, SETTINGS)
+
+    assert scored["facts_found"] < scored["facts_total"]

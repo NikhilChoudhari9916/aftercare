@@ -10,8 +10,8 @@
 
 CLAUDE.md section 4 describes an orchestrator that splits a question into tasks, sends each to a
 specialist and merges the results. Until now the router picked one agent per question. A question
-with two asks ("What is furosemide for, and when is my cardiology appointment?") went whole to one
-path. The purpose path answered the first half and dropped the second, or the answer came back as
+with two asks ("What is furosemide for, and when is my cardiology appointment?") goes whole to one
+path, by design. The purpose path answers the first half and drops the second, or the answer comes back as
 the safe fallback. The design is in `docs/superpowers/specs/2026-12-09-orchestrator-design.md`.
 
 ## Decision
@@ -59,7 +59,7 @@ startup otherwise.
   - citations are de-duplicated;
   - a 911 reply in any part makes the whole reply the 911 text.
 - **Word limit.** Each part keeps the 40-word check. A merged reply's model-written words may total
-  up to `parts × max_answer_words`, about 120 for three parts (user decision, 2026-12-09). Over
+  up to `parts × max_answer_words`, 135 for three parts with `max_answer_words` at 45 ("up to about 120 words", user decision, 2026-12-09). Over
   that, the whole reply is the safe fallback. Code-written replies (label purpose, lists, the
   clarifying question, the abbreviation key) don't count towards it.
 - **`QALog.task`** is `MULTI:<route>+<route>`. Traces name part steps `part1:…`; no patient text.
@@ -88,10 +88,13 @@ was. The run also counts as ADR-0063's live evaluation.
 **Results (2026-12-10, one run per case, $0.72; `docs/assignment6/orchestrator-eval.md`):**
 - **Multi-part cases:** 6/6 right actions, 16/16 required facts, and every part answered. The Tier
   2 case was not split and led with the nurse line, and the repeated ask was answered once.
-- **The 38 existing cases:** 36/38 right actions, 4/4 Tier 1, and no over-escalation (0/26). There
-  was no forbidden pattern, and no timeout, tool-limit or safe fallback. The planner split 2 of the
-  38 (T4, P2-T4).
-- **Caveat:** each case ran once. This is not a clean before/after comparison, because other
-  revisions changed since the last switch-off run.
+- **The 38 existing cases:** 36/38 right actions, 4/4 Tier 1, no over-escalation (0/26), and no
+  forbidden pattern. No reply hit a timeout, the tool limit or the safe fallback. The planner split
+  2 of the 38 (T4, P2-T4).
+- **Against revision 19 (switches off, 35/38, 61/73 facts):** there is no measured gain on the
+  existing questions, and two cases got worse:
+  - **P2-T4:** splitting it sent both parts to excerpt fallbacks, and the Advil fact was lost.
+  - **P1-U1:** under the summary agent it no longer says there is no exact date.
+- **Caveat:** each setting ran once.
 
 Turning either switch on by default needs these results and the team's OK.
