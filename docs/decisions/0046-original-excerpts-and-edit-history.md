@@ -2,7 +2,8 @@
 
 - **Status:** Accepted by explicit user instruction, 2026-11-21. Superseded in part by
   ADR-0048 (the FDA label may answer a plain purpose question the papers do not) and by ADR-0059
-  (the answer-release rule: the model's own answer is released behind the checks).
+  (the answer-release rule: the model's own answer is released behind the checks), and by
+  ADR-0066 (a recorded edit no longer stops Ask; only the edited item is withheld).
 - **Supersedes:** Answer release in ADR-0045, synthesized answer evidence in ADR-0043,
   and treating edited fields as paper facts in ADR-0040
 

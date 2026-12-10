@@ -178,7 +178,9 @@ def test_edit_comparisons_and_emergency_handling_still_take_precedence(client, d
     assert response.status_code == 200 and not rows(db, patient_id)["ok"]
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
-    assert ask(client, patient_id, "Which medicine is new?").json()["outcome"] == "conflict"
+    listed = ask(client, patient_id, "Which medicine is new?").json()
+    assert listed["outcome"] != "conflict"  # ADR-0066: a recorded edit no longer stops Ask
+    assert "37 mg" not in listed["answer"]
     body = ask(client, patient_id, "Which medicine is new? My chest hurts badly").json()
     assert body["outcome"] == "emergency" and body["answer"] == TIER1_MESSAGE
 

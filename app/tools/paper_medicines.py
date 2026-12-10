@@ -29,7 +29,8 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
     if context.db is None:
         raise ToolError("Original medicine-list entries are unavailable.")
     profile = load_confirmed_profile(context.db, context.patient_id)
-    if profile is None or profile.review_notices:
+    # An edited medicine has no anchor, so the count check below refuses a partial list.
+    if profile is None or profile.review_blocks_answers:
         raise ToolError("Please review your original papers before using the medicine list.")
     version = context.db.get(ProfileVersion, profile.version_id)
     pages = context.db.exec(

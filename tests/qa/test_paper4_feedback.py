@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from sqlmodel import select
 
-from app.documents.changes import original_excerpt
+from app.documents.changes import EDITED_ITEMS_NOTE, original_excerpt
 from app.ingestion.pdf_reader import read_pdf
 from app.models import DocumentPage, ProfileChange, ProfileVersion
 from app.qa.abbreviation_answers import abbreviation_question, paper_abbreviations
@@ -86,7 +86,7 @@ def test_unknown_patient_cannot_borrow_paper4_terms(db, paper4_words):
     assert paper_abbreviations(db, "somebody-else") == []
 
 
-def test_a_definition_does_not_clear_the_existing_edit_block(client, db, paper4_words, llm):
+def test_an_edit_no_longer_blocks_ask_but_still_blocks_the_calendar(client, db, paper4_words, llm):
     version = db.exec(select(ProfileVersion).where(ProfileVersion.patient_id == paper4_words)).one()
     db.add(
         ProfileChange(
@@ -103,13 +103,12 @@ def test_a_definition_does_not_clear_the_existing_edit_block(client, db, paper4_
         llm.queue_reply(reply("TIER 3"))
     definition = ask(client, paper4_words, "What does SOB mean?").json()
     assert "shortness of breath" in definition["answer"]
-    blocked = ask(client, paper4_words, "What are my meds?").json()
-    assert blocked["outcome"] == "conflict"
-    assert "Originally extracted end date" in blocked["answer"]
-    assert "2026-12-09" in blocked["answer"]
-    assert "Hospital course" not in blocked["answer"]
-    assert "Billing / coding" not in blocked["answer"]
-    assert len(blocked["answer"]) < 1400
+    listed = ask(client, paper4_words, "What are my meds?").json()
+    assert listed["outcome"] != "conflict"  # ADR-0066: Ask goes on with a fixed note
+    assert listed["answer"].endswith(EDITED_ITEMS_NOTE)
+    assert "2026-12-09" not in listed["answer"]  # the user's edit is never an answer fact
+    assert "Hospital course" not in listed["answer"]
+    assert "Billing / coding" not in listed["answer"]
     assert client.get(f"/patients/{paper4_words}/schedule.ics").status_code == 409
 
 

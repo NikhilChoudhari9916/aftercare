@@ -46,6 +46,9 @@ class ConfirmedProfile(BaseModel):
     # The database IDs of the medicines and follow-ups above, in the same order. The patient's
     # plan (reminder times, visit choices) is attached to these (ADR-0042).
     review_notices: list[str] = []
+    # True only when edits exist but their history cannot be recovered (legacy profiles): then
+    # every clinical item is withheld and Ask shows the notices instead of answering (ADR-0066).
+    review_blocks_answers: bool = False
     medicine_ids: list[str] = []
     follow_up_ids: list[str] = []
 
@@ -104,6 +107,7 @@ def load_confirmed_profile(db: Session, patient_id: str) -> ConfirmedProfile | N
 
     return ConfirmedProfile(
         review_notices=notices,
+        review_blocks_answers=bool(notices) and not changed_ids,
         version_id=version.id,
         version=version.version,
         confirmed_at=version.confirmed_at,

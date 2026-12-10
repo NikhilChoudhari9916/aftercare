@@ -57,7 +57,9 @@ def test_a_medicine_the_patient_removed_is_not_in_the_medicine_chunks(client, db
     )
 
     assert response.status_code == 200
-    assert chunks_of(db, patient_id) == []
+    chunks = chunks_of(db, patient_id)
+    assert chunks  # the rest of the papers stays searchable (ADR-0066)
+    assert all("amlodipine" not in c.text.casefold() for c in chunks)
     assert response.json()["review_notices"]
     assert "item removed" in response.json()["review_notices"][0]
 
@@ -171,8 +173,9 @@ def test_removed_medicine_cannot_be_found_in_any_original_pdf_passage(client, db
         "amlodipine" not in c.text.casefold() and "norvasc" not in c.text.casefold()
         for c in chunks_of(db, patient_id)
     )
-    assert search(db, patient_id, "furosemide") == []
-    assert search(db, patient_id, "sodium") == []  # conflict blocks the whole Q&A path
+    # Unedited items are still found in the original papers (ADR-0066).
+    assert search(db, patient_id, "furosemide")
+    assert search(db, patient_id, "sodium")
 
 
 def test_edited_dose_does_not_reappear_from_the_original_quote_or_pdf(client, db, ready):
@@ -375,3 +378,45 @@ def test_startup_adds_retrieval_state_to_an_existing_database_without_losing_row
     with Session(engine) as db:
         assert db.get(User, user_id) is not None
     engine.dispose()
+
+
+def test_an_index_emptied_by_the_old_edit_rule_is_rebuilt_without_the_edited_item(
+    client, db, ready
+):
+    patient_id, extraction = ready
+    removed = next(
+        i
+        for i in extraction["items"]
+        if i["section"] == "medicines" and i["data"]["name_as_written"] == "amlodipine"
+    )
+    client.put(
+        f"/patients/{patient_id}/profile",
+        json=decide_all(extraction, **{removed["id"]: {"action": "remove"}}),
+    )
+    for chunk in chunks_of(db, patient_id):  # what the old rule left: no passages at all
+        db.delete(chunk)
+    db.commit()
+
+    assert search(db, patient_id, "furosemide")
+    assert search(db, patient_id, "amlodipine norvasc") == []
+
+
+def test_an_edited_contact_hides_only_passages_with_its_disputed_old_value(client, db, ready):
+    from app.documents.changes import edited_item_markers
+
+    patient_id, extraction = ready
+    contact = next(i for i in extraction["items"] if i["section"] == "care_team")
+    edited = {**contact["data"], "hours": "8:00 AM to 5:00 PM"}
+    client.put(
+        f"/patients/{patient_id}/profile",
+        json=decide_all(extraction, **{contact["id"]: {"data": edited}}),
+    )
+    version = db.get(ProfileVersion, extraction["version_id"])
+
+    markers = edited_item_markers(db, version)
+    texts = [c.text for c in chunks_of(db, patient_id)]
+
+    assert contact["data"]["name"] not in markers  # unedited name: its passages stay
+    assert all("8:00 AM to 5:00 PM" not in t for t in texts)  # the edit is never indexed
+    if contact["data"].get("hours"):
+        assert all(contact["data"]["hours"] not in t for t in texts)
