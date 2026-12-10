@@ -989,10 +989,12 @@ ASK_EXAMPLES = (
 )
 ANSWER_TAG = re.compile(r"\[([DLTS]\d+)\]")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
-# A little pill-shaped label. Inline, so the page needs no new style rules.
+# A little pill-shaped label. Inline, so the page needs no new style rules. It sits on the white
+# answer card, so it uses the sheet colors (theme PRIMARY_SOFT / PRIMARY_DARK), not the mint
+# accent meant for the dark backdrop, which was nearly invisible there.
 CITE_STYLE = (
     "display:inline-block;margin-left:.35rem;padding:.05rem .55rem;border-radius:999px;"
-    "font-size:.78rem;background:rgba(159,231,207,.18);color:#9FE7CF;white-space:nowrap"
+    "font-size:.78rem;font-weight:600;background:#E0F2EC;color:#0A4F41;white-space:nowrap"
 )
 
 
@@ -1012,9 +1014,16 @@ def citation_labels(citations: list) -> dict[str, str]:
     return {citation.id: citation.label for citation in citations}
 
 
+# The backend's fixed note after an answer when the patient edited a confirmed item (ADR-0066,
+# app/documents/changes.py EDITED_ITEMS_NOTE). It is shown in its own box, apart from the answer.
+EDITED_NOTE_START = "You changed some details from your papers."
+
+
 def answer_html(text: str, labels: dict[str, str]) -> str:
     """The answer as safe HTML: everything is escaped first, then **bold** and [D1] tags are made.
 
+    Paragraphs (split at blank lines) become <p>; runs of "- " lines become one list, so a
+    medicine-by-medicine answer reads as rows; the edited-details note gets its own box.
     A tag with no known label is dropped, so a patient never sees a bare code like [D7].
     """
     safe = _BOLD.sub(r"<b>\1</b>", escape(text))
@@ -1023,4 +1032,26 @@ def answer_html(text: str, labels: dict[str, str]) -> str:
         label = labels.get(match.group(1))
         return f'<span style="{CITE_STYLE}">{escape(label)}</span>' if label else ""
 
-    return ANSWER_TAG.sub(tag, safe).replace("\n", "<br>")
+    safe = ANSWER_TAG.sub(tag, safe)
+    parts: list[str] = []
+    items: list[str] = []
+    for block in (b.strip() for b in re.split(r"\n\s*\n", safe)):
+        if not block:
+            continue
+        lines = block.split("\n")
+        if all(line.startswith("- ") for line in lines):
+            items += [line[2:] for line in lines]
+            continue
+        if items:
+            parts.append(_list_html(items))
+            items = []
+        css = "ac-answer-note" if block.startswith(escape(EDITED_NOTE_START)) else ""
+        parts.append(f'<p class="{css}">' if css else "<p>")
+        parts[-1] += block.replace("\n", "<br>") + "</p>"
+    if items:
+        parts.append(_list_html(items))
+    return "".join(parts)
+
+
+def _list_html(items: list[str]) -> str:
+    return '<ul class="ac-answer-list">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
