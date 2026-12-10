@@ -547,8 +547,8 @@ def build_question_graph(
 
     def planner(state: QuestionState) -> dict[str, Any]:
         """Ask the planner. Two or three parts go to the `parts` node. A one-part plan keeps
-        today's path with the planner's route; an error or a plan code rejects keeps today's path
-        exactly, router included (ADR-0065)."""
+        today's path with the planner's route (a lone OUT_OF_SCOPE still asks the router); an
+        error or a plan code rejects keeps today's path exactly, router included (ADR-0065)."""
         question, _ = resolve_reference(deps.profile, state["question"], deps.recall)
         try:
             plan = deps.llm.extract(
@@ -571,6 +571,9 @@ def build_question_graph(
             return {}
         checks = [*state["failed_checks"], *(["PLAN_TRUNCATED"] if cleaned.truncated else [])]
         if len(cleaned.parts) == 1:
+            if cleaned.parts[0].route == "OUT_OF_SCOPE":
+                # A refusal is never final on one model's reading: the router decides it too.
+                return {"failed_checks": checks}
             return {"preset_route": cleaned.parts[0].route, "failed_checks": checks}
         return {"route": "MULTI", "plan": cleaned.parts, "failed_checks": checks}
 

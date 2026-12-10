@@ -30,7 +30,7 @@ startup otherwise.
   - it leaves out a meaningful word of the question;
   - it drops a "what is it for" ask.
 
-  Duplicate parts are joined into one. A one-part plan only skips the router's own model call.
+  Duplicate parts are joined into one. A one-part plan only skips the router's own model call, except a lone OUT_OF_SCOPE part: a refusal also gets the router's reading (found in a live check on 2026-12-10, when the planner once refused "Can I take Advil for my back?").
 - **Never split:**
   - **Tier 2:** one MEDICINE part with the whole question, as today.
   - **Tier 1:** never reaches the planner; the gate answers it first.
