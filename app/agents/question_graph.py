@@ -35,6 +35,7 @@ from app.agents.merge import PartResult, merge_parts
 from app.agents.plan import Plan, PlanPart, ToolBudget, clean_plan, orchestrator_on
 from app.agents.replies import OUT_OF_SCOPE_REPLY, SCHEDULE_REPLY, fallback_reply
 from app.config import Settings
+from app.documents.changes import EDITED_ITEMS_NOTE
 from app.enrichment.openfda import LabelText
 from app.llm import LLM, LLMError, LLMResponse
 from app.memory.session import Recall
@@ -273,7 +274,9 @@ def build_question_graph(
             return "emergency"
         if abbreviation_question(state["question"]):
             return "paper_term"
-        return "document_changes" if deps.profile.review_notices else "load_context"
+        # Only an unrecoverable edit history stops Ask; a recorded edit is withheld from the
+        # profile and search, and the answer goes on with a fixed note (ADR-0066).
+        return "document_changes" if deps.profile.review_blocks_answers else "load_context"
 
     def emergency(state: QuestionState) -> dict[str, Any]:
         # The fixed words, with no model and no retrieval (ADR-0030, ADR-0041).
@@ -1111,8 +1114,13 @@ def _retrieval_mode(deps: QuestionDeps) -> str:
 def _result(deps: QuestionDeps, state: QuestionState, started: float) -> QuestionResult:
     gate = state.get("gate")
     sources = state.get("sources") or SourceBook()
+    reply = state["reply"]
+    if deps.profile.review_notices and state["outcome"] not in ("emergency", "conflict"):
+        # After the validators and the merge, so it never counts toward the word limit and the
+        # Tier 2 care-team line still comes first. The 911 words are never changed.
+        reply = f"{reply}\n\n{EDITED_ITEMS_NOTE}"
     return QuestionResult(
-        reply=state["reply"],
+        reply=reply,
         followups=state.get("followups", []),
         citations=_citations(sources, state.get("cited", [])),
         outcome=state["outcome"],

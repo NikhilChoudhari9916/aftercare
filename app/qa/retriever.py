@@ -70,7 +70,7 @@ class Retriever:
         if state is None or state.patient_id != patient_id or not state.ready:
             # Do this before ranking or loading vectors: an old index can hold removed text.
             index_patient(self._db, patient_id)
-        if profile.review_notices:
+        if profile.review_blocks_answers:
             return []
         chunk_query = (
             select(Chunk)
@@ -81,6 +81,11 @@ class Retriever:
             .order_by(Chunk.position)
         )
         chunks = list(self._db.exec(chunk_query).all())
+        if not chunks and profile.review_notices:
+            # Indexed before ADR-0066 dropped every passage after an edit: rebuild it once,
+            # now keeping the papers minus the edited items.
+            index_patient(self._db, patient_id)
+            chunks = list(self._db.exec(chunk_query).all())
         if any(TABLE_CONTENT.match(chunk.section) for chunk in chunks):
             # Previously indexed PDFs may still carry a Sig line as a heading. Rebuild
             # only this patient's approved index, using the usual confirmation checks.

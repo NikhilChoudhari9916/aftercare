@@ -153,7 +153,9 @@ def test_an_edit_conflict_bypasses_the_answering_model_but_never_the_emergency_g
     llm = scripted()
     deps = make_deps(llm)
     notice = "Original document: 25 mg. Your edited dose: 37 mg. Please check your documents."
-    deps = replace(deps, profile=deps.profile.model_copy(update={"review_notices": [notice]}))
+    # A legacy profile whose edit history is lost still stops before the model (ADR-0066).
+    blocked = {"review_notices": [notice], "review_blocks_answers": True}
+    deps = replace(deps, profile=deps.profile.model_copy(update=blocked))
     result = run_question(deps, "What dose is listed?")
     assert result.outcome == "conflict" and notice in result.reply and llm.calls == []
     assert result.tool_names == [] and result.citations == []

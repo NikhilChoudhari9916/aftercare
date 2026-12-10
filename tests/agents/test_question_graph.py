@@ -11,6 +11,7 @@ from app.agents.question_graph import (
     Route,
     run_question,
 )
+from app.documents.changes import EDITED_ITEMS_NOTE
 from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.memory.session import Recall, Turn
 from app.prompts import load_prompt
@@ -639,10 +640,10 @@ def test_a_vague_ordinary_question_gets_no_care_team_line():
 
 
 def test_the_changes_need_checking_reply_leads_with_the_contact_for_a_tier_2_patient():
+    # Only an edit history that cannot be recovered still stops Ask (ADR-0066).
     deps = make_deps(scripted(), tier=Tier.CARE_TEAM)
-    deps = replace(
-        deps, profile=deps.profile.model_copy(update={"review_notices": ["Dose was edited."]})
-    )
+    blocked = {"review_notices": ["Dose was edited."], "review_blocks_answers": True}
+    deps = replace(deps, profile=deps.profile.model_copy(update=blocked))
 
     result = run_question(deps, "my ankles are swollen")
 
@@ -650,6 +651,35 @@ def test_the_changes_need_checking_reply_leads_with_the_contact_for_a_tier_2_pat
     assert result.reply.startswith(care_team_lead(deps.profile))
     assert "Dose was edited." in result.reply
     assert NO_CARE_TEAM_LINE not in result.reply
+
+
+def test_a_recorded_edit_no_longer_stops_the_answer_and_adds_the_fixed_note_last():
+    llm = scripted(
+        routes=[route("SCHEDULE", "my ankles are swollen", None)],
+        replies=[use_tool(), say(GOOD_TIER2)],
+    )
+    deps = make_deps(llm, tier=Tier.CARE_TEAM, answer_release="excerpts")
+    deps = replace(
+        deps, profile=deps.profile.model_copy(update={"review_notices": ["Dose was edited."]})
+    )
+
+    result = run_question(deps, "my ankles are swollen")
+
+    assert result.outcome == "answered"
+    assert result.reply.startswith(care_team_lead(deps.profile))  # the contact still leads
+    assert result.reply.endswith(EDITED_ITEMS_NOTE)
+    assert "Dose was edited." not in result.reply  # the comparison stays on Summary
+
+
+def test_an_emergency_with_a_recorded_edit_is_the_fixed_911_text_alone():
+    deps = make_deps(scripted(), tier=Tier.EMERGENCY)
+    deps = replace(
+        deps, profile=deps.profile.model_copy(update={"review_notices": ["Dose was edited."]})
+    )
+
+    result = run_question(deps, "my chest hurts")
+
+    assert result.outcome == "emergency" and result.reply == TIER1_MESSAGE
 
 
 def test_a_blocked_model_answer_for_a_tier_2_patient_leads_with_the_contact():

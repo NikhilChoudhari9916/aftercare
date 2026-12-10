@@ -8,6 +8,13 @@ from sqlmodel import Session, select
 from app.models import DocumentPage, ProfileChange, ProfileStatus, ProfileVersion, RetrievalState
 
 CHECK_DOCUMENTS = "Please check your documents or call your healthcare provider."
+# Added under an Ask answer while an edit is unreviewed (ADR-0066). Fixed words, no patient text.
+EDITED_ITEMS_NOTE = (
+    "You changed some details from your papers. Those changed details are not used in this "
+    "answer. Open Summary to review them."
+)
+# A before-value shorter than this ("1", "PO") would hide too much unrelated paper text.
+MIN_MARKER_CHARS = 4
 
 
 def original_excerpt(original: str, before: dict) -> str:
@@ -126,3 +133,45 @@ def change_notices(db: Session, version: ProfileVersion) -> tuple[list[str], set
         )
         notices.append("\n\n".join(lines))
     return notices, {change.item_id for change in changes}
+
+
+def edited_item_markers(db: Session, version: ProfileVersion) -> list[str]:
+    """Words that identify an edited or removed item in the original papers (ADR-0066).
+
+    Any original passage holding one of them stays out of search, so neither the disputed
+    original value nor the item itself can become answer evidence. Broad on purpose: a passage
+    about an unrelated item is lost rather than an edited one kept.
+    """
+    markers: set[str] = set()
+    for change in db.exec(
+        select(ProfileChange).where(
+            ProfileChange.patient_id == version.patient_id,
+            ProfileChange.profile_version_id == version.id,
+        )
+    ).all():
+        before = json.loads(change.before_data)
+        after = json.loads(change.after_data) if change.after_data is not None else {}
+        if before.get("source_quote"):
+            markers.add(str(before["source_quote"]))
+        if change.after_data is None or change.section == "medicines":
+            # A removed item, or a medicine whose dose may sit next to its name in any row,
+            # is hidden wherever it is named. An edited contact or visit is hidden only where
+            # its disputed old value appears, so "call the nurse line" passages stay.
+            for key in ("name_as_written", "what", "name", "text"):
+                if before.get(key):
+                    markers.add(str(before[key]))
+            markers.update(str(name) for name in before.get("other_names") or [])
+        if change.section == "medicines" and before.get("name_as_written"):
+            # Papers often shorten "metoprolol succinate ER" to "metoprolol".
+            markers.add(str(before["name_as_written"]).split()[0])
+        for key, value in before.items():
+            if after.get(key) != value and isinstance(value, str):
+                markers.add(value)
+    return sorted(m for m in (" ".join(m.split()) for m in markers) if len(m) >= MIN_MARKER_CHARS)
+
+
+def mentions_any(text: str, markers: list[str]) -> bool:
+    flat = " ".join(text.split()).casefold()
+    return any(
+        re.search(r"(?<!\w)" + re.escape(marker.casefold()) + r"(?!\w)", flat) for marker in markers
+    )
