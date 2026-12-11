@@ -1,0 +1,52 @@
+"""The final notebook still runs from top to bottom and still shows what it says it shows."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+NOTEBOOK = Path(__file__).resolve().parent.parent / "notebooks" / "aftercare_final.ipynb"
+
+# Runs each code cell in one namespace, as a kernel would. A separate process, because the
+# notebook sets its own environment and database before importing the app.
+RUNNER = """
+import json, sys
+cells = json.load(open(sys.argv[1]))["cells"]
+namespace = {"__name__": "__main__"}
+for cell in cells:
+    if cell["cell_type"] == "code":
+        exec(compile("".join(cell["source"]), "<notebook>", "exec"), namespace)
+"""
+
+
+def test_the_notebook_runs_and_its_checks_hold():
+    result = subprocess.run(  # noqa: S603  (our own interpreter and our own notebook)
+        [sys.executable, "-c", RUNNER, str(NOTEBOOK)],
+        cwd=NOTEBOOK.parent,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr[-3000:]
+    for line in (
+        "Models: scripted, free",
+        "Quote check: {'verified': 11}",
+        "Stopped or as-needed medicine in the file: False",
+        "Exactly the fixed 911 text: True",
+        "Calendar file: 409",
+        "Sam reading Alex's schedule: 404",
+        "Patient words in the trace: False",
+        "Busy: 503",
+        "Emergency while full: 200 True",
+    ):
+        assert line in result.stdout, line
+
+
+def test_the_saved_notebook_uses_the_free_scripted_models():
+    cells = json.loads(NOTEBOOK.read_text())["cells"]
+    setup = "".join(next(c for c in cells if c["cell_type"] == "code")["source"])
+
+    assert "USE_REAL_MODEL = False" in setup
+    assert "sk-ant" not in NOTEBOOK.read_text()  # no key is ever saved in the file
