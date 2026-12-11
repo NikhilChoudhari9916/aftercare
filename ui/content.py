@@ -186,6 +186,10 @@ def field_problem(key: str, raw: str | None, original: str | None = None) -> str
     unchanged = value == (original or "").strip()
     if not value:
         return None if key in OPTIONAL_FIELDS else "Please fill this in, or remove the item."
+    if unchanged:
+        # "Looks right" re-checks every box: the papers' own words, such as "988" or
+        # "TTY 711", must never block the step or force the patient to retype them.
+        return None
     limit = 500 if key in LONG_FIELDS else 200
     if len(value) > limit:
         return f"Please keep this under {limit} letters."
@@ -200,7 +204,7 @@ def field_problem(key: str, raw: str | None, original: str | None = None) -> str
         digits = sum(char.isdigit() for char in value)
         if not _PHONE_CHARS.fullmatch(value) or not 7 <= digits <= 15:
             return "Use a phone number like 555-123-4567."
-    if unchanged or key in ("end_date", "phone"):
+    if key in ("end_date", "phone"):
         return None
     if looks_like_typing_mistake(value):
         return TYPO_PROBLEM
@@ -275,7 +279,7 @@ def item_lines(section: str, data: dict) -> list[str]:
     """The details under an item's headline, in plain words."""
     lines: list[str] = []
     if section == "medicines":
-        lines += [change_line(data.get("change_note"))]
+        lines += [change_line(data.get("change_note"), data.get("status"))]
         if data.get("end_date"):
             lines.append(f"Last day: {data['end_date']}")
     elif section == "follow_ups":
@@ -376,16 +380,25 @@ def medicine_name_line(data: dict) -> str:
 
 
 # The papers often start a change note with the status ("CHANGED: dose increased"), which the
-# card's colored chip already says, so only that repeated word is left out; the rest is unchanged.
-_STATUS_PREFIX = re.compile(
-    r"^\s*(new|changed?|stop(?:ped)?|paused?|continued?|as[ _]needed|not[ _]stated)"
-    r"\s*[:\-\u2013]\s*",
-    re.IGNORECASE,
-)
+# card's colored chip already says. Only that same word is left out, and only when a colon or a
+# spaced dash follows it: "Stop: metoprolol" on a CHANGED card and "New-onset" stay as written.
+_STATUS_WORDS = {
+    "NEW": r"new",
+    "CHANGED": r"changed?",
+    "STOPPED": r"stop(?:ped)?",
+    "PAUSED": r"paused?",
+    "CONTINUED": r"continued?",
+    "AS_NEEDED": r"as[ _]needed",
+    "NOT_STATED": r"not[ _]stated",
+}
 
 
-def change_line(change_note: str | None) -> str | None:
-    note = _STATUS_PREFIX.sub("", change_note or "").strip()
+def change_line(change_note: str | None, status: str | None = None) -> str | None:
+    note = (change_note or "").strip()
+    words = _STATUS_WORDS.get((status or "").upper())
+    if words:
+        prefix = re.compile(rf"^(?:{words})(?:\s*:|\s+[-\u2013](?=\s))\s*", re.IGNORECASE)
+        note = prefix.sub("", note).strip()
     return f"What changed: {note}" if note else None
 
 
