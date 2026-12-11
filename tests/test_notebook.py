@@ -40,6 +40,9 @@ def test_the_notebook_runs_and_its_checks_hold():
         "Patient words in the trace: False",
         "Busy: 503",
         "Emergency while full: 200 True",
+        "[picture: How one question flows through AfterCare]",
+        "[picture: The two-part question, step by step]",
+        "MEDICINE  agent tools: ",
     ):
         assert line in result.stdout, line
 
