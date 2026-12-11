@@ -284,11 +284,11 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
             card_guide()
 
         with ui.row().classes("w-full items-center justify-between no-wrap"):
-            heading = ui.label().classes("font-bold").props('role="status"')
+            heading = ui.label().classes("ac-kicker").props('role="status"')
             back = ui.button("Back", icon="arrow_back", on_click=go_back)
-            back.props("flat no-caps color=white")
-        progress = ui.linear_progress(value=0, show_value=False, size="8px").props(
-            'rounded color="teal-3" track-color="white"'
+            back.props("flat no-caps").classes("ac-quiet")
+        progress = ui.linear_progress(value=0, show_value=False, size="6px").props(
+            'rounded color="primary" track-color="grey-4"'
         )
 
         for step in steps:
@@ -501,7 +501,7 @@ def date_picker(field: ui.input) -> None:
     with field:
         with ui.menu().props("no-parent-event") as menu:
             ui.date(on_change=menu.close).bind_value(field).props(
-                'mask="YYYY-MM-DD" minimal no-unset color="teal-9"'
+                'mask="YYYY-MM-DD" minimal no-unset color="primary"'
             ).classes("ac-date")
         with field.add_slot("append"):
             ui.button(icon="event", on_click=menu.open).props(

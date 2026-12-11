@@ -1,7 +1,8 @@
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from html import escape
 from typing import Literal
 
@@ -1046,19 +1047,13 @@ ASK_DISCLAIMER = "AfterCare explains your papers. It is not medical advice and c
 ASK_WAITING = "Looking through your papers..."
 ASK_UNAVAILABLE = "AfterCare couldn't answer just now. Please try again in a moment."
 ASK_EXAMPLES = (
+    "What do I take today?",
     "What is each of my medicines for?",
     "Which medicine is new?",
-    "When should I call my care team?",
+    "When is my next visit?",
 )
 ANSWER_TAG = re.compile(r"\[([DLTS]\d+)\]")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
-# A little pill-shaped label. Inline, so the page needs no new style rules. It sits on the white
-# answer card, so it uses the sheet colors (theme PRIMARY_SOFT / PRIMARY_DARK), not the mint
-# accent meant for the dark backdrop, which was nearly invisible there.
-CITE_STYLE = (
-    "display:inline-block;margin-left:.35rem;padding:.05rem .55rem;border-radius:999px;"
-    "font-size:.78rem;font-weight:600;background:#E0F2EC;color:#0A4F41;white-space:nowrap"
-)
 
 
 EVIDENCE_TITLE = "See the original wording in your papers"
@@ -1082,18 +1077,29 @@ def citation_labels(citations: list) -> dict[str, str]:
 EDITED_NOTE_START = "You changed some details from your papers."
 
 
-def answer_html(text: str, labels: dict[str, str]) -> str:
+def answer_html(text: str, labels: dict[str, str], kinds: dict[str, str] | None = None) -> str:
     """The answer as safe HTML: everything is escaped first, then **bold** and [D1] tags are made.
 
     Paragraphs (split at blank lines) become <p>; runs of "- " lines become one list, so a
     medicine-by-medicine answer reads as rows; the edited-details note gets its own box.
     A tag with no known label is dropped, so a patient never sees a bare code like [D7].
+    A source from the patient's papers is a highlighter tag the page can open (data-cite holds
+    only the ID, which ANSWER_TAG limits to a letter and digits); a drug-label source is an
+    outlined tag, so it never looks like the patient's own papers (ADR-0048).
     """
     safe = _BOLD.sub(r"<b>\1</b>", escape(text))
 
     def tag(match: re.Match) -> str:
-        label = labels.get(match.group(1))
-        return f'<span style="{CITE_STYLE}">{escape(label)}</span>' if label else ""
+        source_id = match.group(1)
+        label = labels.get(source_id)
+        if not label:
+            return ""
+        if (kinds or {}).get(source_id) == "label":
+            return f'<span class="ac-cite-label">{escape(label)}</span>'
+        return (
+            f'<span class="ac-cite" role="button" tabindex="0" data-cite="{source_id}">'
+            f"{escape(label)}</span>"
+        )
 
     safe = ANSWER_TAG.sub(tag, safe)
     parts: list[str] = []
@@ -1118,3 +1124,325 @@ def answer_html(text: str, labels: dict[str, str]) -> str:
 
 def _list_html(items: list[str]) -> str:
     return '<ul class="ac-answer-list">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+
+# --- the new Ask workspace and its rail (ADR-0068) ---------------------------------------------
+
+ASK_PLACEHOLDER = "Ask about your papers, medicines or visits"
+ASK_EMPTY_LEAD = (
+    "Ask in your own words. Answers come from the papers you confirmed, and you can see "
+    "the lines they used."
+)
+ASK_WAITING_SHORT = "Looking through your papers…"
+READ_ALOUD = "Read aloud"
+GAP_CHIP = "Not answered from your papers"
+GAP_HINT = (
+    "Try asking about one medicine by name, or look through your Summary and Schedule. "
+    "Your pharmacist or care team can answer anything your papers don't cover."
+)
+NEW_PAPERS_PENDING = "You uploaded new papers. Check them so AfterCare uses the latest version."
+SCHEDULE_TODAY_TITLE = "Your schedule for today"
+SCHEDULE_TODAY_NOTE = "From your Schedule page, built from the papers you confirmed."
+# Replies not answered from the papers get the "not in your papers" frame, never a dead end.
+GAP_OUTCOMES = ("fallback", "out_of_scope", "conflict")
+_TIME_QUESTION = re.compile(
+    r"\b(take|due|have)\b.*\b(today|now|tonight|this (morning|afternoon|evening)|"
+    r"at \d{1,2}(:\d{2})?\s*(am|pm)?|morning|evening|bedtime)\b",
+    re.IGNORECASE,
+)
+
+
+def ask_greeting(display_name: str) -> str:
+    first = display_name.strip().split(" ")[0] if display_name.strip() else ""
+    return f"Hi {first}, what would you like to know?" if first else "What would you like to know?"
+
+
+def papers_chip_text(confirmed_at: str | None) -> str:
+    """ "Using the papers you confirmed · Dec 1" (or without the day if it is unknown)."""
+    try:
+        day = datetime.fromisoformat(confirmed_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return "Using the papers you confirmed"
+    return f"Using the papers you confirmed · {day.strftime('%b')} {day.day}"
+
+
+def reply_kind(outcome: str, tier: int) -> str:
+    """How a reply is framed: "emergency", "gap" (not answered from the papers), "care_team" or
+    "answer". The backend decides every word; only the card around them changes."""
+    if outcome == "emergency":
+        return "emergency"
+    if outcome in GAP_OUTCOMES:
+        return "gap"
+    if tier == 2:
+        return "care_team"
+    return "answer"
+
+
+def asks_what_to_take_when(question: str) -> bool:
+    """ "What do I take at 6pm?", "what's due tonight": a question the Schedule page answers."""
+    return bool(_TIME_QUESTION.search(question))
+
+
+def spoken_text(text: str) -> str:
+    """The answer as plain words for the browser's read-aloud voice: no tags, no bold marks."""
+    plain = ANSWER_TAG.sub("", _BOLD.sub(r"\1", text))
+    return re.sub(r"\s+", " ", plain).strip()
+
+
+def source_title(page: int | None) -> str:
+    return f"From your papers, page {page}" if page else "From your papers"
+
+
+def citation_kinds(citations: list) -> dict[str, str]:
+    """Source ID -> "paper" or "label": a drug-label tag must never look like the papers."""
+    return {citation.id: citation.kind for citation in citations}
+
+
+# --- the Today rail -----------------------------------------------------------------------------
+
+TODAY_NO_TIMES = "No daily reminder times yet. Choose them on your Schedule page."
+TODAY_NO_PROFILE = "Check your newest papers to mark doses here."
+MARK_TAKEN = "Mark taken"
+SAVE_TAKEN = "Save"
+CANCEL = "Cancel"
+UNDO = "Undo"
+DOSE_FAILED = "That didn't save. Please try again."
+NEXT_VISIT_TITLE = "Next visit"
+LAST_VISIT_TITLE = "Last listed visit"
+NO_VISIT = "No visits are listed in your papers."
+VISIT_PASSED = "This date has passed. Call your care team if you still need this visit."
+CALL_911_TITLE = "Call 911 if"
+CARE_TEAM_TITLE = "Your care team"
+SEE_SCHEDULE = "See your schedule"
+SEE_SUMMARY = "See all of them in your Summary"
+PREPARE_VISIT = "Prepare for this visit"
+BACK_TO_TODAY = "Back to Today"
+PAGE_NOTE = "Highlighted lines are the ones this answer used. The darker one is the tag you picked."
+_CALL_911_PREFIX = "Your papers say to call 911 for: "
+_CONTACT_LINE = re.compile(r"^(?P<name>.+?): (?P<phone>.+?)(?: \((?P<hours>.+)\))?\.?$")
+TIMELINE_START, TIMELINE_END = 6, 24  # the rail's day runs from 6 AM to midnight
+
+
+def confirm_dose_text(name: str) -> str:
+    return f"Save {name} as taken now?"
+
+
+def taken_word(status: str | None, clock: str) -> str:
+    return f"Missed, {clock}" if status == "MISSED" else f"Taken {clock}"
+
+
+def to_local(iso_moment: str, offset_minutes: int) -> datetime:
+    """A moment in the browser's own time, as a plain datetime. `offset_minutes` is what the
+    browser's Date.getTimezoneOffset() returns: minutes behind UTC (300 in New York in winter).
+    A moment without a time zone is taken to be UTC, as the backend stores it."""
+    moment = datetime.fromisoformat(iso_moment.replace("Z", "+00:00"))
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC).replace(tzinfo=None)
+    return moment - timedelta(minutes=offset_minutes)
+
+
+def local_clock(iso_moment: str, offset_minutes: int) -> str:
+    moment = to_local(iso_moment, offset_minutes)
+    return clock_label(f"{moment.hour:02d}:{moment.minute:02d}")
+
+
+def local_day_and_time(iso_moment: str, offset_minutes: int) -> str:
+    """ "Dec 9, 2026 at 4:07 PM", in the browser's own time (never UTC)."""
+    moment = to_local(iso_moment, offset_minutes)
+    clock = clock_label(f"{moment.hour:02d}:{moment.minute:02d}")
+    return f"{moment.strftime('%b')} {moment.day}, {moment.year} at {clock}"
+
+
+def dose_marks(daily: Sequence, doses: Sequence, today: date, offset_minutes: int) -> dict:
+    """(slot index, medicine item ID) -> the dose report that covers it today.
+
+    A medicine taken twice a day sits in two slots; today's reports for it fill its slots in time
+    order. Code only: nothing here judges whether a dose was right."""
+    marks: dict[tuple[int, str], object] = {}
+    item_ids = {line.item_id for slot in daily for line in slot.medicines if line.item_id}
+    for item_id in sorted(item_ids):
+        slots = [
+            index
+            for index, slot in enumerate(daily)
+            for line in slot.medicines
+            if line.item_id == item_id
+        ]
+        reports = sorted(
+            (
+                entry
+                for entry in doses
+                if entry.medicine_item_id == item_id
+                and to_local(entry.occurred_at, offset_minutes).date() == today
+            ),
+            key=lambda entry: entry.occurred_at,
+        )
+        for index, entry in zip(slots, reports, strict=False):
+            marks[(index, item_id)] = entry
+    return marks
+
+
+def timeline_share(hhmm: str) -> float | None:
+    """Where a time sits on the rail's 6 AM to midnight line, from 0 to 1; None if outside it."""
+    try:
+        hour, minute = (int(part) for part in hhmm.split(":"))
+    except ValueError:
+        return None
+    hours = hour + minute / 60
+    if not TIMELINE_START <= hours <= TIMELINE_END:
+        return None
+    return (hours - TIMELINE_START) / (TIMELINE_END - TIMELINE_START)
+
+
+def next_visit(follow_ups: Sequence, today: date) -> tuple[object | None, bool]:
+    """(visit, has its date passed?) for the rail. The next visit dated today or later (the
+    patient's date, else the papers'); else the first with no date; else the latest, marked as
+    passed, so the rail never says "no visits" when the papers list one."""
+    upcoming, undated, passed = [], [], []
+    for line in follow_ups:
+        chosen_or_papers = line.date or getattr(line, "papers_date", None)
+        try:
+            day = date.fromisoformat(chosen_or_papers) if chosen_or_papers else None
+        except ValueError:
+            day = None
+        if day is None:
+            undated.append(line)
+        elif day >= today:
+            upcoming.append((day, line))
+        else:
+            passed.append((day, line))
+    if upcoming:
+        return min(upcoming, key=lambda pair: pair[0])[1], False
+    if undated:
+        return undated[0], False
+    if passed:
+        return max(passed, key=lambda pair: pair[0])[1], True
+    return None, False
+
+
+def date_tile(iso_day: str | None) -> tuple[str, str] | None:
+    """("DEC", "15") for a visit's date tile, or None when the date is unknown."""
+    try:
+        day = date.fromisoformat(iso_day) if iso_day else None
+    except ValueError:
+        return None
+    return (day.strftime("%b").upper(), str(day.day)) if day else None
+
+
+def warning_lines(summary) -> list[str]:
+    """The papers' own call-911 signs, without the sentence around them."""
+    lines = []
+    for section in summary.sections:
+        if section.key != "call_911":
+            continue
+        for line in section.lines:
+            text = line.text.removeprefix(_CALL_911_PREFIX).rstrip(".").strip()
+            if text:
+                lines.append(text[:1].upper() + text[1:])
+    return lines
+
+
+@dataclass(frozen=True)
+class Contact:
+    name: str
+    phone: str
+    hours: str | None
+
+
+def care_team_contacts(summary) -> list[Contact]:
+    """The care team, read back from the Summary's "Who to call" lines ("Name: phone (hours).")."""
+    contacts = []
+    for section in summary.sections:
+        if section.key != "care_team":
+            continue
+        for line in section.lines:
+            match = _CONTACT_LINE.match(line.text.strip())
+            if match:
+                contacts.append(Contact(match["name"], match["phone"], match["hours"]))
+    return contacts
+
+
+def tel_href(phone: str) -> str | None:
+    """A tap-to-call link, or None when the text holds too few digits to be a number."""
+    digits = re.sub(r"[^\d+]", "", phone.split(" or ")[0])
+    return f"tel:{digits}" if sum(char.isdigit() for char in digits) >= 3 else None
+
+
+# --- setup, before the papers are confirmed -----------------------------------------------------
+
+SETUP_LEAD = "Three steps, then you can ask anything about your papers."
+SETUP_STEPS = ("Upload your papers", "Check what we found", "Ask anything")
+SETUP_UPLOAD_TEXT = (
+    "Add the PDF you were given when you left the hospital. AfterCare reads every page."
+)
+SETUP_CHECK_TEXT = (
+    "Look at each one and confirm, fix or remove it. AfterCare only uses what you confirm."
+)
+_FOUND_WORDS = (
+    ("medicines", "medicine", "medicines"),
+    ("warning_signs", "warning sign", "warning signs"),
+    ("care_team", "phone number", "phone numbers"),
+    ("follow_ups", "visit", "visits"),
+)
+
+
+def setup_stage(has_summary: bool, draft_status: str | None) -> int:
+    """0 = upload, 1 = check, 2 = ready to ask."""
+    if has_summary:
+        return 2
+    return 1 if draft_status else 0
+
+
+def found_sentence(items: Sequence) -> str:
+    """ "We found 7 medicines, 4 warning signs and 1 visit in your papers." """
+    counts = Counter(item.section for item in items)
+    parts = [
+        f"{counts[key]} {one if counts[key] == 1 else many}"
+        for key, one, many in _FOUND_WORDS
+        if counts[key]
+    ]
+    if not parts:
+        return "We read your papers."
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"We found {listed} in your papers."
+
+
+# --- the Summary's "what changed" card (tester feedback, docs/assignment/user-sessions.md) ---
+
+WHAT_CHANGED_TITLE = "What changed in your medicines"
+WHAT_CHANGED_NONE = "Your papers don't mark any medicine as new, changed, stopped or paused."
+_CHANGE_ORDER = ("NEW", "CHANGED", "STOPPED", "PAUSED")
+
+
+def what_changed(medicines: Sequence) -> list[tuple[str, str, str | None]]:
+    """(medicine, status, the papers' change note) for every medicine the papers mark as new,
+    changed, stopped or paused, in that order. Only the papers' own status and note are used."""
+    rows = [m for m in medicines if m.status in _CHANGE_ORDER]
+    rows.sort(key=lambda m: _CHANGE_ORDER.index(m.status))
+    return [(m.name, m.status, m.note) for m in rows]
+
+
+# --- times shown in the browser's own time zone (testers saw UTC on Visit prep) ---
+
+# Runs in the browser: rewrites every <time data-local> into the person's local date and time.
+LOCALIZE_TIMES_JS = (
+    "document.querySelectorAll('time[data-local]').forEach((t) => { "
+    "const d = new Date(t.dateTime); if (isNaN(d)) { return; } "
+    "t.textContent = d.toLocaleString(undefined, {month: 'short', day: 'numeric', "
+    "year: 'numeric', hour: 'numeric', minute: '2-digit'}); t.removeAttribute('data-local'); })"
+)
+
+
+def local_time_html(iso_moment: str, *, seconds: bool = False) -> str:
+    """A <time> element the browser turns into local time. Until then (or without JavaScript) it
+    reads as UTC and says so. Everything in it is escaped."""
+    try:
+        moment = datetime.fromisoformat(iso_moment.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return escape(str(iso_moment))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    moment = moment.astimezone(UTC)
+    clock = moment.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")
+    fallback = f"{moment.strftime('%b')} {moment.day}, {moment.year} at {clock} UTC"
+    stamp = escape(moment.isoformat(), quote=True)
+    return f'<time data-local datetime="{stamp}">{escape(fallback)}</time>'
