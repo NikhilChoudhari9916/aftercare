@@ -158,8 +158,16 @@ _PHONE_CHARS = re.compile(r"[\d\s()+.\-]+(?:\s*(?:x|ext\.?)\s*\d+)?", re.IGNOREC
 
 _REPEATED_CHUNK = re.compile(r"([a-z]{2,4})\1{1,}[a-z]*\1", re.IGNORECASE)
 _NO_VOWEL_RUN = re.compile(r"[b-df-hj-np-tv-xz]{6,}", re.IGNORECASE)
-_NUMBER_WORDS = re.compile(r"\b(one|two|three|four|five|six|half|quarter|a|an)\b|\d", re.IGNORECASE)
+# "per sliding scale" is a real dose with no number in it; "½" is not matched by \d.
+_NUMBER_WORDS = re.compile(
+    r"\b(one|two|three|four|five|six|half|quarter|a|an|sliding scale)\b|\d", re.IGNORECASE
+)
+_MIXED_REPEAT = re.compile(r"([a-z0-9]{2,4})\1", re.IGNORECASE)
 TYPO_PROBLEM = "This doesn't look like words from your papers. Please check for typing mistakes."
+
+
+def _is_mixed(chunk: str) -> bool:
+    return any(char.isdigit() for char in chunk) and any(char.isalpha() for char in chunk)
 
 
 def looks_like_typing_mistake(value: str) -> bool:
@@ -168,8 +176,13 @@ def looks_like_typing_mistake(value: str) -> bool:
         letter_digit_switches = sum(
             1 for a, b in zip(token, token[1:], strict=False) if a.isdigit() != b.isdigit()
         )
+        repeat = _MIXED_REPEAT.search(token)
         if (
-            letter_digit_switches >= 2  # "40mg" and "B12" switch once
+            # "40mg" and "B12" switch once; short notation such as "q8h", "A1c" and
+            # "CHA2DS2" switch more, so only a long or very mixed token counts.
+            letter_digit_switches >= 4
+            or (letter_digit_switches >= 2 and len(token) > 8)
+            or (repeat and _is_mixed(repeat.group(1)))  # "23rf23rf"
             or _REPEATED_CHUNK.search(token)
             or _NO_VOWEL_RUN.search(token)
             or len(token) > 25  # longer than any medicine name
@@ -208,7 +221,8 @@ def field_problem(key: str, raw: str | None, original: str | None = None) -> str
         return None
     if looks_like_typing_mistake(value):
         return TYPO_PROBLEM
-    if key == "dose" and not _NUMBER_WORDS.search(value):
+    has_amount = _NUMBER_WORDS.search(value) or any(char.isnumeric() for char in value)
+    if key == "dose" and not has_amount:
         return "A dose needs an amount, like 40 mg or one tablet."
     return None
 

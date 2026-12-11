@@ -77,6 +77,25 @@ def test_rates_are_per_ask_request(db: Session):
     assert report.steps["model:agent"].count == 1
 
 
+def test_a_retry_inside_a_split_part_counts_as_a_retry(db: Session):
+    add_request(db, "a" * 32, steps=(("part1:retry", "retry", 1),))
+    add_request(db, "b" * 32)
+
+    assert build_report(db).workflows["ask"].retry_rate == 0.5
+
+
+def test_busy_refusals_do_not_pull_asks_latency_down(db: Session):
+    add_request(db, "a" * 32, total_ms=4000)
+    add_request(db, "b" * 32, total_ms=6000)
+    for index in range(3):
+        add_request(db, str(index) * 32, outcome=None, error_category="busy", total_ms=2)
+
+    ask = build_report(db).workflows["ask"]
+
+    assert ask.requests == 5 and ask.busy_rate == 0.6
+    assert (ask.p50_ms, ask.p95_ms) == (4000, 6000)
+
+
 def test_the_since_window_leaves_out_older_requests(db: Session):
     add_request(db, "a" * 32, created_at=datetime.now(UTC) - timedelta(hours=5))
     add_request(db, "b" * 32)

@@ -298,6 +298,12 @@ def test_ordinary_words_from_discharge_papers_are_not_caught():
         assert not looks_like_typing_mistake(typed), typed
 
 
+def test_medical_shorthand_with_numbers_is_not_called_a_typing_mistake():
+    for typed in ("every 8 hours (q8h)", "q12h", "A1c 7.2", "HbA1c", "CHA2DS2-VASc score"):
+        assert not looks_like_typing_mistake(typed), typed
+    assert looks_like_typing_mistake("23rf23rf")
+
+
 def test_a_changed_box_is_checked_but_the_papers_own_words_never_are():
     assert field_problem("frequency", "once dailywefwefwef", "once daily") == TYPO_PROBLEM
     assert field_problem("text", "heart murmur", "chest pain") is None  # a real doubled word
@@ -309,6 +315,8 @@ def test_a_dose_needs_an_amount():
     assert field_problem("dose", "one tablet", "40 mg") is None
     assert field_problem("dose", "half a tablet", "40 mg") is None
     assert field_problem("dose", "20 mg", "40 mg") is None
+    assert field_problem("dose", "½ tablet", "40 mg") is None
+    assert field_problem("dose", "per sliding scale", "40 mg") is None
 
 
 def test_unchanged_words_from_the_papers_never_block_the_step():

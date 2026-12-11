@@ -501,7 +501,7 @@ def date_picker(field: ui.input) -> None:
     with field:
         with ui.menu().props("no-parent-event") as menu:
             ui.date(on_change=menu.close).bind_value(field).props(
-                'mask="YYYY-MM-DD" minimal color="teal-9"'
+                'mask="YYYY-MM-DD" minimal no-unset color="teal-9"'
             ).classes("ac-date")
         with field.add_slot("append"):
             ui.button(icon="event", on_click=menu.open).props(

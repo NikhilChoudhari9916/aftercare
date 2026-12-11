@@ -34,6 +34,15 @@ def _already_used(engine, request_id: str) -> bool:
         return True
 
 
+# The method the client sends is stored only when it is a standard one, so a made-up method
+# cannot put arbitrary text in the trace table.
+STANDARD_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
+
+
+def stored_method(method: str) -> str:
+    return method if method in STANDARD_METHODS else "OTHER"
+
+
 class TraceMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -50,7 +59,7 @@ class TraceMiddleware:
         if request_id and await run_in_threadpool(_already_used, engine, request_id):
             request_id = None
         buffer = TraceBuffer(request_id or uuid4().hex)
-        buffer.method = scope["method"]
+        buffer.method = stored_method(scope["method"])
         status = 500
         started = time.monotonic()
 
