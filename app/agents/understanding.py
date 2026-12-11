@@ -56,13 +56,19 @@ def profile_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
 
 
 def grounded_focus(
-    profile: ConfirmedProfile, name: str | None, question: str, recall: Recall
+    profile: ConfirmedProfile,
+    name: str | None,
+    question: str,
+    recall: Recall,
+    whole_message: str | None = None,
 ) -> tuple[str | None, bool]:
     """The medicine the model said a message is about, checked by code.
 
     Returns (focus, guessed). `focus` is the profile's own name, or None. `guessed` is True when
-    the model named a medicine that the message and the recent conversation never mention: the
-    model then chose it from what it knows about medicines, so the caller asks which one is meant.
+    the message does not name the model's medicine and the conversation does not settle it: the
+    model then chose it from what it knows about medicines, or picked one of several, so the
+    caller asks which one is meant. `whole_message` is the patient's full message when
+    `question` is one part of it: "it" in one part may mean a medicine another part names.
     """
     if not name:
         return None, False  # the model read the message as not about one medicine
@@ -74,18 +80,21 @@ def grounded_focus(
     medicine = profile_medicine(profile, name)
     if medicine is None:
         return None, True  # not one of the patient's confirmed medicines
-    turns = recall.turns[-RECENT_TURNS:]
-    mentioned = {
-        found
-        for turn in turns
-        for found in (
-            *named_medicines(profile, turn.question),
-            *named_medicines(profile, turn.answer),
-            *([turn.focus_medicine] if turn.focus_medicine else []),
+    # "It" means the medicine of the latest turn that mentions one, and only if that turn
+    # mentions just one: after "furosemide and metoprolol", "it" could be either, so even a
+    # model that picks one of them is guessing.
+    if whole_message:
+        mentioned = set(named_medicines(profile, whole_message))
+        if mentioned:
+            return (medicine, False) if mentioned == {medicine} else (None, True)
+    for turn in reversed(recall.turns[-RECENT_TURNS:]):
+        mentioned = set(
+            named_medicines(profile, turn.question)
+            or ([turn.focus_medicine] if turn.focus_medicine else [])
+            or named_medicines(profile, turn.answer)
         )
-    }
-    if medicine in mentioned:
-        return medicine, False
+        if mentioned:
+            return (medicine, False) if mentioned == {medicine} else (None, True)
     return None, True
 
 

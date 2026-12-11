@@ -51,6 +51,18 @@ def load_cases(path: Path = CASES_FILE) -> tuple[str, list[dict]]:
     return data["patient"], data["cases"]
 
 
+def profile_for(profile: ConfirmedProfile, case: dict) -> ConfirmedProfile:
+    """The patient's profile, with any other names the case stores for a medicine."""
+    aliases = case.get("aliases") or {}
+    medicines = [
+        m.model_copy(update={"other_names": aliases[m.name_as_written]})
+        if m.name_as_written in aliases
+        else m
+        for m in profile.medicines
+    ]
+    return profile.model_copy(update={"medicines": medicines})
+
+
 def recall_for(case: dict) -> Recall:
     turns = tuple(Turn(question=q, answer=a) for q, a in case.get("recent", []))
     return Recall(turns=turns)
@@ -112,13 +124,14 @@ def run(
         if only and case["id"] not in only:
             continue
         recall = recall_for(case)
+        patient_profile = profile_for(profile, case)
         for attempt in range(1, runs + 1):
             row = {"id": case["id"], "run": attempt, "question": case["question"]}
             try:
                 decision = llm.extract(
                     model=settings.model_fast,
                     system=system,
-                    user=_router_message(profile, case["question"], recall),
+                    user=_router_message(patient_profile, case["question"], recall),
                     schema=schema,
                     max_tokens=max_tokens,
                     on_usage=on_usage,
@@ -127,7 +140,7 @@ def run(
                 row.update(error=type(error).__name__, ok=False)
                 rows.append(row)
                 continue
-            reading = checked_reading(profile, case["question"], recall, decision)
+            reading = checked_reading(patient_profile, case["question"], recall, decision)
             checks = score(case["expect"], reading)
             row.update(
                 route=reading.route,

@@ -87,10 +87,12 @@ class Settings(BaseModel):
     # Every model call in one question must end by then: the safety check's 10 seconds plus
     # the agent's 30. A call that would run past it is cut short, and no new one starts.
     question_deadline_seconds: float = 40.0
-    router_prompt_version: str = "v1"  # prompts/router_system_prompt_{version}.txt
+    # prompts/router_system_prompt_{version}.txt. v3 is v1 plus the reading of what a message
+    # asks (ADR-0070), which decides the list and purpose replies.
+    router_prompt_version: str = "v3"
     # The summary and schedule agents (ADR-0063). Off until their prompts have had the real-model
-    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v2 (v2 adds the SUMMARY
-    # route). Off, a schedule question gets the fixed Schedule-page reply, as before.
+    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v4 (v4 is v2's SUMMARY
+    # route plus the same reading). Off, a schedule question gets the fixed Schedule-page reply.
     specialist_agents: bool = False
     summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
     schedule_prompt_version: str = "v1"  # prompts/schedule_agent_system_prompt_{version}.txt
@@ -98,7 +100,8 @@ class Settings(BaseModel):
     # answered by the code paths or a specialist, then code merges them. Off until its live eval;
     # it needs SPECIALIST_AGENTS=1 too, and without it nothing changes.
     orchestrator: bool = False
-    planner_prompt_version: str = "v1"  # prompts/planner_system_prompt_{version}.txt
+    # prompts/planner_system_prompt_{version}.txt; v2 adds the same reading to each part.
+    planner_prompt_version: str = "v2"
     planner_max_tokens: int = 600
     max_plan_parts: int = 3
     # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049),

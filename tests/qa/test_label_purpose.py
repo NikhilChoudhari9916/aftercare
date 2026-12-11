@@ -1,4 +1,8 @@
-"""Ask answers a plain purpose question from the papers first, then the FDA label (ADR-0048)."""
+"""Ask answers a plain purpose question from the papers first, then the FDA label (ADR-0048).
+
+Whether a question asks what one medicine is for is the router's reading of it (ADR-0070), checked
+by code; the wordings are measured live in tests/eval/understanding_cases.json.
+"""
 
 import pytest
 from fastapi import FastAPI
@@ -7,13 +11,12 @@ from app.agents.question_graph import Route
 from app.auth.dependencies import DbSession
 from app.enrichment.cache import ExternalError
 from app.enrichment.openfda import LabelText
-from app.memory.session import Recall, Turn, get_session_memory
+from app.memory.session import get_session_memory
 from app.qa.factory import build_openfda_client
 from app.qa.label_purpose import (
     LABEL_EXCERPT_CHARS,
     answer_purpose,
     label_excerpt,
-    purpose_medicine,
 )
 from app.qa.retriever import Retriever
 from app.qa.routes import ToolClients, get_question_llm, get_retriever, get_tool_clients
@@ -23,7 +26,6 @@ from app.tools.paper_medicines import MedicineEntry
 from tests.auth.helpers import make_settings
 from tests.fakes import FakeLLM
 from tests.qa.test_ask_api import ask, reply
-from tests.summary.helpers import confirmed
 
 FUROSEMIDE_PURPOSE = (
     "INDICATIONS AND USAGE Edema Furosemide tablets are indicated in adults and pediatric "
@@ -51,49 +53,6 @@ class FakeOpenFda:
         if isinstance(self._result, Exception):
             raise self._result
         return self._result
-
-
-# --- which questions count, and which medicine they are about ---
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        "What does furosemide do",
-        "what does furosemide do?",
-        "What is furosemide for?",
-        "What is Lasix for",
-        "What's furosemide used for?",
-        "Why am I taking furosemide?",
-    ],
-)
-def test_a_plain_purpose_question_about_one_confirmed_medicine_is_recognised(question):
-    assert purpose_medicine(confirmed(), question, Recall()) == "furosemide"
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        "What is my water pill for?",  # names no medicine: the regular workflow handles it
-        "What is warfarin for?",  # not one of this patient's confirmed medicines
-        "What does furosemide do to my kidneys?",  # a different question
-        "What is the dose for furosemide?",
-        "What is furosemide for and when do I take it?",
-        "What are furosemide and lisinopril for?",  # two medicines: do not guess
-        "When do I take furosemide?",
-    ],
-)
-def test_other_questions_keep_the_regular_workflow(question):
-    assert purpose_medicine(confirmed(), question, Recall()) is None
-
-
-def test_it_means_the_medicine_the_last_turn_named():
-    recall = Recall(
-        turns=(Turn(question="What is furosemide also called?", answer="x", focus_medicine=None),)
-    )
-
-    assert purpose_medicine(confirmed(), "What is it for?", recall) == "furosemide"
-    assert purpose_medicine(confirmed(), "What is it for?", Recall()) is None
 
 
 # --- the words shown from the label ---
@@ -234,11 +193,68 @@ def model_calls(llm: FakeLLM, since: int) -> list[str]:
     return [call["kind"] for call in llm.calls[since:]]
 
 
+def read_as(llm: FakeLLM, ask_: str = "PURPOSE", focus: str | None = "furosemide") -> None:
+    """The router's reading of the next question (ADR-0070), as the model would give it."""
+    llm.queue_extraction(
+        Route(route="MEDICINE", rewritten_question="q", focus_medicine=focus, ask=ask_)
+    )
+
+
+# --- which readings get this reply ---
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["What does furosemide do", "Why am I taking furosemide?", "wat does lasix do", "lasix??"],
+)
+def test_any_wording_the_router_reads_as_one_medicines_purpose_gets_this_reply(
+    client, confirmed_patient, llm, fda, question
+):
+    openfda = fda(label())
+    safe_gate(llm)
+    read_as(llm)
+
+    body = ask(client, confirmed_patient, question).json()
+
+    assert "General information from the FDA drug label" in body["answer"]
+    assert openfda.lookups == [["furosemide", "LASIX"]]
+
+
+def test_another_question_about_the_medicine_never_looks_the_label_up(
+    client, confirmed_patient, llm, fda
+):
+    openfda = fda(label())
+    safe_gate(llm)
+    read_as(llm, "OTHER")
+    llm.queue_reply(reply("Your uploaded papers don't provide that information."))
+
+    ask(client, confirmed_patient, "What does furosemide do to my kidneys?")
+
+    assert openfda.lookups == []
+
+
+def test_it_after_a_turn_about_one_medicine_gets_that_medicines_purpose(
+    client, confirmed_patient, llm, fda
+):
+    openfda = fda(label())
+    safe_gate(llm)
+    read_as(llm)  # the first question names its medicine
+    ask(client, confirmed_patient, "What does furosemide do")
+    safe_gate(llm)
+    read_as(llm)  # the router works out "it" from the conversation; code checks it
+
+    body = ask(client, confirmed_patient, "What is it for?").json()
+
+    assert "General information from the FDA drug label" in body["answer"]
+    assert openfda.lookups[-1] == ["furosemide", "LASIX"]
+
+
 def test_ask_answers_what_a_medicine_does_from_the_label_when_the_papers_do_not(
     client, confirmed_patient, llm, fda
 ):
     openfda = fda(label())
     safe_gate(llm)
+    read_as(llm)
     setup_calls = len(llm.calls)
 
     response = ask(client, confirmed_patient, "What does furosemide do")
@@ -252,13 +268,14 @@ def test_ask_answers_what_a_medicine_does_from_the_label_when_the_papers_do_not(
     assert body["citations"][0]["label"] == "From the drug label"
     # Only the medicine's own names went out: nothing from the patient or the question.
     assert openfda.lookups == [["furosemide", "LASIX"]]
-    # The model only did the three safety readings. It wrote none of this reply.
-    assert model_calls(llm, setup_calls) == ["complete"] * 3
+    # The model did the three safety readings and read the question. It wrote none of this reply.
+    assert sorted(model_calls(llm, setup_calls)) == ["complete"] * 3 + ["extract"]
 
 
 def test_ask_prefers_the_papers_when_they_state_the_purpose(client, confirmed_patient, llm, fda):
     openfda = fda(label())
     safe_gate(llm)
+    read_as(llm, focus="acetaminophen")
 
     body = ask(client, confirmed_patient, "What is acetaminophen for?").json()
 
@@ -272,6 +289,7 @@ def test_a_label_service_that_is_down_gives_a_plain_answer_not_an_error(
 ):
     fda(ExternalError("The drug label service is not reachable right now."))
     safe_gate(llm)
+    read_as(llm)
 
     response = ask(client, confirmed_patient, "What is furosemide for?")
 

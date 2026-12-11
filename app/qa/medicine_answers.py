@@ -1,45 +1,36 @@
-"""Fixed answers for two common list questions, backed by complete original table entries."""
+"""Fixed answers for the common medicine-list questions, backed by complete original table entries.
 
-import re
+Which of these a question asks is the router's or the planner's reading of it (ADR-0070); the
+code here only writes and checks the reply from the original rows.
+"""
+
 from typing import Literal
 
+from app.qa.label_purpose import entry_for
+from app.qa.references import named_medicines
 from app.safety.messages import NO_CARE_TEAM_LINE
 from app.safety.rules import Tier
+from app.summary.profile import ConfirmedProfile
 from app.tools.paper_medicines import MedicineEntries, MedicineEntry
 
 MedicineQuestion = Literal["new", "purposes", "list"]
+# The reading of a question (`ask`) and the list reply it asks for.
+LIST_INTENTS: dict[str, MedicineQuestion] = {"LIST": "list", "NEW": "new", "PURPOSE": "purposes"}
 
 
-def medicine_question(question: str) -> MedicineQuestion | None:
-    text = " ".join(question.casefold().strip(' \t\r\n?‘’“”"').split())
-    # A request to repeat the list adds no clinical instruction. Strip only this complete
-    # courtesy suffix; dose, symptom and reminder-setting clauses must stay in the question.
-    text = re.sub(
-        r"(?:[.!?]\s*|\s+)(?:can|could) you (?:please )?remind me(?: please)?[.!?]*$",
-        "",
-        text,
-    )
-    if re.fullmatch(
-        r"(?:which|what) (?:of )?(?:my |the )?(?:medicine|medication)s? "
-        r"(?:is|are|was|were) (?:the )?new",
-        text,
-    ) or re.fullmatch(r"which (?:is|are) (?:my |the )?new (?:medicine|medication)s?", text):
-        return "new"
-    if re.fullmatch(
-        r"what (?:is|are) (?:each of |all of )?(?:my |the |these )?"
-        r"(?:medicine|medication)s? (?:used )?for",
-        text,
-    ):
-        return "purposes"
-    if re.fullmatch(
-        r"(?:what|which) (?:medicine|medication|pill)s? (?:am i|do i) (?:taking|take|on)"
-        r"|what (?:is|are) (?:all )?(?:of )?(?:my|the) (?:medicine|medication|med|pill)s?"
-        r"|(?:list|show|tell me) (?:me )?(?:all )?(?:of )?(?:my|the) "
-        r"(?:medicine|medication|med|pill)s?",
-        text,
-    ):
-        return "list"
-    return None
+def asked_entries(
+    entries: MedicineEntries, profile: ConfirmedProfile, question: str
+) -> MedicineEntries:
+    """The rows a list question is about: those of the medicines it names ("what are furosemide
+    and lisinopril for?"), else every row. A named medicine with no row keeps every row, so
+    nothing the patient asked about is left out."""
+    wanted = named_medicines(profile, question)
+    if not wanted:
+        return entries
+    rows = [entry_for(entries.passages, profile, name) for name in wanted]
+    if any(row is None for row in rows):
+        return entries
+    return MedicineEntries(passages=[row for row in entries.passages if row in rows])
 
 
 def answer_medicine_list(

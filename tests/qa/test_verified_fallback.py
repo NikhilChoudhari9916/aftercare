@@ -15,9 +15,16 @@ from tests.summary.helpers import confirmed
 TEXT = "Furosemide 40 mg each morning. Do not take two doses."
 
 
-def quote(sources=None, *, question="What dose of furosemide is written?", tier=Tier.GENERAL):
+def quote(
+    sources=None, *, question="What dose of furosemide is written?", ask="OTHER", tier=Tier.GENERAL
+):
+    # `ask` is the router's reading of the question (ADR-0070).
     return verified_fallback(
-        question=question, sources=sources or book(TEXT), profile=confirmed(), tier=tier
+        question=question,
+        sources=sources or book(TEXT),
+        profile=confirmed(),
+        tier=tier,
+        ask=ask,
     )
 
 
@@ -79,16 +86,18 @@ def test_two_rejected_drafts_do_not_reappear_in_the_verified_excerpt(tmp_path):
 
 
 def test_a_generic_medicine_description_requests_a_name_without_guessing_identity():
-    llm = scripted()
+    # Even if the router guesses which medicine "the blood thinner" is, the message never names
+    # it, so code treats the guess as unclear and asks (ADR-0070). Nothing answers it.
+    llm = scripted(routes=[route(focus="furosemide")])
     result = run_question(make_deps(llm), "How long do I take the blood thinner?")
-    assert result.outcome == "answered"
+    assert result.outcome == "answered" and result.task == "CLARIFY"
     assert "Which medicine" in result.reply
     assert "rivaroxaban" not in result.reply
-    assert llm.calls == []
+    assert [c for c in llm.calls if c["kind"] == "complete"] == []
 
 
 def test_a_missing_written_purpose_stays_missing_even_when_drafts_fail():
-    assert quote(question="What is furosemide for?") is None
+    assert quote(question="What is furosemide for?", ask="PURPOSE") is None
 
 
 def test_a_confirmed_but_unsourced_class_alias_does_not_bypass_clarification():
@@ -97,7 +106,9 @@ def test_a_confirmed_but_unsourced_class_alias_does_not_bypass_clarification():
     profile = confirmed()
     medicine = profile.medicines[0].model_copy(update={"other_names": ["blood thinner"]})
     profile = profile.model_copy(update={"medicines": [medicine]})
-    deps = replace(make_deps(scripted()), profile=profile)
+    # A class description is not a medicine's name even when it was stored as one: the router
+    # reads the message as unclear (its prompt says so, measured in understanding_cases.json).
+    deps = replace(make_deps(scripted(routes=[route(focus=None, unclear=True)])), profile=profile)
     result = run_question(deps, "How long do I take the blood thinner?")
     assert "Which medicine" in result.reply
     assert "40 mg" not in result.reply

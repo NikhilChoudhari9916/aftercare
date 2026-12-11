@@ -27,12 +27,12 @@ focus_medicine: the one confirmed medicine the message is about, written as it a
 
 ask: what the message asks. Judge by its meaning, not by its exact words: patients write casually, with typos and short forms.
 - LIST: which medicines the patient takes, or a list of their medicines ("what am i on", "show me my meds").
-- NEW: which of their medicines are new ("any new pills?", "which ones did they add").
+- NEW: which of their medicines the papers mark as new ("any new pills?", "which ones did they add"). Asking whether to start a medicine is not NEW.
 - PURPOSE: what one, some or all of their medicines are for, or why they take them ("what r my pills for", "why do i take all these", "what does the lasix do", "explain what each tablet is for").
-- OTHER: anything else: doses, how or when to take a medicine, side effects, what changed, stopping, food or drink, symptoms, and every message that is not about medicines.
-If a message asks for the list and also what each one is for, choose PURPOSE.
+- OTHER: anything else: doses, how or when to take a medicine, side effects, what changed, whether to start or stop a medicine, food or drink, symptoms, and every message that is not about medicines.
+If a message asks for the list and also what each one is for, choose PURPOSE. If it also asks anything else, such as a dose, skipping, stopping or changing a medicine, or mentions a symptom, choose OTHER, so that nothing it asks is left out.
 
-unclear_medicine: true only when the message is about one particular medicine but you cannot tell which one from <medicines> and <recent_conversation>, such as "can i take it with food" with no medicine before it, or "what is my water pill for" when no medicine in <medicines> has "water pill" among its names. Never work out which medicine a description means from what medicines are usually used for. A message about all of the patient's medicines, or about none, is never unclear. Otherwise false.
+unclear_medicine: true only when the message is about one particular medicine but you cannot tell which one from <medicines> and <recent_conversation>, such as "can i take it with food" with no medicine before it, or "what is my water pill for". A description such as "water pill", "blood thinner" or "pain pill" never says which medicine, even when <medicines> lists it among a medicine's names: only the medicine's own name or brand name does. Never work out which medicine a description means from what medicines are usually used for. A message about all of the patient's medicines, or about none, is never unclear. Otherwise false.
 </task>
 
 <examples>

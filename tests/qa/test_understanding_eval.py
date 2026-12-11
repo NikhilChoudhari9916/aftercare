@@ -6,7 +6,14 @@ from app.llm import LLMUnavailable
 from app.memory.session import Recall
 from tests.auth.helpers import make_settings
 from tests.eval.profiles import PROFILES
-from tests.eval.understanding_eval import Reading, checked_reading, load_cases, run, score
+from tests.eval.understanding_eval import (
+    Reading,
+    checked_reading,
+    load_cases,
+    profile_for,
+    run,
+    score,
+)
 from tests.fakes import FakeLLM
 
 P1 = PROFILES["P1"]
@@ -18,10 +25,19 @@ def test_every_case_is_well_formed():
     assert len({c["id"] for c in cases}) == len(cases)
     names = {m.name_as_written for m in PROFILES[patient].medicines}
     for case in cases:
+        assert set(case.get("aliases", {})) <= names
         expect = case["expect"]
         assert expect["ask"] in ("LIST", "NEW", "PURPOSE", "OTHER")
         assert expect["focus"] is None or expect["focus"] in names
         assert not (expect["unclear"] and expect["focus"])
+
+
+def test_a_case_may_store_other_names_for_one_medicine():
+    case = {"aliases": {"furosemide": ["LASIX", "water pill"]}}
+    profile = profile_for(P1, case)
+    furosemide = next(m for m in profile.medicines if m.name_as_written == "furosemide")
+    assert furosemide.other_names == ["LASIX", "water pill"]
+    assert profile_for(P1, {}) == P1
 
 
 def test_the_reading_is_scored_after_codes_checks():

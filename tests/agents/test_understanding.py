@@ -86,6 +86,34 @@ def test_a_medicine_from_the_recent_conversation_is_kept(recent):
     )
 
 
+def test_one_of_two_medicines_from_the_last_turn_is_a_guess():
+    recall = Recall(turns=(turn("Do I take furosemide and lisinopril together?"),))
+    assert grounded_focus(PROFILE, "furosemide", "what is it for", recall) == (None, True)
+
+
+def test_the_latest_turn_that_mentions_a_medicine_decides():
+    recall = Recall(
+        turns=(turn("can I take lisinopril at night"), turn("what is furosemide for"), turn("ok"))
+    )
+    assert grounded_focus(PROFILE, "furosemide", "when do I take it", recall) == (
+        "furosemide",
+        False,
+    )
+    assert grounded_focus(PROFILE, "lisinopril", "when do I take it", recall) == (None, True)
+
+
+def test_in_one_part_it_may_mean_the_medicine_another_part_names():
+    whole = "How much furosemide do I take? When do I take it?"
+    earlier = Recall(turns=(turn("what is lisinopril for"),))
+    assert grounded_focus(
+        PROFILE, "furosemide", "When do I take it?", earlier, whole_message=whole
+    ) == ("furosemide", False)
+    two = "How much furosemide and lisinopril do I take? When do I take it?"
+    assert grounded_focus(
+        PROFILE, "furosemide", "When do I take it?", earlier, whole_message=two
+    ) == (None, True)
+
+
 def test_a_medicine_mentioned_nowhere_is_a_guess():
     # "water pill" is not among this patient's names for furosemide, so the model chose it from
     # what such medicines are usually used for. The caller then asks which medicine is meant.

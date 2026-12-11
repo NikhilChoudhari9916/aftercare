@@ -58,7 +58,9 @@ def test_every_one_medicine_button_names_its_medicine_with_a_reference_word():
 @pytest.mark.parametrize("button", PRONOUN_BUTTONS)
 def test_a_pronoun_button_is_asked_about_the_medicine_from_the_last_answer(button):
     earlier = Turn("What dose of furosemide is listed?", "Your papers say 40 mg.")
-    llm = scripted(routes=[route(question=button, focus=None)], replies=[use_tool(), say(GOOD)])
+    # The router works out "it" from the conversation (ADR-0070); code checks its medicine.
+    reading = route(question=button, focus="furosemide")
+    llm = scripted(routes=[reading], replies=[use_tool(), say(GOOD)])
 
     result = run_question(make_deps(llm, recall=Recall(turns=(earlier,))), button)
 
@@ -68,23 +70,24 @@ def test_a_pronoun_button_is_asked_about_the_medicine_from_the_last_answer(butto
 
 @pytest.mark.parametrize("button", PRONOUN_BUTTONS)
 def test_a_pronoun_button_with_no_earlier_medicine_asks_which_one_instead_of_guessing(button):
-    llm = scripted()
+    # Even a router that guesses a medicine cannot answer it: nothing mentioned one (ADR-0070).
+    llm = scripted(routes=[route(question=button, focus="furosemide")])
 
     result = run_question(make_deps(llm), button)
 
     assert result.reply == CLARIFY_MEDICINE
-    assert llm.calls == []  # code answers it: no router, no agent
+    assert agent_calls(llm) == []  # code answers it: no agent
 
 
 @pytest.mark.parametrize("button", PRONOUN_BUTTONS)
 def test_a_pronoun_button_after_two_medicines_asks_which_one(button):
     earlier = Turn("Should I take furosemide and metoprolol together?", "Your papers say ...")
-    llm = scripted()
+    llm = scripted(routes=[route(question=button, focus="furosemide")])
 
     result = run_question(make_deps(llm, recall=Recall(turns=(earlier,))), button)
 
     assert result.reply == CLARIFY_MEDICINE
-    assert llm.calls == []
+    assert agent_calls(llm) == []
 
 
 # --- code chooses the buttons; the model's own are ignored ---

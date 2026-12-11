@@ -3,6 +3,9 @@
 `release_answer` (ADR-0059): the model's own answer, only when every source it cites is a
 verified original passage, with those passages returned as evidence to show beneath it.
 `release_excerpts` (ADR-0046, `ANSWER_RELEASE=excerpts`): only the original excerpts.
+
+Whether a question asks what a medicine is for comes from the router's or the planner's reading
+of it (`ask`, ADR-0070), never from its wording; these checks then hold the answer to it.
 """
 
 import re
@@ -20,9 +23,7 @@ from app.qa.text import tokens
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
-PURPOSE = re.compile(
-    r"\b(?:what .{0,80}(?:for|purpose)|why .{0,80}(?:take|prescribed)|purpose)\b", re.I
-)
+PURPOSE_ASK = "PURPOSE"  # the reading of a question that asks what a medicine is for
 # Words for a condition, a symptom or a reason to take a medicine. A model-written answer may use
 # one only if the passages it cites use it too. This is what stops "take it in the evening" from
 # becoming "it helps you sleep": that claim brings in a reason the papers never gave (ADR-0059).
@@ -95,21 +96,20 @@ class ExcerptAnswer:
     evidence: list[Evidence] = field(default_factory=list)
 
 
-def _explicit_purpose(
-    text: str, question: str, profile: ConfirmedProfile, answer: str = ""
-) -> bool:
-    requested = named_medicines(profile, question)
-    # A paper-based treatment question may name the symptom rather than a medicine. Check
-    # the medicine the answer actually names; never borrow another medicine's indication.
-    if not requested and re.search(
-        r"\bwhat (?:can|may|should) i (?:take|use) for\b", question, re.I
-    ):
-        requested = named_medicines(profile, answer)
-    if not requested and not re.search(
-        r"\b(?:each|all|my)\b.*\b(?:medicines|medications)\b", question, re.I
-    ):
-        return False
-    medicines = [m for m in profile.medicines if not requested or m.name_as_written in requested]
+def purpose_medicines(
+    profile: ConfirmedProfile, question: str, focus: str | None, answer: str = ""
+) -> list[str]:
+    """The medicines a purpose question is about: the one the reading settled on, else those the
+    question names, else those the answer names ("why do I take these?" or "what can I take for
+    pain?" name none). A passage must state the purpose of one of these, so an answer never
+    borrows another medicine's purpose, and a medicine that is not the patient's gets none."""
+    if focus:
+        return [focus]
+    return named_medicines(profile, question) or named_medicines(profile, answer)
+
+
+def _explicit_purpose(text: str, profile: ConfirmedProfile, requested: list[str]) -> bool:
+    medicines = [m for m in profile.medicines if m.name_as_written in requested]
     for medicine in medicines:
         names = [medicine.name_as_written, *medicine.other_names]
         for name in names:
@@ -158,7 +158,14 @@ def new_condition_terms(answer: str, passages: str) -> list[str]:
 
 
 def release_answer(
-    raw: str, *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+    raw: str,
+    *,
+    question: str,
+    sources: SourceBook,
+    profile: ConfirmedProfile,
+    tier: Tier,
+    ask: str,
+    focus: str | None = None,
 ) -> ExcerptAnswer:
     """The model's own answer, released only when what it rests on is verified (ADR-0059).
 
@@ -171,11 +178,10 @@ def release_answer(
     visible = parse_answer(raw).visible
     ids = list(dict.fromkeys(cited_ids(visible)))
     verified = _verified_originals(ids, sources)
-    if PURPOSE.search(question) and ids:
+    if ask == PURPOSE_ASK and ids:
+        requested = purpose_medicines(profile, question, focus, visible)
         backed = [
-            cid
-            for cid in verified
-            if _explicit_purpose(sources.texts[cid], question, profile, visible)
+            cid for cid in verified if _explicit_purpose(sources.texts[cid], profile, requested)
         ]
         if not backed:
             return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
@@ -200,7 +206,14 @@ def release_answer(
 
 
 def release_excerpts(
-    raw: str, *, question: str, sources: SourceBook, profile: ConfirmedProfile, tier: Tier
+    raw: str,
+    *,
+    question: str,
+    sources: SourceBook,
+    profile: ConfirmedProfile,
+    tier: Tier,
+    ask: str,
+    focus: str | None = None,
 ) -> ExcerptAnswer:
     """The draft selects D IDs only. Its claims, quotes and interpretation are discarded.
 
@@ -219,11 +232,10 @@ def release_excerpts(
             and not any(pattern.search(sources.texts[cid]) for pattern in PATTERNS.values())
         )
     ]
-    if PURPOSE.search(question):
+    if ask == PURPOSE_ASK:
+        requested = purpose_medicines(profile, question, focus, visible)
         verified = [
-            cid
-            for cid in verified
-            if _explicit_purpose(sources.texts[cid], question, profile, visible)
+            cid for cid in verified if _explicit_purpose(sources.texts[cid], profile, requested)
         ]
         if not verified:
             text = NO_VERIFIED_PURPOSE if sources.paper_search_completed else NO_VERIFIED_TEXT
@@ -255,6 +267,8 @@ def verified_fallback(
     sources: SourceBook,
     profile: ConfirmedProfile,
     tier: Tier,
+    ask: str,
+    focus: str | None = None,
     route: str | None = None,
 ) -> ExcerptAnswer | None:
     """After rejected drafts, quote one relevant verified passage without rewording it.
@@ -264,7 +278,7 @@ def verified_fallback(
     """
     if not sources.paper_search_completed:
         return None
-    requested = named_medicines(profile, question)
+    requested = [focus] if focus else named_medicines(profile, question)
     names = [
         name
         for medicine in profile.medicines
@@ -275,7 +289,11 @@ def verified_fallback(
     candidates: list[tuple[int, str]] = []
     for cid in _verified_originals(list(sources.texts), sources):
         text = sources.texts[cid]
-        if PURPOSE.search(question) and not _explicit_purpose(text, question, profile, text):
+        # Only a medicine the reading or the question names: a passage is never picked for
+        # stating some other medicine's purpose (the rejected drafts are not reused).
+        if ask == PURPOSE_ASK and not _explicit_purpose(
+            text, profile, purpose_medicines(profile, question, focus)
+        ):
             continue
         section = str(sources.meta[cid].get("section", "")).casefold()
         if len(text) > 4000 or any(label in section for label in ("history", "hospital course")):

@@ -1,4 +1,8 @@
-"""Common list questions use original table facts, without a generated medical explanation."""
+"""Common list questions use original table facts, without a generated medical explanation.
+
+Whether a question asks for the list, the new medicines or what each one is for is the router's
+reading of it (ADR-0070); its wordings are measured live in tests/eval/understanding_cases.json.
+"""
 
 import json
 
@@ -9,7 +13,6 @@ from app.agents.question_graph import Route
 from app.config import get_settings
 from app.llm import LLMResponse, LLMUnavailable, ToolCall
 from app.models import DocumentPage, ProfileItem, QALog
-from app.qa.medicine_answers import medicine_question
 from app.safety.messages import TIER1_MESSAGE
 from app.tools.paper_medicines import READ_ORIGINAL_MEDICINE_ENTRIES
 from app.tools.registry import ToolContext, ToolRegistry
@@ -30,27 +33,21 @@ def rows(db, patient_id):
     )
 
 
-@pytest.mark.parametrize(
-    "question,intent",
-    [
-        ("Which medicine is new?", "new"),
-        ("Which medications are new?", "new"),
-        ("What is each of my medicines for?", "purposes"),
-        ("What are my medicines used for?", "purposes"),
-        ("What are my medicines", "list"),
-        ("what are my medications?", "list"),
-        ("What medicines am I taking?", "list"),
-        ("List my medicines", "list"),
-        ("What are my meds?", "list"),
-        ("What are my medicines doing to me?", None),
-        ("What are the side effects of my medicines?", None),
-        ("Should I start a new medicine?", None),
-        ("What is metoprolol for?", None),
-        ("Which medicine is new? I have chest pain", None),
-    ],
-)
-def test_only_explicit_list_questions_use_the_fixed_path(question, intent):
-    assert medicine_question(question) == intent
+def read_as(llm, question: str, ask: str, focus: str | None = None, unclear: bool = False):
+    """Queue the router's reading of the next question (ADR-0070)."""
+    llm.queue_extraction(
+        Route(
+            route="MEDICINE",
+            rewritten_question=question,
+            focus_medicine=focus,
+            ask=ask,
+            unclear_medicine=unclear,
+        )
+    )
+
+
+def router_calls(calls) -> list:
+    return [c for c in calls if c["kind"] == "extract" and c["schema"] is Route]
 
 
 def test_new_status_and_purpose_are_read_from_original_rows(db, confirmed_patient):
@@ -75,21 +72,26 @@ def test_new_status_and_purpose_are_read_from_original_rows(db, confirmed_patien
 
 
 @pytest.mark.parametrize(
-    "question", ["Which medicine is new?", "What is each of my medicines for?"]
+    ("question", "reading"),
+    [("Which medicine is new?", "NEW"), ("What is each of my medicines for?", "PURPOSE")],
 )
 def test_the_reported_questions_work_without_an_answering_or_review_model(
-    client, db, confirmed_patient, llm, question, fixed_lists
+    client, db, confirmed_patient, llm, question, reading, fixed_lists
 ):
     before = len(llm.calls)
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
+    read_as(llm, question, reading)
     response = ask(client, confirmed_patient, question)
     assert response.status_code == 200
     body = response.json()
     assert body["outcome"] == "answered" and body["tier"] == 3
     assert "I can't answer that safely" not in body["answer"]
     calls = llm.calls[before:]
-    assert len(calls) == 3 and all(c["kind"] == "complete" and not c["tools"] for c in calls)
+    # The three safety readings and the router's reading; no model wrote any of the reply.
+    answering = [c for c in calls if c["kind"] == "complete"]
+    assert len(answering) == 3 and not any(c["tools"] for c in answering)
+    assert len(router_calls(calls)) == 1 and len(calls) == 4
     assert body["citations"] and all(c["kind"] == "paper" for c in body["citations"])
     if "new" in question:
         assert "metoprolol succinate ER" in body["answer"]
@@ -178,6 +180,8 @@ def test_edit_comparisons_and_emergency_handling_still_take_precedence(client, d
     assert response.status_code == 200 and not rows(db, patient_id)["ok"]
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
+    read_as(llm, "Which medicine is new?", "NEW")
+    llm.queue_reply(LLMUnavailable("down"))  # the agent; the rows cannot be read either
     listed = ask(client, patient_id, "Which medicine is new?").json()
     assert listed["outcome"] != "conflict"  # ADR-0066: a recorded edit no longer stops Ask
     assert "37 mg" not in listed["answer"]
@@ -193,10 +197,15 @@ def test_a_pronoun_without_a_medicine_identity_asks_for_clarification_without_gu
     before = len(llm.calls)
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
+    # Even if the router guesses a medicine, nothing in the conversation names one (ADR-0070).
+    llm.queue_extraction(
+        Route(route="MEDICINE", rewritten_question="x", focus_medicine="furosemide")
+    )
     body = ask(client, confirmed_patient, "When do my papers say to take it?").json()
     assert body["outcome"] == "answered" and body["answer"] == CLARIFY_MEDICINE
     assert body["citations"] == []
-    assert len(llm.calls[before:]) == 3
+    calls = llm.calls[before:]
+    assert len(calls) == 4 and len(router_calls(calls)) == 1  # no answering model
 
 
 def test_the_original_medicine_entry_tool_cannot_cross_patient_boundaries(db, confirmed_patient):
@@ -231,6 +240,7 @@ def test_what_are_my_medicines_lists_every_original_row_without_a_model(
     before = len(llm.calls)
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
+    read_as(llm, "What are my medicines", "LIST")
 
     response = ask(client, confirmed_patient, "What are my medicines")
 
@@ -249,8 +259,10 @@ def test_what_are_my_medicines_lists_every_original_row_without_a_model(
     assert "**amlodipine** — marked **STOPPED**" in body["answer"]
     assert "**metoprolol succinate ER** — marked **NEW**" in body["answer"]
     assert len(body["citations"]) == 6 and all(c["kind"] == "paper" for c in body["citations"])
-    calls = llm.calls[before:]  # only the three safety readings: the model wrote none of it
-    assert len(calls) == 3 and all(c["kind"] == "complete" and not c["tools"] for c in calls)
+    calls = llm.calls[before:]  # the safety readings and the router: no model wrote any of it
+    answering = [c for c in calls if c["kind"] == "complete"]
+    assert len(answering) == 3 and not any(c["tools"] for c in answering)
+    assert len(router_calls(calls)) == 1
     log = db.exec(select(QALog)).one()
     assert log.task == "PAPER_LIST" and log.attempts == 0
 
@@ -306,7 +318,7 @@ def script_list_question(llm, db, patient_id, *, name_every_medicine: bool, agen
     """Three safety readings, the router, the model reading the list, then its own wording."""
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
-    llm.queue_extraction(Route(route="MEDICINE", rewritten_question=ASKED, focus_medicine=None))
+    read_as(llm, ASKED, "LIST")
     if agent_fails:
         llm.queue_reply(LLMUnavailable("down"))
         return
