@@ -1,0 +1,36 @@
+# AfterCare on one web address (ADR-0067). setup_server.sh copies this to /etc/caddy/Caddyfile
+# and puts the real domain in place of AFTERCARE_DOMAIN. Caddy gets and renews the HTTPS
+# certificate itself.
+#
+# The backend and the UI must share one address: the backend sets the sign-in cookie, and the UI
+# server reads that same cookie to call the backend for the patient (ADR-0033).
+# tests/test_deploy_config.py checks that every backend route is in the @backend list below.
+
+AFTERCARE_DOMAIN {
+	encode zstd gzip
+
+	# A PDF may be up to MAX_PDF_MB (10 MB); leave room for the form around it.
+	request_body {
+		max_size 15MB
+	}
+
+	# The FastAPI backend. Its /docs, /redoc and /openapi.json pages are not listed, so they are
+	# not public.
+	@backend path /auth/* /me /documents /jobs/* /invites/* /patients/* /health
+	handle @backend {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Everything else is the NiceGUI app: its pages, /static and its websocket.
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# No access log on purpose: request paths hold patient IDs, and the project keeps no
+	# request logs it doesn't need (ADR-0031). Errors still reach the system journal.
+}

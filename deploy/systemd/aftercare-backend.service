@@ -1,0 +1,25 @@
+[Unit]
+Description=AfterCare backend (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aftercare
+Group=aftercare
+WorkingDirectory=/srv/aftercare/app
+EnvironmentFile=/etc/aftercare/aftercare.env
+# Libraries that cache files (Hugging Face, PyTorch) write here, not to a read-only home.
+Environment=XDG_CACHE_HOME=/srv/aftercare/cache
+# Only Caddy is public; the backend listens on this machine alone.
+ExecStart=/srv/aftercare/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+# Hardening: the service can write only to its own data folder.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/aftercare/data /srv/aftercare/cache
+
+[Install]
+WantedBy=multi-user.target
