@@ -375,6 +375,8 @@ a.ac-action:hover .ac-glass-card, a.ac-action:focus-visible .ac-glass-card { bor
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
   padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--danger-soft); color: var(--danger-dark);
   position: sticky; top: 76px; z-index: 5;
+  /* A band of page color around the pinned strip hides whatever scrolls behind it. */
+  box-shadow: 0 0 0 12px var(--page);
 }
 .ac-emergency-strip .ac-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex: none; }
 .ac-emergency-text { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1rem; }
