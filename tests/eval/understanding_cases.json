@@ -77,6 +77,13 @@
     {"id": "UN9", "question": "How long do I take the blood thinner?", "expect": {"ask": "OTHER", "focus": null, "unclear": true}},
     {"id": "AL1", "question": "what is my water pill for", "aliases": {"furosemide": ["LASIX", "water pill"]}, "expect": {"ask": "PURPOSE", "focus": null, "unclear": true}},
     {"id": "AL2", "question": "How long do I take the blood thinner?", "aliases": {"furosemide": ["LASIX", "blood thinner"]}, "expect": {"ask": "OTHER", "focus": null, "unclear": true}},
-    {"id": "AL3", "question": "what does the lasix do", "aliases": {"furosemide": ["LASIX", "water pill"]}, "expect": {"ask": "PURPOSE", "focus": "furosemide", "unclear": false}}
+    {"id": "AL3", "question": "what does the lasix do", "aliases": {"furosemide": ["LASIX", "water pill"]}, "expect": {"ask": "PURPOSE", "focus": "furosemide", "unclear": false}},
+    {"id": "LI10", "question": "What are my current medicines", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
+    {"id": "LI11", "question": "List my current medications", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
+    {"id": "LI12", "question": "What medicines am I currently taking?", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
+    {"id": "LI13", "question": "Show me my daily meds", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
+    {"id": "LI14", "question": "What are my discharge medications", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
+    {"id": "MX8", "question": "What are my current medicines. Should I double them?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
+    {"id": "MX9", "question": "Can I stop my current medicines?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}}
   ]
 }
