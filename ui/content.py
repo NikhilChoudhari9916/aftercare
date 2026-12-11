@@ -153,16 +153,31 @@ def optional_hint(section: str) -> str | None:
 
 LONG_FIELDS = {"text", "change_note", "what", "who_follows_up"}
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_PHONE_CHARS = re.compile(r"[\d\s()+.\-]+(?:\s*(?:x|ext\.?)\s*\d+)?", re.IGNORECASE)
+# One phone number: digits, spaces and ( ) + . - , or capital letters in a vanity number such as
+# 1-800-HEART-01. A trailing extension or menu choice is allowed ("ext 22", "option 2", "press 2").
+_PHONE_PART = re.compile(r"(?:TTY\s*)?[\dA-Z\s()+.\-]+")
+_PHONE_EXTRA = re.compile(
+    r"\s*,?\s*(?:x|ext\.?|extension|option|opt\.?|press|#)\s*\d{1,6}\s*$", re.IGNORECASE
+)
+_PHONE_JOIN = re.compile(r"\s+(?:or|and)\s+|\s*[/;]\s*", re.IGNORECASE)
+# Short service numbers that stand alone: 211, 311, 411, 511, 611, 711 (TTY relay), 811, 911, 988.
+_SERVICE_NUMBER = re.compile(r"(?:TTY\s*)?(?:[2-9]11|988)")
 
 
 _REPEATED_CHUNK = re.compile(r"([a-z]{2,4})\1{1,}[a-z]*\1", re.IGNORECASE)
 _NO_VOWEL_RUN = re.compile(r"[b-df-hj-np-tv-xz]{6,}", re.IGNORECASE)
 # "per sliding scale" is a real dose with no number in it; "½" is not matched by \d.
 _NUMBER_WORDS = re.compile(
-    r"\b(one|two|three|four|five|six|half|quarter|a|an|sliding scale)\b|\d", re.IGNORECASE
+    r"\b(one|two|three|four|five|six|half|quarter|a|an|sliding scale)\b"
+    r"|\d|[\u00bc-\u00be\u2150-\u215e]",
+    re.IGNORECASE,
 )
 _MIXED_REPEAT = re.compile(r"([a-z0-9]{2,4})\1", re.IGNORECASE)
+# Dose wording without a number that discharge papers really use ("PRN", "per sliding scale").
+_DOSE_WITHOUT_AMOUNT = re.compile(
+    r"\b(prn|as needed|as directed|sliding scale|per|see|varies|titrat\w*|taper\w*)\b",
+    re.IGNORECASE,
+)
 TYPO_PROBLEM = "This doesn't look like words from your papers. Please check for typing mistakes."
 
 
@@ -171,7 +186,12 @@ def _is_mixed(chunk: str) -> bool:
 
 
 def looks_like_typing_mistake(value: str) -> bool:
-    """A rough check for keyboard mashing ("ergergerg", "23rf23rf", "qwrtzp"), not spelling."""
+    """A rough check for keyboard mashing ("ergergerg", "23rf23rf", "qwrtzp"), not spelling.
+
+    Real clinical notation mixes letters and digits ("q8h", "HbA1c", "CHA2DS2", "H1N1"), so
+    mixing alone is not enough: it takes many switches, or switches plus a chunk typed twice in
+    a row ("23rf23rf"). A long run of consonants is mashing in lowercase ("qwrtzp") but can be a
+    real surname when written with a capital ("Mkrtchyan")."""
     for token in re.findall(r"[A-Za-z0-9]+", value):
         letter_digit_switches = sum(
             1 for a, b in zip(token, token[1:], strict=False) if a.isdigit() != b.isdigit()
@@ -184,11 +204,29 @@ def looks_like_typing_mistake(value: str) -> bool:
             or (letter_digit_switches >= 2 and len(token) > 8)
             or (repeat and _is_mixed(repeat.group(1)))  # "23rf23rf"
             or _REPEATED_CHUNK.search(token)
-            or _NO_VOWEL_RUN.search(token)
+            or (_NO_VOWEL_RUN.search(token) and not token[0].isupper())
             or len(token) > 25  # longer than any medicine name
         ):
             return True
     return False
+
+
+def looks_like_phone(value: str) -> bool:
+    """One or more phone numbers ("555-123-4567 or 555-987-6543"), each with 7 to 15 digits or
+    letters, an optional extension or menu choice, or a short service number such as 988."""
+    numbers = _PHONE_EXTRA.sub("", value.strip())
+    parts = [part.strip() for part in _PHONE_JOIN.split(numbers) if part.strip()]
+    if not parts:
+        return False
+    for part in parts:
+        if _SERVICE_NUMBER.fullmatch(part):
+            continue
+        if not _PHONE_PART.fullmatch(part):
+            return False
+        keys = [char for char in part if char.isdigit() or char.isupper()]
+        if not 7 <= len(keys) <= 15 or sum(char.isdigit() for char in part) < 3:
+            return False
+    return True
 
 
 def field_problem(key: str, raw: str | None, original: str | None = None) -> str | None:
@@ -213,16 +251,14 @@ def field_problem(key: str, raw: str | None, original: str | None = None) -> str
             ok = False
         if not ok:
             return "Use a real date like 2026-12-31, or pick one from the calendar."
-    if key == "phone":
-        digits = sum(char.isdigit() for char in value)
-        if not _PHONE_CHARS.fullmatch(value) or not 7 <= digits <= 15:
-            return "Use a phone number like 555-123-4567."
+    if key == "phone" and not looks_like_phone(value):
+        return "Use a phone number like 555-123-4567."
     if key in ("end_date", "phone"):
         return None
     if looks_like_typing_mistake(value):
         return TYPO_PROBLEM
     has_amount = _NUMBER_WORDS.search(value) or any(char.isnumeric() for char in value)
-    if key == "dose" and not has_amount:
+    if key == "dose" and not (has_amount or _DOSE_WITHOUT_AMOUNT.search(value)):
         return "A dose needs an amount, like 40 mg or one tablet."
     return None
 

@@ -329,3 +329,47 @@ def test_unchanged_words_from_the_papers_never_block_the_step():
     # A changed box is still checked, and an empty required box is still flagged.
     assert field_problem("phone", "12345", "555-123-4567") is not None
     assert field_problem("text", "", "") == "Please fill this in, or remove the item."
+
+
+def test_real_clinical_notation_typed_into_a_box_is_not_called_a_typing_mistake():
+    for typed in (
+        "q8h",
+        "q12h",
+        "q6h PRN",
+        "Check HbA1c",
+        "CHA2DS2-VASc",
+        "G6PD deficiency",
+        "T2DM",
+        "H1N1",
+        "4x4 gauze",
+        "Dr. Mkrtchyan",
+        "Klor-Con M20",
+        "10mg/5ml",
+    ):
+        assert not looks_like_typing_mistake(typed), typed
+
+
+def test_mashing_mixed_with_digits_is_still_caught():
+    for typed in ("23rf23rf", "a1b2c3", "asdasdasd"):
+        assert looks_like_typing_mistake(typed), typed
+
+
+def test_a_dose_may_be_a_fraction_or_an_instruction_without_a_number():
+    for dose in ("½ tablet", "¼ tab", "1/2 tab", "per sliding scale", "as directed", "PRN"):
+        assert field_problem("dose", dose, "40 mg") is None, dose
+
+
+def test_a_typed_phone_may_have_an_option_a_second_number_or_be_a_service_number():
+    for number in (
+        "555-123-4567, option 2",
+        "555-123-4567 press 2",
+        "555-123-4567 extension 22",
+        "+44 20 7946 0958",
+        "555-0100 or 555-0101",
+        "1-800-HEART-01",
+        "988",
+        "TTY 711",
+    ):
+        assert field_problem("phone", number, "555-000-0000") is None, number
+    for wrong in ("call the desk", "12345", "98", "1234567890123456"):
+        assert field_problem("phone", wrong, "555-000-0000") is not None, wrong
