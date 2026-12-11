@@ -417,3 +417,52 @@ def test_every_backend_call_sends_a_fresh_request_id():
     assert len(seen) == 3
     assert all(value and re.fullmatch(r"[0-9a-f]{32}", value) for value in seen)
     assert len(set(seen)) == 3
+
+
+def test_one_shared_connection_never_carries_one_persons_cookie_to_another():
+    # The client is shared by every visitor of the UI process, so it must keep no cookies, even
+    # when the backend answers with a Set-Cookie header.
+    other = "o" * 43
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("cookie"))
+        return httpx.Response(
+            200, json=ME, headers={"set-cookie": f"{COOKIE_NAME}={TOKEN}; Path=/"}
+        )
+
+    client = client_with(handler)
+
+    async def two_people() -> None:
+        await client.me(TOKEN)
+        await client.me(other)
+        await client.me(TOKEN)
+
+    asyncio.run(two_people())
+
+    assert seen == [f"{COOKIE_NAME}={TOKEN}", f"{COOKIE_NAME}={other}", f"{COOKIE_NAME}={TOKEN}"]
+    assert len(client._http.cookies) == 0
+
+
+def test_the_connection_pool_is_reused_within_one_event_loop():
+    client = client_with(lambda request: httpx.Response(200, json=ME))
+
+    async def twice() -> tuple:
+        await client.me(TOKEN)
+        first = client._http
+        await client.me(TOKEN)
+        return first, client._http
+
+    first, second = asyncio.run(twice())
+
+    assert first is second
+
+
+def test_a_new_event_loop_gets_its_own_connection_pool():
+    client = client_with(lambda request: httpx.Response(200, json=ME))
+    asyncio.run(client.me(TOKEN))
+    first = client._http
+
+    asyncio.run(client.me(TOKEN))
+
+    assert client._http is not first
