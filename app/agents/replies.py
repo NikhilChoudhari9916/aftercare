@@ -13,6 +13,12 @@ OUT_OF_SCOPE_REPLY = (
     "That question is outside this scope."
 )
 
+# Said when the planner found more parts than one reply answers (ADR-0065): nothing the patient
+# asked is dropped without telling them.
+PLAN_TRUNCATED_REPLY = (
+    "Your message asked more than I can answer at once. Please ask the rest on its own."
+)
+
 
 def fallback_reply(profile: ConfirmedProfile, tier: Tier) -> str:
     """The safe fallback. A Tier 2 patient is also told, first, who on their care team to call."""

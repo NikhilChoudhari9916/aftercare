@@ -14,6 +14,9 @@ from app.qa.index import index_patient
 from app.summary.profile import load_confirmed_profile
 from app.tools.profile_tools import Passage
 
+# Confirmed versions whose empty index was already rebuilt once in this process (ADR-0066).
+_REBUILT_AFTER_EDIT: set[str] = set()
+
 
 class Retriever:
     """Per-patient search over the confirmed papers. Fits the `DocumentSearch` the tools use.
@@ -81,10 +84,12 @@ class Retriever:
             .order_by(Chunk.position)
         )
         chunks = list(self._db.exec(chunk_query).all())
-        if not chunks and profile.review_notices:
+        if not chunks and profile.review_notices and profile.version_id not in _REBUILT_AFTER_EDIT:
             # Indexed before ADR-0066 dropped every passage after an edit: rebuild it once,
-            # now keeping the papers minus the edited items.
+            # now keeping the papers minus the edited items. If the edits hide every passage,
+            # the rebuilt index is empty too, and later searches must not rebuild it again.
             index_patient(self._db, patient_id)
+            _REBUILT_AFTER_EDIT.add(profile.version_id)
             chunks = list(self._db.exec(chunk_query).all())
         if any(TABLE_CONTENT.match(chunk.section) for chunk in chunks):
             # Previously indexed PDFs may still carry a Sig line as a heading. Rebuild

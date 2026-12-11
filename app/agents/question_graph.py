@@ -33,7 +33,12 @@ from pydantic import BaseModel
 
 from app.agents.merge import PartResult, merge_parts
 from app.agents.plan import Plan, PlanPart, ToolBudget, clean_plan, orchestrator_on
-from app.agents.replies import OUT_OF_SCOPE_REPLY, SCHEDULE_REPLY, fallback_reply
+from app.agents.replies import (
+    OUT_OF_SCOPE_REPLY,
+    PLAN_TRUNCATED_REPLY,
+    SCHEDULE_REPLY,
+    fallback_reply,
+)
 from app.config import Settings
 from app.documents.changes import EDITED_ITEMS_NOTE
 from app.enrichment.openfda import LabelText
@@ -157,6 +162,10 @@ class QuestionState(TypedDict, total=False):
     route: str
     agent_question: str
     focus_medicine: str | None
+    # A planned part's medicine, checked by code (ADR-0065). It wins over the earlier conversation.
+    planned_focus: str | None
+    # The reply is a code-written list or fixed text, so its words are not the model's.
+    code_written: bool
     messages: list[dict[str, Any]]
     last_reply: LLMResponse
     tool_names: list[str]
@@ -388,10 +397,21 @@ def build_question_graph(
             "stop": None,
         }
 
+    def resolved(state: QuestionState) -> tuple[str, str | None]:
+        """The question with "it" filled in, and the medicine it is about. In a planned part the
+        planner's checked medicine wins over the earlier conversation (ADR-0065)."""
+        planned = state.get("planned_focus")
+        if planned and not named_medicines(deps.profile, state["question"]):
+            return REFERENCE.sub(lambda _match: planned, state["question"]), planned
+        return resolve_reference(deps.profile, state["question"], deps.recall)
+
+    def purpose_question(state: QuestionState) -> str:
+        return resolved(state)[0] if state.get("planned_focus") else state["question"]
+
     def after_context(state: QuestionState) -> str:
         if state.get("historical_gap"):
             return END
-        _, focus = resolve_reference(deps.profile, state["question"], deps.recall)
+        _, focus = resolved(state)
         if re.search(
             r"\b(?:blood thinner|water pill|pain pill)\b", state["question"], re.I
         ) and not named_medicines(
@@ -410,7 +430,7 @@ def build_question_graph(
         if (
             deps.tools.openfda is not None
             and deps.tools.db is not None
-            and purpose_medicine(deps.profile, state["question"], deps.recall)
+            and purpose_medicine(deps.profile, purpose_question(state), deps.recall)
         ):
             return "label_purpose"
         # In model mode the agent words a list answer too (ADR-0061); code only checks it is
@@ -501,7 +521,7 @@ def build_question_graph(
 
         Plain code writes the whole reply (ADR-0048); the model is not involved.
         """
-        medicine = purpose_medicine(deps.profile, state["question"], deps.recall)
+        medicine = purpose_medicine(deps.profile, purpose_question(state), deps.recall)
         sources = state["sources"]
         used: list[str] = []
         entry = None
@@ -595,12 +615,11 @@ def build_question_graph(
         return "parts" if state.get("route") == "MULTI" else after_context(state)
 
     def router(state: QuestionState) -> dict[str, Any]:
-        question, explicit_focus = resolve_reference(deps.profile, state["question"], deps.recall)
+        question, explicit_focus = resolved(state)
         decision: Route | None = None
         if state.get("preset_route"):
             # The planner chose and code checked the route (ADR-0065).
             decision = Route(route=state["preset_route"], rewritten_question=question)
-            explicit_focus = explicit_focus or state.get("focus_medicine")
         if decision is None:
             try:
                 decision = deps.llm.extract(
@@ -875,6 +894,7 @@ def build_question_graph(
         return {
             "outcome": "emergency" if said_911 else "answered",
             "reply": reply,
+            "code_written": not said_911 and bool(listed or excerpt.blocked),
             "followups": []
             if said_911 or listed or excerpt.blocked
             else choose_followups(
@@ -898,7 +918,7 @@ def build_question_graph(
                     "question": part.question,
                     "original_question": state["question"],
                     "preset_route": part.route,
-                    "focus_medicine": part.focus_medicine,
+                    "planned_focus": part.focus_medicine,
                     "started": state["started"],
                     "gate": state["gate"],
                     "tier": state["tier"],
@@ -929,7 +949,7 @@ def build_question_graph(
             failed_checks=final.get("failed_checks", []),
             tool_names=final.get("tool_names", []),
             focus_medicine=final.get("focus_medicine"),
-            model_written=route not in CODE_WRITTEN_ROUTES,
+            model_written=route not in CODE_WRITTEN_ROUTES and not final.get("code_written"),
         )
         return result, final.get("sources") or SourceBook()
 
@@ -1117,7 +1137,10 @@ def _result(deps: QuestionDeps, state: QuestionState, started: float) -> Questio
     gate = state.get("gate")
     sources = state.get("sources") or SourceBook()
     reply = state["reply"]
-    if deps.profile.review_notices and state["outcome"] not in ("emergency", "conflict"):
+    final = state["outcome"] not in ("emergency", "conflict")
+    if final and "PLAN_TRUNCATED" in state.get("failed_checks", []):
+        reply = f"{reply}\n\n{PLAN_TRUNCATED_REPLY}"
+    if deps.profile.review_notices and final:
         # After the validators and the merge, so it never counts toward the word limit and the
         # Tier 2 care-team line still comes first. The 911 words are never changed.
         reply = f"{reply}\n\n{EDITED_ITEMS_NOTE}"
