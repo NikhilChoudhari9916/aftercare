@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AfterCare — Your hospital papers, answered</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F6}
+a{color:#1A5D4C}a:hover{color:#123F34}
+:focus-visible{outline:2px solid #1A5D4C;outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:999px;font:600 16px/1 Geist,system-ui,sans-serif;text-decoration:none;cursor:pointer;box-sizing:border-box;border:1px solid transparent}
+.btn-ink,.btn-ink:hover{background:#191C1B;color:#FFFFFF}
+.btn-line,.btn-line:hover{background:#FFFFFF;color:#191C1B;border-color:#D4CFC4}
+.cite{display:inline-flex;align-items:center;padding:0 8px;margin:0 2px;border-radius:6px;background:#F8EBA8;color:#3D3208;font:600 14px/1.65 Geist,system-ui,sans-serif}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.eyebrow{font:600 13px/1.4 Geist,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5B615E}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF9F6; color: #191C1B; font-family: Geist, system-ui, sans-serif; font-size: 17px; line-height: 1.55">
+<dc-import name="TopBar" role="out" active="none" hint-size="100%,65px"></dc-import>
+<main style="max-width: 1280px; margin: 0 auto; padding: 72px 32px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 96px">
+
+<section style="display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<span class="eyebrow">For your first 30 days home</span>
+<h1 style="margin: 0; font-size: 64px; line-height: 1.02; font-weight: 600; letter-spacing: -0.035em">Your hospital papers, answered.</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #5B615E; max-width: 500px">Ask in your own words. AfterCare answers only from the papers you confirmed, and puts the page right beside the answer, so you can see exactly where it came from.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="Setup.dc.html" class="btn btn-ink">Sign in with Google</a>
+<a href="#how" class="btn btn-line">How it works</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 15px; color: #5B615E">
+<span>Development only, synthetic people:</span>
+<a href="Setup.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; font-weight: 600">Test patient Alex</a>
+<a href="AskHome.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; font-weight: 600">Test patient Sam</a>
+</div>
+</div>
+
+<div aria-label="Example: an answer beside its page" role="img" style="flex: 1 1 480px; min-width: 0; position: relative; height: 480px">
+<div style="position: absolute; left: 0; top: 0; width: 64%; height: 440px; box-sizing: border-box; padding: 32px 28px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 6px; box-shadow: 0 24px 48px -28px rgba(25,28,27,0.25); display: flex; flex-direction: column; gap: 12px">
+<span class="mono" style="font-size: 12px; color: #5B615E">DISCHARGE SUMMARY · PAGE 2</span>
+<span style="height: 10px; width: 52%; border-radius: 3px; background: #191C1B"></span>
+<span style="height: 8px; width: 92%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 84%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 88%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="margin-top: 8px; padding: 6px 8px; border-radius: 4px; background: #F8EBA8; font-size: 14px; line-height: 1.4; color: #3D3208">Metoprolol 25 mg by mouth, once daily in the evening. NEW.</span>
+<span style="height: 8px; width: 90%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 76%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 86%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 60%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 82%; border-radius: 3px; background: #E7E3DB"></span>
+<span style="height: 8px; width: 70%; border-radius: 3px; background: #E7E3DB"></span>
+</div>
+<div style="position: absolute; left: 58%; top: 150px; height: 0; border-top: 1px dashed #B9B2A3; width: 9%"></div>
+<div style="position: absolute; right: 0; top: 96px; width: 44%; box-sizing: border-box; padding: 20px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 20px; box-shadow: 0 24px 48px -24px rgba(25,28,27,0.3); display: flex; flex-direction: column; gap: 12px">
+<span style="align-self: flex-end; padding: 8px 14px; border-radius: 16px 16px 4px 16px; background: #191C1B; color: #FFFFFF; font-size: 15px">Which medicine is new?</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.5"><strong>Metoprolol 25 mg</strong> is new. Your papers say to take it once a day in the evening.<span class="cite">Page 2</span></p>
+</div>
+<span style="position: absolute; left: 0; bottom: 0; font-size: 13px; color: #5B615E">Example, made-up data</span>
+</div>
+</section>
+
+<section id="how" style="display: flex; flex-direction: column; gap: 32px">
+<span class="eyebrow">How it works</span>
+<ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0; border-top: 1px solid #191C1B">
+<li style="display: flex; flex-direction: column; gap: 10px; padding: 24px 32px 0 0">
+<span class="mono" style="font-size: 14px; color: #1A5D4C">01</span>
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em">Upload your papers</h2>
+<p style="margin: 0; color: #5B615E">Add the PDF from the hospital. AfterCare reads every page.</p>
+</li>
+<li style="display: flex; flex-direction: column; gap: 10px; padding: 24px 32px 0 0">
+<span class="mono" style="font-size: 14px; color: #1A5D4C">02</span>
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em">Check what we found</h2>
+<p style="margin: 0; color: #5B615E">Look at each medicine and detail, one at a time. Nothing is used until you confirm it.</p>
+</li>
+<li style="display: flex; flex-direction: column; gap: 10px; padding: 24px 32px 0 0">
+<span class="mono" style="font-size: 14px; color: #1A5D4C">03</span>
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em">Ask anything</h2>
+<p style="margin: 0; color: #5B615E">Every answer shows its page. If your papers don’t say, AfterCare tells you so.</p>
+</li>
+</ol>
+</section>
+
+<section style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 24px 28px; border-radius: 20px; background: #FFFFFF; border: 1px solid #E7E3DB">
+<p style="margin: 0; color: #5B615E; max-width: 720px">AfterCare explains your papers. It is not medical advice and cannot diagnose. It never tells you to start, stop, skip or change a medicine.</p>
+<span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: #8C1D15"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B3261E" aria-hidden="true"></span>If this might be an emergency, call 911 now.</span>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

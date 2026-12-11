@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AfterCare — Schedule</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F6}
+a{color:#1A5D4C}a:hover{color:#123F34}
+:focus-visible{outline:2px solid #1A5D4C;outline-offset:3px}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;font:600 16px/1 Geist,system-ui,sans-serif;text-decoration:none;cursor:pointer;box-sizing:border-box;border:1px solid transparent}
+.btn-ink,.btn-ink:hover{background:#191C1B;color:#FFFFFF}
+.btn-line,.btn-line:hover{background:#FFFFFF;color:#191C1B;border-color:#D4CFC4}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font:600 13px/1.6 Geist,system-ui,sans-serif}
+.col{display:flex;flex-direction:column;gap:12px;padding:20px;background:#FFFFFF;border:1px solid #E7E3DB;border-radius:20px;min-width:0}
+.sel{min-height:48px;width:100%;padding:0 12px;border-radius:12px;border:1px solid #D4CFC4;background:#FAF9F6;color:#191C1B;font:500 16px 'Geist Mono',monospace}
+.med{display:flex;flex-direction:column;padding:12px 14px;border-radius:12px;background:#E6F0EC;color:#123F34;line-height:1.35}
+.grp{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:0 4px;border-bottom:1px solid #E7E3DB}
+.h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5B615E}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF9F6; color: #191C1B; font-family: Geist, system-ui, sans-serif; font-size: 17px; line-height: 1.55">
+<dc-import name="TopBar" role="owner" active="schedule" hint-size="100%,65px"></dc-import>
+<main style="max-width: 1000px; margin: 0 auto; padding: 48px 24px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 44px; line-height: 1.05; font-weight: 600; letter-spacing: -0.03em">Your schedule</h1>
+<p style="margin: 0; color: #5B615E">From the papers you confirmed. Choose a reminder time for each part of the day.</p>
+</div>
+<button type="button" class="btn btn-ink">Save changes</button>
+</div>
+
+<section aria-labelledby="day" style="display: flex; flex-direction: column; gap: 14px">
+<h2 id="day" class="h2">Every day</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px">
+<div class="col">
+<label for="t1" style="font-weight: 600">Morning</label>
+<select id="t1" class="sel"><option>8:00 AM</option></select>
+<div class="med"><strong style="font-weight: 600">Furosemide 40 mg</strong><span style="font-size: 14px">Changed</span></div>
+<div class="med"><strong style="font-weight: 600">Aspirin 81 mg</strong></div>
+<div class="med"><strong style="font-weight: 600">Potassium chloride 10 mEq</strong></div>
+</div>
+<div class="col">
+<label for="t2" style="font-weight: 600">Midday</label>
+<select id="t2" class="sel"><option>12:30 PM</option></select>
+<p style="margin: 0; font-size: 15px; color: #5B615E">Nothing at midday.</p>
+</div>
+<div class="col">
+<label for="t3" style="font-weight: 600">Evening</label>
+<select id="t3" class="sel"><option>8:00 PM</option></select>
+<div class="med"><strong style="font-weight: 600">Metoprolol 25 mg</strong><span style="font-size: 14px">New</span></div>
+</div>
+<div class="col">
+<label for="t4" style="font-weight: 600">Bedtime</label>
+<select id="t4" class="sel"><option>10:00 PM</option></select>
+<p style="margin: 0; font-size: 15px; color: #5B615E">Nothing at bedtime.</p>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 40px">
+<section aria-labelledby="other" style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h2 id="other" class="h2">Not every day</h2>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #E7E3DB">
+<div class="grp"><span><strong style="font-weight: 600">Acetaminophen 500 mg</strong><br><span style="font-size: 15px; color: #5B615E">Every 6 hours as needed for pain</span></span><span class="chip" style="background: #ECE8FB; color: #43358F">Only when needed</span></div>
+<div class="grp"><span><strong style="font-weight: 600">Lisinopril 10 mg</strong><br><span style="font-size: 15px; color: #5B615E">Until your doctor says to restart</span></span><span class="chip" style="background: #EEEDEA; color: #41463F">Paused</span></div>
+<div class="grp"><span><strong style="font-weight: 600; text-decoration: line-through">Amlodipine 5 mg</strong><br><span style="font-size: 15px; color: #5B615E">Your papers say to stop taking it</span></span><span class="chip" style="background: #FCEDEB; color: #8C1D15">Stopped</span></div>
+<div class="grp"><span><strong style="font-weight: 600">Cefalexin 500 mg</strong><br><span style="font-size: 15px; color: #5B615E">Last day not stated in your papers</span></span><span class="chip" style="background: #F6DC94; color: #4A3600">Needs a last day</span></div>
+</div>
+</section>
+
+<section aria-labelledby="visits" style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h2 id="visits" class="h2">Visits</h2>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 20px">
+<div style="display: flex; gap: 14px">
+<div style="flex: none; width: 52px; height: 56px; border-radius: 12px; background: #E6F0EC; color: #123F34; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1"><span class="mono" style="font-size: 12px">DEC</span><span style="font-size: 22px; font-weight: 600">15</span></div>
+<div style="display: flex; flex-direction: column"><strong style="font-weight: 600">Heart clinic follow-up</strong><span style="font-size: 15px; color: #5B615E">Tuesday · 10:30 AM · Dr. Rowan Pike</span></div>
+</div>
+<label for="plan" style="font-size: 15px; font-weight: 600">How you’ll get there</label>
+<select id="plan" class="sel" style="font-family: Geist, system-ui, sans-serif"><option>A family member will drive me</option></select>
+</div>
+<div style="display: flex; gap: 14px; padding: 20px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 20px">
+<div style="flex: none; width: 52px; height: 56px; border-radius: 12px; background: #EEEDEA; color: #41463F; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600">?</div>
+<div style="display: flex; flex-direction: column"><strong style="font-weight: 600">Blood test</strong><span style="font-size: 15px; color: #5B615E">Date not stated in your papers. Within 1 week, says page 3.</span></div>
+</div>
+</section>
+</div>
+
+<section style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; border-radius: 20px; border: 1px dashed #D4CFC4">
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 560px">
+<strong style="font-weight: 600">Add reminders to your phone’s calendar</strong>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px"><input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #1A5D4C">Keep titles private (shows “Medicine reminder” only)</label>
+<span style="font-size: 15px; color: #5B615E">If you change your schedule, download the file again.</span>
+</div>
+<a href="#" class="btn btn-line">Download calendar file</a>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

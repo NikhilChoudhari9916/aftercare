@@ -333,6 +333,7 @@ Module boundaries (enforced in review):
 - `ui/` talks to the backend only over HTTP, through `ui/api_client.py`. It never imports from `app/`. NiceGUI is built on FastAPI too, but the UI is **not** mounted inside the backend app; they stay two processes.
 - The UI holds no auth logic or auth state. It forwards the session cookie to the backend and treats a 401 as "send to sign in" (ADR-0033). A hosted demo serves the UI and backend behind one domain.
 - Every page in `ui/` must work at phone width (about 375 px) as well as on desktop.
+- **The UI (ADR-0068):** once the papers are confirmed, Ask is the home screen, with a Today rail (doses on a timeline, next visit, the papers' 911 signs, care team) and, after a source tag is picked, the cited lines beside the answer. The backend decides every word; the UI only picks the frame (emergency, care team, not answered from your papers, answer). Logging a dose from the rail keeps the two steps of ADR-0029/0031 (Mark taken runs the gate's preview, Save stores it). The approved mockup is in `docs/ui-mockup/`.
 
 ## 11. API endpoints
 
