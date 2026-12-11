@@ -256,15 +256,28 @@ def newest_upload_date(db: Session, patient_id: str) -> date | None:
 
 
 def purge_old_traces(db: Session, settings: Settings, today: date) -> int:
-    """Delete trace rows tied to no patient once older than `trace_retention_days`; returns how
-    many requests went. A patient's own rows go with the patient instead (ADR-0064)."""
+    """Delete trace rows tied to no patient once older than `trace_retention_days`, and at once
+    any rows still naming a patient who is gone; returns how many requests went. A patient's own
+    rows go with the patient (ADR-0064), but a trace written while the deletion was committing
+    can keep the deleted ID, so those are caught here."""
     cutoff = datetime.combine(today, time.min, tzinfo=UTC) - timedelta(
         days=settings.trace_retention_days
     )
-    db.exec(delete(TraceStep).where(TraceStep.patient_id.is_(None), TraceStep.created_at < cutoff))
+    patients = select(Patient.id)
+    db.exec(
+        delete(TraceStep).where(
+            or_(
+                (TraceStep.patient_id.is_(None)) & (TraceStep.created_at < cutoff),
+                TraceStep.patient_id.is_not(None) & TraceStep.patient_id.not_in(patients),
+            )
+        )
+    )
     result = db.exec(
         delete(RequestTrace).where(
-            RequestTrace.patient_id.is_(None), RequestTrace.created_at < cutoff
+            or_(
+                (RequestTrace.patient_id.is_(None)) & (RequestTrace.created_at < cutoff),
+                RequestTrace.patient_id.is_not(None) & RequestTrace.patient_id.not_in(patients),
+            )
         )
     )
     db.commit()

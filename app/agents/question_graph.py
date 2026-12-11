@@ -281,11 +281,13 @@ def build_question_graph(
     def after_gate(state: QuestionState) -> str:
         if state["tier"] == Tier.EMERGENCY:
             return "emergency"
-        if abbreviation_question(state["question"]):
-            return "paper_term"
         # Only an unrecoverable edit history stops Ask; a recorded edit is withheld from the
         # profile and search, and the answer goes on with a fixed note (ADR-0066).
-        return "document_changes" if deps.profile.review_blocks_answers else "load_context"
+        if deps.profile.review_blocks_answers:
+            return "document_changes"
+        if abbreviation_question(state["question"]):
+            return "paper_term"
+        return "load_context"
 
     def emergency(state: QuestionState) -> dict[str, Any]:
         # The fixed words, with no model and no retrieval (ADR-0030, ADR-0041).

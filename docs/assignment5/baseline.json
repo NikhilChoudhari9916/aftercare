@@ -2,8 +2,8 @@
   "schema_version": 1,
   "baseline_id": "assignment5-bm25-r31",
   "source": {
-    "commit": "f7cc7ce164ce35b9cb22c735adc98a56448d7e41",
-    "branch_at_capture": "fix/orchestrator-review",
+    "commit": "fb604f4045f78bc5cc6a7aaa603e51ad847b111b",
+    "branch_at_capture": "fix/review-bugs-1-4",
     "paths": [
       "app",
       "ui",
@@ -22,7 +22,7 @@
       "pyproject.toml"
     ],
     "file_count": 198,
-    "sha256": "536759bb891aa04ee9528f313e82335aa2263df5d87ecbe41e1dfb8e43a42633",
+    "sha256": "da7c151a2b68c5b6707d3cb8f022b51198d899e1f611de530615fd14a51ceb96",
     "working_tree_changes": []
   },
   "python_major_minor": [
@@ -164,7 +164,7 @@
     "visit_preparation": "Implemented and covered by owner-only API, lifecycle and paper/report separation tests; participant feedback is recorded separately in the session guide."
   },
   "measurement_status": {
-    "current_revision": "Orchestrator review items 5 and 6: planned medicine wins in a part, cut parts are announced, code-written part text is not counted as model words, an empty index is rebuilt once; not live-evaluated.",
+    "current_revision": "Review bugs 1-4: confirm-screen checks, review-card text, edited details kept out of Ask's code-written replies, orphan trace purge; not live-evaluated.",
     "live_evaluation_current_revision": "38 core cases, 3 LLM-as-judge checks, 10 attack attempts and 24 urgent paired comparisons completed on revision 19. All four expected core emergencies used the fixed reply; 35/38 action categories matched, with 7 excerpt replies and 3 retained routing differences.",
     "prior_measured_baseline": "docs/assignment5/baseline-v14.json",
     "external_user_sessions": "Feedback records for Users 1,2,5,6,7; Users 1/2 have feedback-only records with no invented timings, ratings or full task completion. Participant retests remain pending.",
@@ -203,5 +203,5 @@
     "report": "docs/assignment5/final-review.md"
   },
   "previous_baseline": "docs/assignment5/baseline-v30.json",
-  "change_note": "Behind ORCHESTRATOR (off by default): a planned part uses the planner's checked medicine over the earlier conversation, a plan cut at the part limit ends with a fixed note, and code-written part text no longer counts towards the merged word limit. For every question: an index still empty after edits is rebuilt once per version. Prompts, model settings, emergency rules and answer validators are unchanged."
+  "change_note": "Unchanged confirm-screen boxes are no longer checked; the review card drops only its own status word; the medicine-list tool and the SOB/Na reply skip rows and lines holding an edited or removed detail, and a legacy profile also stops the abbreviation reply; trace rows naming a deleted patient are purged. Prompts, model settings, emergency rules and answer validators are unchanged."
 }

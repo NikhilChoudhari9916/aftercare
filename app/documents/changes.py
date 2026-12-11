@@ -5,6 +5,11 @@ import re
 
 from sqlmodel import Session, select
 
+from app.extraction.quote_check import (
+    FUZZY_MIN_SHARE,
+    normalize_for_matching,
+    share_of_quote_found,
+)
 from app.models import DocumentPage, ProfileChange, ProfileStatus, ProfileVersion, RetrievalState
 
 CHECK_DOCUMENTS = "Please check your documents or call your healthcare provider."
@@ -170,8 +175,20 @@ def edited_item_markers(db: Session, version: ProfileVersion) -> list[str]:
     return sorted(m for m in (" ".join(m.split()) for m in markers) if len(m) >= MIN_MARKER_CHARS)
 
 
+# A marker this long is a quoted passage: the quote check accepted it with small differences,
+# so hiding it must accept the same differences ("3,000 mg" against "3000 mg").
+FUZZY_MARKER_CHARS = 20
+
+
 def mentions_any(text: str, markers: list[str]) -> bool:
-    flat = " ".join(text.split()).casefold()
-    return any(
-        re.search(r"(?<!\w)" + re.escape(marker.casefold()) + r"(?!\w)", flat) for marker in markers
-    )
+    flat = normalize_for_matching(text)
+    for marker in markers:
+        wanted = normalize_for_matching(marker)
+        if not wanted:
+            continue
+        if re.search(r"(?<!\w)" + re.escape(wanted) + r"(?!\w)", flat):
+            return True
+        long_quote = len(wanted) >= FUZZY_MARKER_CHARS
+        if long_quote and share_of_quote_found(flat, wanted) >= FUZZY_MIN_SHARE:
+            return True
+    return False
