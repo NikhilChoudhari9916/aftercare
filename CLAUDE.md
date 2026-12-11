@@ -63,6 +63,15 @@ start of the label's "indications and usage" is shown word for word as general i
 tagged "From the drug label", never as the patient's own reason. Nothing else from outside the
 papers is evidence, and the model writes none of this reply.
 
+**Label purposes in plain words (ADR-0069, user-directed 2026-12-11):** "What is each of my
+medicines for?" is answered by a code step: the papers' reason first; STOPPED/PAUSED say only what
+the papers say to do; every other medicine gets its label's purpose as one short phrase ("In
+general, X is used to ...") written by the fast model (`label_purpose_explainer` prompt v1). Code
+drops any phrase whose copied label words are not in that label, that adds a condition word the
+label lacks, or that fails the dose-advice or diagnosis check; that medicine then shows the label's
+own words. A fixed footer says a label lists all uses and the care team can say which is theirs.
+Switch `LABEL_PURPOSES` (on; needs `FDA_LABEL_LOOKUP`). Full live evaluation not yet run.
+
 
 **Common list questions (ADR-0047, ADR-0061):** In model mode (the default) the agent words the two
 explicit list intents too, with `read_original_medicine_entries` as a third read-only tool. Code
@@ -190,7 +199,9 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
   - a 30-second timeout for the agent loop, and a 40-second deadline for every model call in one question (each call gets only the time left, no retries; ADR-0058),
   - least-privilege tools,
   - every delegation and tool call logged to `QALog`.
-  - On any limit, return the safe fallback message.
+  - On any limit, return the safe fallback message. One exception (ADR-0069): a model turn that asks
+    for more tool calls than are left runs the ones that fit and answers the rest with a "not run"
+    error, so the model answers from what it has; asking with none left still falls back.
 - The summary and schedule screens are built directly from the profile, without agents.
 
 ## 5. Safety gate (fixed code, before the orchestrator)

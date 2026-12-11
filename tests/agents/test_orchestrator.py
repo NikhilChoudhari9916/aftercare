@@ -256,8 +256,11 @@ def test_parts_share_one_tool_budget():
     result = run_question(deps(llm), QUESTION)
 
     fallback = fallback_reply(deps(llm).profile, Tier.GENERAL)
-    # 4 + 4 is more than the question's 6, so exactly one part stops at the limit.
-    assert result.reply.count(fallback) == 1
+    # 4 + 4 is more than the question's 6. The second part gets the 2 calls left, is told the
+    # rest were skipped and still answers (ADR-0069); no part loses its whole answer, and no
+    # more than 6 tools run in all.
+    assert result.reply.count(fallback) == 0
+    assert len(result.tool_names) == 6
     assert result.outcome == "answered"
 
 

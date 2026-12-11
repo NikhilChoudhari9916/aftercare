@@ -112,6 +112,7 @@ class LLM(Protocol):
         effort: str | None = None,
         on_usage: OnUsage | None = None,
         timeout_s: float | None = None,
+        thinking: bool = True,
     ) -> T: ...
 
 
@@ -184,6 +185,7 @@ class AnthropicLLM:
         effort: str | None = None,
         on_usage: OnUsage | None = None,
         timeout_s: float | None = None,
+        thinking: bool = True,
     ) -> T:
         params: dict[str, Any] = {
             "model": model,
@@ -194,6 +196,10 @@ class AnthropicLLM:
         }
         if effort:
             params["output_config"] = {"effort": effort}
+        if not thinking:
+            # A short rewrite needs no thinking; with it the model can spend the whole token
+            # budget before writing anything (seen live on the label explainer, 2026-12-11).
+            params["thinking"] = {"type": "disabled"}
 
         started = time.monotonic()
         try:

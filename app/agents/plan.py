@@ -139,3 +139,11 @@ class ToolBudget:
                 return False
             self._used += n
             return True
+
+    def take_up_to(self, n: int) -> int:
+        """Take as many of `n` calls as are left, and say how many: a request that would go over
+        the limit runs up to it instead of losing the whole answer (ADR-0069)."""
+        with self._lock:
+            granted = max(0, min(n, self._limit - self._used))
+            self._used += granted
+            return granted

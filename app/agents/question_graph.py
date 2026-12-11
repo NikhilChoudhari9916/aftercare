@@ -23,6 +23,7 @@ import re
 import threading
 import time
 import traceback
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -52,6 +53,14 @@ from app.qa.followups import choose_followups
 from app.qa.grounding import CLARIFY_MEDICINE, check_paper_support
 from app.qa.history_gap import find_history_gap
 from app.qa.label_purpose import answer_purpose, entry_for, purpose_medicine
+from app.qa.label_purposes import (
+    LabelFound,
+    PlainUses,
+    PurposeRow,
+    answer_purposes,
+    explainer_message,
+    plain_uses,
+)
 from app.qa.medicine_answers import (
     answer_medicine_list,
     medicine_question,
@@ -95,11 +104,23 @@ SCHEDULE_TOOLS = (
 AGENT_TOOLS = {"MEDICINE": MEDICATION_TOOLS, "SUMMARY": SUMMARY_TOOLS, "SCHEDULE": SCHEDULE_TOOLS}
 ALL_AGENT_TOOLS = tuple(dict.fromkeys(name for names in AGENT_TOOLS.values() for name in names))
 MAX_ATTEMPTS = 2  # the first answer, and one retry that tells the model what failed
+# Sent back for each tool call past the question's limit (ADR-0069). No new tool will run.
+TOOL_LIMIT_NOTE = (
+    "Not run: this question has used all of its tool calls. Answer now with what you already "
+    "found, and do not ask for more tools."
+)
 RECENT_TURNS = 4  # how much of the conversation the router may read
 # Routes whose reply code wrote from original text: only model words count towards the merged
 # word limit (ADR-0065).
 CODE_WRITTEN_ROUTES = frozenset(
-    {"LABEL_PURPOSE", "PAPER_LIST", "PAPER_EXCERPT", "CLARIFY", "ABBREVIATION_KEY"}
+    {
+        "LABEL_PURPOSE",
+        "LABEL_PURPOSES",  # code writes the reply; only checked label phrases come from a model
+        "PAPER_LIST",
+        "PAPER_EXCERPT",
+        "CLARIFY",
+        "ABBREVIATION_KEY",
+    }
 )
 # Inside a part these run without the parts' shared lock, so the parts' model calls overlap.
 MODEL_NODES = frozenset({"agent", "validators"})
@@ -208,6 +229,8 @@ class QuestionDeps:
     schedule_template: str = ""
     # Used only when the orchestrator is on (ADR-0065).
     planner_prompt: str = ""
+    # "What is each of my medicines for?" in plain words (ADR-0069); "" turns that reply off.
+    label_explainer_prompt: str = ""
 
 
 def _defang(text: str) -> str:
@@ -433,6 +456,14 @@ def build_question_graph(
             and purpose_medicine(deps.profile, purpose_question(state), deps.recall)
         ):
             return "label_purpose"
+        if (
+            deps.label_explainer_prompt
+            and settings.answer_release == "model"
+            and deps.tools.openfda is not None
+            and deps.tools.db is not None
+            and medicine_question(state["question"]) == "purposes"
+        ):
+            return "label_purposes"  # papers first, then each label in plain words (ADR-0069)
         # In model mode the agent words a list answer too (ADR-0061); code only checks it is
         # complete. The fixed list answer is the excerpts mode and the safety net (`code_list`).
         return (
@@ -565,6 +596,108 @@ def build_question_graph(
             "sources": sources,
             "tool_names": used,
             "focus_medicine": medicine,
+        }
+
+    def label_purposes(state: QuestionState) -> dict[str, Any]:
+        """ "What is each of my medicines for?" (ADR-0069): the papers' reason when they give one,
+        else the drug label's purpose in plain words, each phrase checked by code against the
+        label; a phrase that fails shows the label's own words. One call reads every medicine
+        row. If the rows cannot be read, the regular workflow answers instead."""
+        sources = state["sources"]
+        tool = READ_ORIGINAL_MEDICINE_ENTRIES
+        try:
+            result = ToolRegistry([tool]).run(tool.name, {}, deps.tools)
+        except Exception:  # a malformed table: the regular workflow still answers
+            result = {"ok": False}
+        if not result.get("ok"):
+            return {}
+        sources.add_tool_result(tool.name, result)
+        used = [tool.name]
+        entries = MedicineEntries.model_validate(result["data"]).passages
+
+        rows: list[PurposeRow] = []
+        labels: dict[str, LabelFound] = {}
+        lookups_until = deps.clock() + settings.label_lookup_seconds
+        for medicine in deps.profile.medicines:
+            name = medicine.name_as_written
+            status = str(medicine.status)
+            entry = entry_for(entries, deps.profile, name)
+            if status in ("STOPPED", "PAUSED"):
+                rows.append(PurposeRow(name=name, status=status))
+                continue
+            if entry is not None and entry.purpose_quote:
+                rows.append(
+                    PurposeRow(
+                        name=name, status=status, paper_id=entry.id, paper_quote=entry.purpose_quote
+                    )
+                )
+                continue
+            label = None
+            if deps.clock() >= lookups_until:  # a slow label service never holds the question
+                rows.append(PurposeRow(name=name, status=status))
+                continue
+            try:
+                found = ToolRegistry([SEARCH_FDA_LABEL]).run(
+                    SEARCH_FDA_LABEL.name, {"medicine": name}, deps.tools
+                )
+            except Exception:  # never let a label problem become an error page
+                found = {"ok": False}
+            used.append(SEARCH_FDA_LABEL.name)
+            if found.get("ok"):
+                found = sources.add_tool_result(SEARCH_FDA_LABEL.name, found)
+                text = LabelText.model_validate(
+                    {k: v for k, v in found["data"].items() if k != "id"}
+                )
+                label_id = found["data"].get("id")
+                if text.found and text.purpose and label_id:
+                    label = LabelFound(source_id=label_id, purpose=text.purpose)
+                    labels[label_id] = label
+            rows.append(PurposeRow(name=name, status=status, label=label))
+
+        # If one label answered for two medicines, a reworded phrase could land under the wrong
+        # one: both then show the label's own words instead.
+        shared = Counter(row.label.source_id for row in rows if row.label is not None)
+        labels = {key: label for key, label in labels.items() if shared[key] == 1}
+        checked: dict[str, str] = {}
+        if labels:
+            try:
+                answer = deps.llm.extract(
+                    model=settings.model_fast,
+                    system=deps.label_explainer_prompt,
+                    user=explainer_message(
+                        [
+                            (row.label, row.name)
+                            for row in rows
+                            if row.label is not None and row.label.source_id in labels
+                        ]
+                    ),
+                    schema=PlainUses,
+                    max_tokens=settings.label_explainer_max_tokens,
+                    thinking=False,
+                )
+                checked = plain_uses(answer, labels)
+            except (LLMError, ValueError):
+                checked = {}  # every medicine then shows its label's own words
+        rows = [
+            PurposeRow(
+                name=row.name,
+                status=row.status,
+                paper_id=row.paper_id,
+                paper_quote=row.paper_quote,
+                label=row.label,
+                plain_use=checked.get(row.label.source_id) if row.label else None,
+            )
+            for row in rows
+        ]
+        reply, cited = answer_purposes(rows, state["tier"], lead=care_team_lead(deps.profile))
+        return {
+            "outcome": "answered",
+            "route": "LABEL_PURPOSES",
+            "reply": reply,
+            "followups": [],
+            "cited": cited,
+            "sources": sources,
+            "tool_names": used,
         }
 
     def after_paper_list(state: QuestionState) -> str:
@@ -716,18 +849,34 @@ def build_question_graph(
         reply = state["last_reply"]
         names = list(state["tool_names"])
         budget = state.get("budget")
-        over = (
-            not budget.take(len(reply.tool_calls))
+        wanted = len(reply.tool_calls)
+        granted = (
+            budget.take_up_to(wanted)
             if budget is not None
-            else len(names) + len(reply.tool_calls) > settings.max_tool_calls
+            else max(0, min(wanted, settings.max_tool_calls - len(names)))
         )
-        if over:
+        if granted == 0:
+            # Nothing left at all: the limit still ends the loop in the safe fallback.
             with trace_step("tool_limit") as record:
                 record.status = "fallback"
             return {"stop": "tool_limit"}
+        if granted < wanted:
+            # One request that goes over the limit runs up to it; the model is told the rest
+            # were skipped and answers with what it has, so the work already done is not lost.
+            with trace_step("tool_limit_partial") as record:
+                record.status = "skipped"
         sources = state["sources"]
         results: list[dict[str, Any]] = []
-        for call in reply.tool_calls:
+        for call in reply.tool_calls[granted:]:
+            results.append(
+                {
+                    "type": "tool_result",
+                    "tool_use_id": call.id,
+                    "content": json.dumps({"ok": False, "error": TOOL_LIMIT_NOTE}),
+                    "is_error": True,
+                }
+            )
+        for call in reply.tool_calls[:granted]:
             names.append(call.name)
             outcome = sources.add_tool_result(call.name, run_tool(state, call.name, call.input))
             block: dict[str, Any] = {
@@ -738,6 +887,9 @@ def build_question_graph(
             if not outcome.get("ok"):
                 block["is_error"] = True
             results.append(block)
+        # The API wants the results in the order the calls were made.
+        order = {call.id: index for index, call in enumerate(reply.tool_calls)}
+        results.sort(key=lambda block: order[block["tool_use_id"]])
         messages = [
             *state["messages"],
             {"role": "assistant", "content": reply.content},
@@ -1017,6 +1169,7 @@ def build_question_graph(
         *(whole_only if part_prefix is None else (("part_start", part_start),)),
         ("paper_list", paper_list),
         ("label_purpose", label_purpose),
+        ("label_purposes", label_purposes),
         ("clarify_reference", clarify_reference),
         ("router", router),
         ("schedule_reply", schedule_reply),
@@ -1055,6 +1208,7 @@ def build_question_graph(
                 "parts": "parts",
                 "paper_list": "paper_list",
                 "label_purpose": "label_purpose",
+                "label_purposes": "label_purposes",
                 "clarify_reference": "clarify_reference",
                 "router": "router",
             },
@@ -1070,6 +1224,7 @@ def build_question_graph(
             END: END,
             "paper_list": "paper_list",
             "label_purpose": "label_purpose",
+            "label_purposes": "label_purposes",
             "clarify_reference": "clarify_reference",
             "router": "router",
             **({"planner": "planner"} if part_prefix is None else {}),
@@ -1077,6 +1232,8 @@ def build_question_graph(
     )
     graph.add_edge("clarify_reference", END)
     graph.add_edge("label_purpose", END)
+    # Rows that cannot be read hand the question to the regular workflow.
+    graph.add_conditional_edges("label_purposes", after_paper_list, {END: END, "router": "router"})
     graph.add_conditional_edges("paper_list", after_paper_list, {END: END, "router": "router"})
     graph.add_conditional_edges(
         "router",
