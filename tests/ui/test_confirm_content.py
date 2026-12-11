@@ -327,5 +327,5 @@ def test_unchanged_words_from_the_papers_never_block_the_step():
     long_words = "take with food " * 40
     assert field_problem("timing", long_words, long_words) is None
     # A changed box is still checked, and an empty required box is still flagged.
-    assert field_problem("phone", "988", "555-123-4567") is not None
+    assert field_problem("phone", "12345", "555-123-4567") is not None
     assert field_problem("text", "", "") == "Please fill this in, or remove the item."
