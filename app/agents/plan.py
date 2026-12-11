@@ -11,8 +11,16 @@ import threading
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.agents.understanding import (
+    ASK_DESCRIPTION,
+    UNCLEAR_DESCRIPTION,
+    Ask,
+    all_fields_required,
+    merged_ask,
+    profile_medicine,
+)
 from app.config import Settings
 from app.qa.excerpts import PURPOSE
 from app.qa.references import named_medicines
@@ -24,9 +32,14 @@ logger = logging.getLogger(__name__)
 
 
 class PlanPart(BaseModel):
+    model_config = ConfigDict(json_schema_extra=all_fields_required)
+
     route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
     question: str
     focus_medicine: str | None = None
+    # The planner's reading of this part (ADR-0070); code checks the medicine it names.
+    ask: Ask = Field(default="OTHER", description=ASK_DESCRIPTION)
+    unclear_medicine: bool = Field(default=False, description=UNCLEAR_DESCRIPTION)
 
 
 class Plan(BaseModel):
@@ -56,23 +69,24 @@ def warn_if_orchestrator_cannot_run(settings: Settings) -> None:
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
     """The profile's own name for a medicine the model named, or None if it is not theirs."""
-    if not name:
-        return None
-    wanted = name.strip().casefold()
-    for medicine in profile.medicines:
-        if wanted in (n.casefold() for n in (medicine.name_as_written, *medicine.other_names)):
-            return medicine.name_as_written
-    return None
+    return profile_medicine(profile, name)
 
 
 def _merge_duplicates(parts: list[PlanPart]) -> list[PlanPart]:
-    """Parts for the same agent and medicine become one, keeping every part's words."""
+    """Parts for the same agent and medicine become one, keeping every part's words and what
+    each part asks (ADR-0070)."""
     merged: dict[tuple[str, str | None], PlanPart] = {}
     for p in parts:
         key = (p.route, p.focus_medicine)
         if key in merged:
             first = merged[key]
-            merged[key] = first.model_copy(update={"question": f"{first.question} {p.question}"})
+            merged[key] = first.model_copy(
+                update={
+                    "question": f"{first.question} {p.question}",
+                    "ask": merged_ask([first.ask, p.ask]),
+                    "unclear_medicine": first.unclear_medicine or p.unclear_medicine,
+                }
+            )
         else:
             merged[key] = p
     return list(merged.values())

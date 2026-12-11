@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.merge import PartResult, merge_parts
 from app.agents.plan import Plan, PlanPart, ToolBudget, clean_plan, orchestrator_on
@@ -39,6 +39,14 @@ from app.agents.replies import (
     PLAN_TRUNCATED_REPLY,
     SCHEDULE_REPLY,
     fallback_reply,
+)
+from app.agents.understanding import (
+    ASK_DESCRIPTION,
+    RECENT_TURNS,
+    UNCLEAR_DESCRIPTION,
+    Ask,
+    all_fields_required,
+    grounded_focus,
 )
 from app.config import Settings
 from app.documents.changes import EDITED_ITEMS_NOTE
@@ -109,7 +117,6 @@ TOOL_LIMIT_NOTE = (
     "Not run: this question has used all of its tool calls. Answer now with what you already "
     "found, and do not ask for more tools."
 )
-RECENT_TURNS = 4  # how much of the conversation the router may read
 # Routes whose reply code wrote from original text: only model words count towards the merged
 # word limit (ADR-0065).
 CODE_WRITTEN_ROUTES = frozenset(
@@ -134,9 +141,14 @@ NO_SOURCES_YET = (
 class Route(BaseModel):
     """What the router (a small, fast model) decides. It never answers the patient."""
 
+    model_config = ConfigDict(json_schema_extra=all_fields_required)
+
     route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
     rewritten_question: str
     focus_medicine: str | None = None
+    # The router's reading of the message (ADR-0070); code checks the medicine it names.
+    ask: Ask = Field(default="OTHER", description=ASK_DESCRIPTION)
+    unclear_medicine: bool = Field(default=False, description=UNCLEAR_DESCRIPTION)
 
 
 class Citation(BaseModel):
@@ -206,7 +218,15 @@ class QuestionState(TypedDict, total=False):
     budget: ToolBudget  # the question's tool calls, shared by every part (ADR-0065)
     plan: list[PlanPart]  # two or three parts from the planner, after code's checks
     preset_route: str | None  # a part's route, chosen by the planner and checked by code
+    # The rest of the planner's reading of a part, which the router then checks (ADR-0070).
+    preset_ask: Ask
+    preset_focus: str | None
+    preset_unclear: bool
     original_question: str  # inside a part: the patient's whole question
+    # What the message asks, read by the router or the planner and checked by code (ADR-0070).
+    ask: Ask
+    unclear_medicine: bool
+    understood_focus: str | None  # the model's medicine, kept only if code could ground it
 
 
 @dataclass(frozen=True)
@@ -729,10 +749,17 @@ def build_question_graph(
             return {}
         checks = [*state["failed_checks"], *(["PLAN_TRUNCATED"] if cleaned.truncated else [])]
         if len(cleaned.parts) == 1:
-            if cleaned.parts[0].route == "OUT_OF_SCOPE":
+            only = cleaned.parts[0]
+            if only.route == "OUT_OF_SCOPE":
                 # A refusal is never final on one model's reading: the router decides it too.
                 return {"failed_checks": checks}
-            return {"preset_route": cleaned.parts[0].route, "failed_checks": checks}
+            return {
+                "preset_route": only.route,
+                "preset_ask": only.ask,
+                "preset_focus": only.focus_medicine,
+                "preset_unclear": only.unclear_medicine,
+                "failed_checks": checks,
+            }
         return {"route": "MULTI", "plan": cleaned.parts, "failed_checks": checks}
 
     def after_load(state: QuestionState) -> str:
@@ -751,8 +778,14 @@ def build_question_graph(
         question, explicit_focus = resolved(state)
         decision: Route | None = None
         if state.get("preset_route"):
-            # The planner chose and code checked the route (ADR-0065).
-            decision = Route(route=state["preset_route"], rewritten_question=question)
+            # The planner chose and code checked the route (ADR-0065), and read the part.
+            decision = Route(
+                route=state["preset_route"],
+                rewritten_question=question,
+                focus_medicine=state.get("preset_focus") or state.get("planned_focus"),
+                ask=state.get("preset_ask", "OTHER"),
+                unclear_medicine=state.get("preset_unclear", False),
+            )
         if decision is None:
             try:
                 decision = deps.llm.extract(
@@ -775,10 +808,16 @@ def build_question_graph(
         # The model routes, but may not add facts or remove symptoms in a rewrite.
         rewritten = question
         focus = explicit_focus
+        understood, guessed = grounded_focus(
+            deps.profile, decision.focus_medicine, state["question"], deps.recall
+        )
         update: dict[str, Any] = {
             "route": route,
             "agent_question": rewritten,
             "focus_medicine": focus,
+            "ask": decision.ask,
+            "understood_focus": understood,
+            "unclear_medicine": decision.unclear_medicine or guessed,
         }
         if route in agent_routes:
             first = _first_message(rewritten, state["tier"])
@@ -1070,6 +1109,8 @@ def build_question_graph(
                     "question": part.question,
                     "original_question": state["question"],
                     "preset_route": part.route,
+                    "preset_ask": part.ask,
+                    "preset_unclear": part.unclear_medicine,
                     "planned_focus": part.focus_medicine,
                     "started": state["started"],
                     "gate": state["gate"],
