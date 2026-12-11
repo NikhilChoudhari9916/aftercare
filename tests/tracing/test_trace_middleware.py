@@ -49,6 +49,14 @@ def test_a_request_gets_a_new_id_when_none_is_sent(
     assert row.total_ms >= 0
 
 
+def test_only_a_standard_method_is_stored(
+    client: TestClient, confirmed_patient: str, engine: Engine
+):
+    response = client.request("BREW", f"/patients/{confirmed_patient}/summary")
+
+    assert trace_for(engine, response.headers["X-Request-ID"]).method == "OTHER"
+
+
 def test_a_valid_incoming_id_is_kept(client: TestClient, confirmed_patient: str, engine: Engine):
     response = client.get(
         f"/patients/{confirmed_patient}/summary",

@@ -83,3 +83,12 @@ def test_the_theme_loads_nothing_from_outside():
 def test_the_font_stack_starts_with_inter_and_falls_back_to_the_device_font():
     assert FONT_STACK.startswith('"Inter"')
     assert "system-ui" in FONT_STACK
+
+
+@pytest.mark.parametrize(
+    "selector",
+    [".q-btn.ac-row-remove", ".q-btn.ac-date-button", ".ac-choice-info", ".q-btn.ac-hours-use"],
+)
+def test_small_buttons_are_still_big_enough_to_tap(selector):
+    rule = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", CSS).group(1)
+    assert "min-height: 48px" in rule, selector

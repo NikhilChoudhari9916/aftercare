@@ -2,10 +2,11 @@
 
     python -m app.trace_report [--since-hours N]
 
-Per workflow: request count, latency (p50, p95, max), errors by category, and for Ask the share
-of questions that needed a retry, ended in the safe fallback or were refused as busy, plus average
-tokens. Per step: count, latency and error rate. Read-only, and it prints no request, patient or
-user IDs: only workflow and step names, counts and times.
+Per workflow: request count, latency (p50, p95, max; for Ask, busy refusals are left out of the
+times), errors by category, and for Ask the share of questions that needed a retry, ended in the
+safe fallback or were refused as busy, plus average tokens. Per step: count, latency and error
+rate. Read-only, and it prints no request, patient or user IDs: only workflow and step names,
+counts and times.
 """
 
 import argparse
@@ -58,10 +59,15 @@ def _rate(part: int, whole: int) -> float:
     return round(part / whole, 4) if whole else 0.0
 
 
+def _is_retry(step: str) -> bool:
+    """A retry step, including one inside a split question's part ("part1:retry")."""
+    return step == "retry" or step.endswith(":retry")
+
+
 def _ask_figures(requests: list[RequestTrace], steps_by_request: dict) -> dict:
     count = len(requests)
     retried = sum(
-        1 for r in requests if any(s.step == "retry" for s in steps_by_request.get(r.id, []))
+        1 for r in requests if any(_is_retry(s.step) for s in steps_by_request.get(r.id, []))
     )
     tokens_in = sum(s.input_tokens or 0 for r in requests for s in steps_by_request.get(r.id, []))
     tokens_out = sum(s.output_tokens or 0 for r in requests for s in steps_by_request.get(r.id, []))
@@ -91,7 +97,10 @@ def build_report(db: Session, *, since: datetime | None = None) -> TraceReport:
         by_workflow[request.workflow].append(request)
     workflows = {}
     for name, group in sorted(by_workflow.items()):
-        times = [r.total_ms or 0 for r in group]
+        # A busy refusal returns at once, so counting it would make Ask look faster than it
+        # is; it is still counted in requests and in the busy rate.
+        answered = [r for r in group if r.error_category != "busy"] or group
+        times = [r.total_ms or 0 for r in answered]
         workflows[name] = WorkflowStats(
             requests=len(group),
             p50_ms=nearest_rank(times, 50),

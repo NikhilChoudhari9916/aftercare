@@ -349,15 +349,16 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
   border-radius: 12px; flex: none;
 }
 .ac-tier-key { font-size: 0.88rem; flex-wrap: wrap; row-gap: 4px; }
+/* Every tap target here is at least 48 px, so it is easy to hit on a phone. */
 .q-btn.ac-row-remove {
-  padding: 2px 12px; border-radius: 999px; font-weight: 600; font-size: 0.88rem;
+  min-height: 48px; padding: 2px 14px; border-radius: 999px; font-weight: 600; font-size: 0.88rem;
   background: var(--danger-soft); color: var(--danger-ink) !important;
 }
 .ac-group-row.is-removed .q-btn.ac-row-remove { background: var(--primary-soft); color: var(--primary-dark) !important; }
 /* Inside a grouped row, "Fix it" is a quiet link-like line, not another boxed card. */
 .ac-group-row .q-expansion-item.ac-fix { border: 0; border-radius: 0; }
 .ac-group-row .ac-fix .q-expansion-item__container > .q-item {
-  min-height: 36px; padding: 0 4px; font-size: 0.92rem; font-weight: 600; color: var(--primary-dark);
+  min-height: 48px; padding: 0 4px; font-size: 0.92rem; font-weight: 600; color: var(--primary-dark);
 }
 .ac-group-row .ac-fix .q-item__section--avatar { min-width: 32px; }
 .ac-group-row .ac-fix .nicegui-expansion-content { padding: 6px 0 4px; }
@@ -391,11 +392,12 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
 .q-btn.ac-choice.is-remove { background: var(--danger); color: #fff; border-color: var(--danger); }
 .ac-choice-info {
   position: relative; flex: 0 0 auto; display: inline-flex; font-size: 1.5rem;
+  min-width: 48px; min-height: 48px; align-items: center; justify-content: center;
   color: var(--primary); cursor: default; transition: color 0.15s ease;
 }
 .ac-choice-info:hover, .ac-choice-info:focus-visible { color: var(--primary-dark); outline: none; }
 .ac-info-pop {
-  display: none; position: absolute; right: -9px; top: calc(100% + 12px); z-index: 20; width: 270px;
+  display: none; position: absolute; right: 3px; top: calc(100% + 2px); z-index: 20; width: 270px;
   max-width: calc(100vw - 48px); padding: 12px 14px; border-radius: 14px; font-size: 0.9rem;
   font-weight: 500; line-height: 1.45; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-top: 3px solid var(--primary);
@@ -406,11 +408,11 @@ a.ac-action .ac-arrow { background: var(--white); color: var(--bg); margin-left:
   content: ""; position: absolute; top: -9px; right: 14px; width: 12px; height: 12px;
   background: var(--primary); transform: rotate(45deg); border-radius: 2px;
 }
-.q-btn.ac-date-button { color: var(--primary); }
+.q-btn.ac-date-button { color: var(--primary); min-width: 48px; min-height: 48px; }
 .ac-date { border-radius: 14px; }
 .ac-hours-menu { padding: 14px; width: 240px; }
 .q-btn.ac-hours-use {
-  width: 100%; min-height: 44px; border-radius: 999px; font-weight: 700;
+  width: 100%; min-height: 48px; border-radius: 999px; font-weight: 700;
   background: var(--primary); color: #fff;
 }
 .ac-info-pop-title { font-weight: 700; color: var(--primary-dark); margin-bottom: 4px; }
