@@ -18,8 +18,9 @@ from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_REPLIES
 from app.qa.references import named_medicines
-from app.qa.sources import PAPERS, SourceBook
+from app.qa.sources import LABEL, PAPERS, SourceBook
 from app.qa.text import tokens
+from app.qa.validators import _sentences
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
@@ -72,6 +73,29 @@ CONDITION_TERMS = (
     "pneumonia",
     "breath",
 )
+# A plain word may explain a medical one ("edema (swelling)"), so in a sentence about a drug
+# label a condition word counts as supported when the label uses it or one of these medical twins.
+PLAIN_TWINS = {
+    "swell|swollen": "swell|swollen|edema|oedema",
+    "fluid": "fluid|edema|oedema|diure",
+    "blood pressure": "blood pressure|hypertens|hypotens",
+    "heart": "heart|cardi|coronary|angina|myocard",
+    "kidney": "kidney|renal|nephr",
+    "liver": "liver|hepat|cirrho",
+    "clot": "clot|thromb|embol",
+    "rhythm": "rhythm|arrhythm|fibrillat",
+    "cholesterol": "cholesterol|lipid|lipoprotein",
+    "pain": "pain|analges",
+    "fever": "fever|pyre",
+    "breath": "breath|dyspn|respirat",
+    "blood sugar": "blood sugar|glucose|glycem|diabet",
+    "allerg": "allerg|hypersensitiv",
+    "sleep": "sleep|insomni|hypnotic",
+}
+# "type 2 diabetes" is a name, not an amount: allowed when the label itself says it.
+DISEASE_TYPE = re.compile(r"\btype [12]\b", re.IGNORECASE)
+_GENERAL = re.compile(r"\b(?:in general|generally)\b", re.IGNORECASE)
+_PERSONAL = re.compile(r"\b(?:you|your|yours|yourself)\b", re.IGNORECASE)
 # These describe the interface or the request, not a topic in a discharge passage.
 FALLBACK_FILLER_WORDS = frozenset(
     "paper document say said written listed list explain tell please much often myself up".split()
@@ -147,6 +171,61 @@ def _verified_originals(ids: list[str], sources: SourceBook) -> list[str]:
     ]
 
 
+def unsupported_terms(phrase: str, label_text: str) -> list[str]:
+    """Condition words in the phrase that the label supports neither directly nor through a
+    medical twin (ADR-0059's rule, allowing a plain explanation of a medical word)."""
+    missing = []
+    for term in CONDITION_TERMS:
+        if not re.search(rf"\b(?:{term})", phrase, re.I):
+            continue
+        twins = PLAIN_TWINS.get(term, term)
+        if not re.search(rf"\b(?:{twins})", label_text, re.I):
+            missing.append(term)
+    return missing
+
+
+def _label_ids(ids: list[str], sources: SourceBook) -> list[str]:
+    """The cited IDs that are drug-label passages the app looked up for this question."""
+    return [
+        cid
+        for cid in ids
+        if sources.meta.get(cid, {}).get("kind") == LABEL and sources.texts.get(cid, "").strip()
+    ]
+
+
+def _without_named_types(text: str, label_text: str) -> str:
+    """The text without disease types ("type 2") that the label itself names."""
+    named = {m.casefold() for m in DISEASE_TYPE.findall(label_text)}
+    return DISEASE_TYPE.sub(lambda m: "" if m.group(0).casefold() in named else m.group(0), text)
+
+
+def general_label_sentences(
+    visible: str, labels: list[str], sources: SourceBook, profile: ConfirmedProfile
+) -> bool:
+    """Every sentence that cites a drug label says only what that one medicine is generally used
+    for (ADR-0070): "In general" or "generally", the medicine its label is for and no other, no
+    "you" or "your", no number, no label source mixed with the papers, and no condition word the
+    label lacks (a plain twin of a medical word is fine)."""
+    wanted = set(labels)
+    for sentence in _sentences(visible):
+        ids = set(cited_ids(sentence))
+        if not ids & wanted:
+            continue
+        if not ids <= wanted:
+            return False  # one sentence citing both could pass the label's words off as the papers'
+        text = plain_text(sentence)
+        label_text = " ".join(sources.texts[cid] for cid in ids)
+        bare = _without_named_types(text, label_text)
+        if not _GENERAL.search(text) or _PERSONAL.search(text) or re.search(r"\d", bare):
+            return False
+        medicines = {sources.meta[cid].get("medicine") for cid in ids}
+        if set(named_medicines(profile, text)) != medicines:
+            return False
+        if unsupported_terms(text, label_text):
+            return False
+    return True
+
+
 def new_condition_terms(answer: str, passages: str) -> list[str]:
     """Condition words in the answer that none of the cited passages use."""
     return [
@@ -172,20 +251,26 @@ def release_answer(
     The validators and the paper-support check have already passed before this runs. This is the
     last gate, and it stays in code: every source the answer cites must be an original paper
     passage for this patient, and a purpose question needs a passage that states the purpose
-    outright. Those passages are returned so the patient sees the original wording under the
-    answer. Anything else becomes the fixed "could not verify" reply.
+    outright. The one exception (ADR-0070): a purpose question may cite a drug label, only in
+    sentences that say what one medicine is generally used for. The paper passages are returned
+    so the patient sees the original wording under the answer. Anything else becomes the fixed
+    "could not verify" reply.
     """
     visible = parse_answer(raw).visible
     ids = list(dict.fromkeys(cited_ids(visible)))
     verified = _verified_originals(ids, sources)
+    # A drug label may back only a purpose question, and only as general information (ADR-0070).
+    labels = _label_ids(ids, sources) if ask == PURPOSE_ASK else []
+    if labels and not general_label_sentences(visible, labels, sources, profile):
+        return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
     if ask == PURPOSE_ASK and ids:
         requested = purpose_medicines(profile, question, focus, visible)
         backed = [
             cid for cid in verified if _explicit_purpose(sources.texts[cid], profile, requested)
         ]
-        if not backed:
+        if not backed and not labels:
             return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
-    if ids and len(verified) != len(ids):
+    if ids and len(verified) + len(labels) != len(ids):
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     if not ids:
         policy = plain_text(visible).replace("\u2019", "'")
@@ -195,14 +280,19 @@ def release_answer(
         ):
             return ExcerptAnswer(visible, [])
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
+    # Sentences that cite the papers may use only condition words the papers use; the label
+    # sentences were checked against their own labels above.
+    paper_part = " ".join(
+        sentence for sentence in _sentences(visible) if not set(cited_ids(sentence)) & set(labels)
+    )
     passages = " ".join(sources.texts[cid] for cid in verified)
-    if new_condition_terms(plain_text(visible), passages):
+    if new_condition_terms(plain_text(paper_part), passages):
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     evidence = [
         Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=sources.texts[cid])
         for cid in verified
     ]
-    return ExcerptAnswer(visible, verified, evidence=evidence)
+    return ExcerptAnswer(visible, [*verified, *labels], evidence=evidence)
 
 
 def release_excerpts(

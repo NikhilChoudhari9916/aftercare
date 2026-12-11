@@ -327,6 +327,8 @@ def script_list_question(llm, db, patient_id, *, name_every_medicine: bool, agen
     sentences = " ".join(f"Your papers list {e['name']}. [{e['id']}]" for e in shown)
     llm.queue_reply(read_list_call())
     llm.queue_reply(reply(sentences))
+    if not name_every_medicine:
+        llm.queue_reply(reply(sentences))  # told what it left out, it leaves it out again
 
 
 def test_a_list_the_model_words_and_that_names_every_medicine_is_kept(
@@ -362,6 +364,30 @@ def test_a_list_that_leaves_a_medicine_out_is_replaced_by_the_complete_list_from
     ):
         assert name in body["answer"]
     assert len(body["citations"]) == 6
+
+
+def test_a_list_that_leaves_a_medicine_out_goes_back_to_the_model_with_the_names(
+    client, db, confirmed_patient, llm
+):
+    entries = rows(db, confirmed_patient)["data"]["passages"]
+    for _ in range(3):
+        llm.queue_reply(reply("TIER 3"))
+    read_as(llm, ASKED, "LIST")
+    llm.queue_reply(read_list_call())
+    llm.queue_reply(reply(f"Your papers list {entries[0]['name']}. [{entries[0]['id']}]"))
+    every = " ".join(f"Your papers list {e['name']}. [{e['id']}]" for e in entries)
+    llm.queue_reply(reply(every))
+
+    body = ask(client, confirmed_patient, ASKED).json()
+
+    assert body["outcome"] == "answered"
+    assert "Your papers list furosemide." in body["answer"]  # the model's own, complete wording
+    assert FIXED_OPENING not in body["answer"]
+    retry = [c for c in llm.calls if c["kind"] == "complete" and c["tools"]][-1]
+    told = retry["messages"][-1]["content"]
+    assert "leaves out medicines the question asks about" in told and "amlodipine" in told
+    log = db.exec(select(QALog)).one()
+    assert "INCOMPLETE_LIST" in log.validator_checks and log.attempts == 2
 
 
 def test_a_list_question_is_still_answered_from_the_papers_when_the_model_is_down(

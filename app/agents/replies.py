@@ -13,6 +13,14 @@ OUT_OF_SCOPE_REPLY = (
     "That question is outside this scope."
 )
 
+# Added under every answer that cites a drug label's general use (ADR-0070): the label is never
+# the patient's own reason, and only their care team can say which use is theirs.
+LABEL_NOTE = (
+    "General uses come from each medicine's FDA drug label, not from your papers. A label lists "
+    "every use of a medicine and can't tell which one is yours. Your care team or pharmacist can "
+    "tell you why you take it."
+)
+
 # Said when the planner found more parts than one reply answers (ADR-0065): nothing the patient
 # asked is dropped without telling them.
 PLAN_TRUNCATED_REPLY = (

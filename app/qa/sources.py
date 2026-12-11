@@ -54,6 +54,27 @@ class SourceBook:
                 self.meta[label_id] = {"kind": LABEL, "page": None, "medicine": data["medicine"]}
             return {**result, "data": {**data, "id": label_id}}
 
+        if name == "read_label_purposes":
+            labels = []
+            for item in data.get("labels", []):
+                if not (item.get("found") and item.get("purpose") and item.get("medicine")):
+                    labels.append(item)
+                    continue
+                key = item["medicine"].casefold()
+                label_id = self._label_ids.get(key)
+                if label_id is None:
+                    label_id = f"L{len(self._label_ids) + 1}"
+                    self._label_ids[key] = label_id
+                    # The purpose alone: these answers say what a medicine is generally for.
+                    self.texts[label_id] = item["purpose"]
+                    self.meta[label_id] = {
+                        "kind": LABEL,
+                        "page": None,
+                        "medicine": item["medicine"],
+                    }
+                labels.append({**item, "id": label_id})
+            return {**result, "data": {**data, "labels": labels}}
+
         if name in ("get_schedule", "lookup_rxnorm"):
             self.evidence.append(json.dumps(data))
         return result

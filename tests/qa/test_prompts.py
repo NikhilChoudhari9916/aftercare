@@ -63,9 +63,8 @@ def test_a_prompt_file_missing_a_placeholder_is_refused(tmp_path, monkeypatch):
         load_answer_prompt("v1")
 
 
-def test_current_answer_policy_is_papers_only_and_has_explicit_abstentions():
-    prompt = load_answer_prompt(make_settings().answer_prompt_version)
-    assert make_settings().answer_prompt_version == "v11"
+def test_v11_stays_papers_only_with_explicit_abstentions():
+    prompt = load_answer_prompt("v11")
     for phrase in (
         "ONLY the patient's confirmed uploaded discharge papers",
         "No external drug labels",
@@ -74,6 +73,33 @@ def test_current_answer_policy_is_papers_only_and_has_explicit_abstentions():
     assert "Your uploaded papers don't explain what this medicine is for." in prompt
     assert "Memory may identify" in prompt
     assert "Never cite [L#]" in prompt
+
+
+def test_the_current_answer_policy_is_papers_first_with_only_the_label_purpose_exception():
+    # ADR-0070: v13 is v11 with one idea added, a drug label's general use for a question read
+    # as "what is it for". Every other v11 line is kept word for word.
+    assert make_settings().answer_prompt_version == "v13"
+    v11 = load_answer_prompt("v11").splitlines()
+    v13 = load_answer_prompt("v13")
+    changed = [line for line in v11 if line not in v13.splitlines()]
+    assert [line.split()[:2] for line in changed] == [
+        ["No", "external"],
+        ["Answer", "only"],
+        ["Medicine", "purposes:"],
+        ["If", "a"],
+        ["Do", "not"],
+    ]
+    for phrase in (
+        "ONLY the patient's confirmed uploaded discharge papers",
+        "The one exception is a drug label's general use",
+        "In general, furosemide is used to",
+        "never says this is why the patient takes it",
+        "Your uploaded papers don't explain what this medicine is for.",
+        "Memory may identify",
+        "Never tell someone to start, stop, skip, double or change a medicine.",
+        "Never cite [T#] or any other source.",
+    ):
+        assert phrase in v13
 
 
 def test_v12_is_v11_plus_formatting_rules_and_nothing_loosened():

@@ -16,6 +16,7 @@ Nothing in the result or in the logs holds patient text except the answer the pa
 to read (ADR-0031).
 """
 
+import contextlib
 import contextvars
 import json
 import logging
@@ -34,6 +35,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.agents.merge import PartResult, merge_parts
 from app.agents.plan import Plan, PlanPart, ToolBudget, clean_plan, orchestrator_on
 from app.agents.replies import (
+    LABEL_NOTE,
     OUT_OF_SCOPE_REPLY,
     PLAN_TRUNCATED_REPLY,
     SCHEDULE_REPLY,
@@ -78,7 +80,7 @@ from app.qa.medicine_answers import (
 )
 from app.qa.prompts import fill_prompt
 from app.qa.references import REFERENCE, named_medicines, resolve_reference
-from app.qa.sources import PAPERS, SourceBook
+from app.qa.sources import LABEL, PAPERS, SourceBook
 from app.qa.validators import (
     Check,
     Failure,
@@ -111,7 +113,11 @@ SCHEDULE_TOOLS = (
     "get_schedule",  # context for grouping by time of day; never citable evidence
 )
 AGENT_TOOLS = {"MEDICINE": MEDICATION_TOOLS, "SUMMARY": SUMMARY_TOOLS, "SCHEDULE": SCHEDULE_TOOLS}
-ALL_AGENT_TOOLS = tuple(dict.fromkeys(name for names in AGENT_TOOLS.values() for name in names))
+# Only for a question read as "what is it for" (ADR-0070): a label's general use, cited as [L#].
+PURPOSE_TOOLS = ("read_label_purposes",)
+ALL_AGENT_TOOLS = tuple(
+    dict.fromkeys(name for names in (*AGENT_TOOLS.values(), PURPOSE_TOOLS) for name in names)
+)
 MAX_ATTEMPTS = 2  # the first answer, and one retry that tells the model what failed
 # Sent back for each tool call past the question's limit (ADR-0069). No new tool will run.
 TOOL_LIMIT_NOTE = (
@@ -217,6 +223,7 @@ class QuestionState(TypedDict, total=False):
     evidence: list[Evidence]
     historical_gap: bool
     budget: ToolBudget  # the question's tool calls, shared by every part (ADR-0065)
+    word_limit: int  # the answer's word limit; a question about several medicines gets more
     plan: list[PlanPart]  # two or three parts from the planner, after code's checks
     preset_route: str | None  # a part's route, chosen by the planner and checked by code
     # The rest of the planner's reading of a part, which the router then checks (ADR-0070).
@@ -279,13 +286,41 @@ def _router_message(profile: ConfirmedProfile, question: str, recall: Recall) ->
     )
 
 
-def _first_message(question: str, tier: Tier) -> str:
+def _reading_note(ask: str, focus: str | None, asked: list[str], labels: bool = False) -> str:
+    """What the router or planner read the message to ask (ADR-0070), told to the agent so it
+    answers the whole of it. Code writes these words; the names come from the confirmed papers."""
+    if ask == "LIST":
+        return (
+            " The app read this message as asking which medicines the patient takes: name "
+            "every medicine in their papers' medicine list."
+        )
+    if ask == "NEW":
+        return (
+            " The app read this message as asking which of the patient's medicines their papers "
+            "mark NEW."
+        )
+    if ask == "PURPOSE":
+        what = focus or (", ".join(asked) if asked else "each of the patient's medicines")
+        note = f" The app read this message as asking what {what} is for: answer for each one."
+        if labels:
+            note += (
+                " Read the medicine list once, then call read_label_purposes once for every "
+                "medicine whose reason the papers do not give."
+            )
+        return note
+    if focus:
+        return f" The app worked out that this message is about {focus}."
+    return ""
+
+
+def _first_message(question: str, tier: Tier, reading: str = "") -> str:
     # The note sits in a tag because every angle bracket in the question is swapped out, so the
     # patient cannot type a note of their own that looks like ours.
     return (
         f"{_defang(question)}\n\n"
         "<app_note>App note, not from the patient: the app's safety check rated this message "
-        f"TIER {int(tier)}. Your own safety check can only raise that, never lower it. "
+        f"TIER {int(tier)}. Your own safety check can only raise that, never lower it."
+        f"{_defang(reading)} "
         "Use the search tools to find your sources before you answer.</app_note>"
     )
 
@@ -304,6 +339,9 @@ def build_question_graph(
         route: deps.registry.only(name for name in names if name in deps.registry.names)
         for route, names in AGENT_TOOLS.items()
     }
+    purpose_registry = deps.registry.only(
+        name for name in (*MEDICATION_TOOLS, *PURPOSE_TOOLS) if name in deps.registry.names
+    )
     templates = {
         "MEDICINE": deps.answer_template,
         "SUMMARY": deps.summary_template,
@@ -316,6 +354,40 @@ def build_question_graph(
         """Which agent is answering. Anything unexpected is the medication agent, as before."""
         route = state.get("route", "MEDICINE")
         return route if route in agent_routes else "MEDICINE"
+
+    def labels_offered(route: str, ask: str | None) -> bool:
+        """A question read as "what is it for" also gets the drug label's general use: in model
+        mode only (excerpt mode shows paper excerpts alone), with the switch and the service on."""
+        return (
+            route == "MEDICINE"
+            and ask == "PURPOSE"
+            and settings.answer_release == "model"
+            and settings.label_purposes
+            and deps.tools.openfda is not None
+        )
+
+    def registry_for(state: QuestionState) -> ToolRegistry:
+        """The answering agent's tools."""
+        route = _agent_route(state)
+        if labels_offered(route, state.get("ask")):
+            return purpose_registry
+        return registries[route]
+
+    def asked_medicines(state: QuestionState) -> list[str]:
+        """The medicines a list or purposes question is about: those it names, else all."""
+        named = named_medicines(deps.profile, state["question"])
+        return named or [m.name_as_written for m in deps.profile.medicines]
+
+    def word_limit(state: QuestionState) -> int:
+        """A question about several medicines gets a short sentence for each (ADR-0070)."""
+        if list_intent(state) is None:
+            return settings.max_answer_words
+        extra = settings.words_per_listed_medicine * len(asked_medicines(state))
+        return settings.max_answer_words + extra
+
+    def db_lock():
+        """Parts share one database session; a model step that reads it takes the parts' lock."""
+        return part_lock if part_lock is not None else contextlib.nullcontext()
 
     def safety_gate(state: QuestionState) -> dict[str, Any]:
         begun = deps.clock()
@@ -494,6 +566,24 @@ def build_question_graph(
             [e.id for e in selected],
             [Evidence(id=e.id, page=e.page, text=e.text) for e in selected],
         )
+
+    def medicines_left_out(state: QuestionState, answer: str) -> list[str]:
+        """The medicines a list or purposes answer was asked about but never names. Nothing is
+        reported when the original rows cannot be read: the other checks still stand."""
+        intent = list_intent(state)
+        if intent is None or deps.tools.db is None:
+            return []
+        tool = READ_ORIGINAL_MEDICINE_ENTRIES
+        try:
+            result = ToolRegistry([tool]).run(tool.name, {}, deps.tools)
+        except Exception:  # a malformed table must not turn into an error page
+            return []
+        if not result.get("ok"):
+            return []
+        entries = asked_entries(
+            MedicineEntries.model_validate(result["data"]), deps.profile, state["question"]
+        )
+        return missing_medicines(entries, intent, answer)
 
     def paper_list(state: QuestionState) -> dict[str, Any]:
         tool = READ_ORIGINAL_MEDICINE_ENTRIES
@@ -796,7 +886,11 @@ def build_question_graph(
             "unclear_medicine": decision.unclear_medicine or guessed,
         }
         if route in agent_routes:
-            first = _first_message(rewritten, state["tier"])
+            ask = update["ask"]
+            named = named_medicines(deps.profile, question)
+            labels = labels_offered(route if route in agent_routes else "MEDICINE", ask)
+            reading = "" if update["unclear_medicine"] else _reading_note(ask, focus, named, labels)
+            first = _first_message(rewritten, state["tier"], reading)
             update["messages"] = [{"role": "user", "content": first}]
         return update
 
@@ -848,7 +942,7 @@ def build_question_graph(
                 model=settings.model_main,
                 system=system,
                 messages=state["messages"],
-                tools=registries[_agent_route(state)].specs(),
+                tools=registry_for(state).specs(),
                 max_tokens=settings.answer_max_tokens,
             )
         except LLMError as error:
@@ -862,7 +956,7 @@ def build_question_graph(
 
     def run_tool(state: QuestionState, name: str, raw_input: dict[str, Any]) -> dict[str, Any]:
         try:
-            registry = registries[_agent_route(state)]
+            registry = registry_for(state)
             # Only a tool this agent really has is named: the model chose the name, and a made-up
             # one could carry patient words into the trace (ADR-0031).
             known = name if name in registry.names else "unknown"
@@ -937,6 +1031,7 @@ def build_question_graph(
         tier = state["tier"]
         if plain_text(parse_answer(raw).visible) == TIER1_MESSAGE:
             tier = Tier.EMERGENCY  # the model's own safety check found one the gate missed
+        limit = word_limit(state)
         result = validate_answer(
             raw,
             tier=tier,
@@ -945,7 +1040,24 @@ def build_question_graph(
             settings=settings,
             evidence=sources.evidence,
             reader_name=preferred_reader_name(state.get("original_question") or state["question"]),
+            max_words=limit,
         )
+        if result.passed and tier != Tier.EMERGENCY and list_intent(state):
+            # A list or purposes answer must name every medicine it asks about (ADR-0061,
+            # ADR-0070); a gap goes back to the model once with the names, not to the patient.
+            with db_lock():
+                missing = medicines_left_out(state, plain_text(parse_answer(raw).visible))
+            if missing:
+                result = ValidationResult(
+                    failures=[
+                        Failure(
+                            check=Check.INCOMPLETE_LIST,
+                            detail="Your answer leaves out medicines the question asks about: "
+                            f"{', '.join(missing)}. Give one short sentence for each, with its "
+                            "citation.",
+                        )
+                    ]
+                )
         if result.passed and tier != Tier.EMERGENCY:
             if deps.clock() - state["started"] > settings.agent_timeout_seconds:
                 return {
@@ -962,6 +1074,11 @@ def build_question_graph(
                     "attempts": state["attempts"] + 1,
                     "failed_checks": [*state["failed_checks"], Check.UNSUPPORTED_CLAIM.value],
                 }
+            labels = (
+                frozenset(cid for cid, meta in sources.meta.items() if meta["kind"] == LABEL)
+                if state.get("ask") == "PURPOSE"
+                else frozenset()
+            )
             result = check_paper_support(
                 raw,
                 profile=deps.profile,
@@ -969,11 +1086,13 @@ def build_question_graph(
                 llm=deps.llm,
                 settings=settings,
                 searched_papers=sources.paper_search_completed,
+                label_ids=labels,
             )
         return {
             "validation": result,
             "attempts": state["attempts"] + 1,
             "failed_checks": [*state["failed_checks"], *result.checks],
+            "word_limit": limit,
         }
 
     def after_validators(state: QuestionState) -> str:
@@ -1078,6 +1197,12 @@ def build_question_graph(
             # The reminder times are the patient's own choices, not the papers' words, so code
             # points to them instead of the model stating them (ADR-0063).
             reply = f"{reply}\n\n{SCHEDULE_REPLY}"
+        shown = cited if said_911 else (listed[1] if listed else excerpt.cited)
+        if not said_911 and any(
+            state["sources"].meta.get(cid, {}).get("kind") == LABEL for cid in shown
+        ):
+            # A label's general use is never the patient's own reason: code says so, every time.
+            reply = f"{reply}\n\n{LABEL_NOTE}"
         return {
             "outcome": "emergency" if said_911 else "answered",
             "reply": reply,
@@ -1087,7 +1212,7 @@ def build_question_graph(
             else choose_followups(
                 state["question"], tier=state["tier"], focus_medicine=state.get("focus_medicine")
             ),
-            "cited": cited if said_911 else (listed[1] if listed else excerpt.cited),
+            "cited": shown,
             "evidence": [] if said_911 else (listed[2] if listed else excerpt.evidence),
             "failed_checks": [
                 *state["failed_checks"],
@@ -1139,6 +1264,7 @@ def build_question_graph(
             tool_names=final.get("tool_names", []),
             focus_medicine=final.get("focus_medicine"),
             model_written=route not in CODE_WRITTEN_ROUTES and not final.get("code_written"),
+            max_words=final.get("word_limit"),
         )
         return result, final.get("sources") or SourceBook()
 

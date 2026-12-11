@@ -51,6 +51,7 @@ class FakeLLM:
                 "user": user,
                 "schema": schema,
                 "thinking": thinking,
+                "max_tokens": max_tokens,
             }
         )
         if schema.__name__ == "GroundingVerdict":
@@ -62,6 +63,7 @@ class FakeLLM:
                     raise result
                 return result
             request = json.loads(user)
+            passages = {**request["paper_passages"], **request.get("label_passages", {})}
             return schema.model_validate(
                 {
                     "claims": [
@@ -69,7 +71,7 @@ class FakeLLM:
                             "claim_id": claim["id"],
                             "supported": True,
                             "evidence": [
-                                {"source_id": cid, "quote": request["paper_passages"][cid]}
+                                {"source_id": cid, "quote": passages[cid]}
                                 for cid in claim["source_ids"]
                             ],
                         }

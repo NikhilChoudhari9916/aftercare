@@ -7,14 +7,14 @@ several failed parts into one safe fallback line at the end, and stops a reply t
 
 from dataclasses import dataclass
 
-from app.agents.replies import OUT_OF_SCOPE_REPLY, SCHEDULE_REPLY, fallback_reply
+from app.agents.replies import LABEL_NOTE, OUT_OF_SCOPE_REPLY, SCHEDULE_REPLY, fallback_reply
 from app.qa.care_lead import care_team_lead
 from app.qa.excerpts import Evidence
 from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 
-FIXED_LINES = (SCHEDULE_REPLY, OUT_OF_SCOPE_REPLY)
+FIXED_LINES = (SCHEDULE_REPLY, OUT_OF_SCOPE_REPLY, LABEL_NOTE)
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ class PartResult:
     # False for a code-written reply (the list from the original rows, the label's own words, a
     # verified excerpt): only the model's words count towards the merged word limit.
     model_written: bool = True
+    # This part's own word limit, when it asked about several medicines (ADR-0070).
+    max_words: int | None = None
 
 
 @dataclass(frozen=True)
@@ -84,7 +86,7 @@ def merge_parts(
                     model_words += len(paragraph.split())
 
     answered = [p for p in parts if p.outcome == "answered"]
-    if model_words > len(parts) * max_words:
+    if model_words > sum(p.max_words or max_words for p in parts):
         return Merged(
             fallback, "fallback", [], [], [*failed_checks, "MERGED_TOO_LONG"], tool_names, None
         )

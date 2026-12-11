@@ -81,7 +81,9 @@ class Settings(BaseModel):
     # Uploads allowed to wait behind the workers. A full line gets a polite "try again soon".
     job_queue_limit: int = 20
     max_extraction_attempts: int = 2
-    answer_prompt_version: str = "v11"  # prompts/answer_agent_system_prompt_{version}.txt
+    # prompts/answer_agent_system_prompt_{version}.txt. v13 is v11 plus a drug label's general
+    # use, in plain words, for a question read as "what is it for" (ADR-0070).
+    answer_prompt_version: str = "v13"
     max_tool_calls: int = 6
     agent_timeout_seconds: float = 30.0
     # Every model call in one question must end by then: the safety check's 10 seconds plus
@@ -157,6 +159,11 @@ class Settings(BaseModel):
     # 40 words at about a 6th-grade level; the limits leave room for how rough `textstat` is on
     # very short text (the prompt's own example answer scores 7.8).
     max_answer_words: int = 45
+    # A question about several or all medicines gets one short sentence for each (ADR-0070).
+    words_per_listed_medicine: int = 16
+    # The paper-support check's reply limit: at least this, or this much per claim (ADR-0070).
+    support_check_max_tokens: int = 1000
+    support_check_tokens_per_claim: int = 450
     max_reading_grade: float = 9.0
 
     log_patient_text: bool = False

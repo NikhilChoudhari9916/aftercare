@@ -28,6 +28,10 @@ SAFE_REPLIES = frozenset(
     }
 )
 PAPER_ID = re.compile(r"D[1-9]\d*")
+SUPPORT_PROMPT = "paper_support_system_prompt_v1.txt"
+# v2 adds how to judge a sentence that cites a drug label's general use (ADR-0070); it is used
+# only when a claim cites one, so a papers-only answer is judged exactly as before.
+LABEL_SUPPORT_PROMPT = "paper_support_system_prompt_v2.txt"
 SAFE_FOLLOWUPS = frozenset(
     {
         "What changed?",
@@ -77,15 +81,22 @@ def check_paper_support(
     llm: LLM,
     settings: Settings,
     searched_papers: bool | None = None,
+    label_ids: frozenset[str] = frozenset(),
 ) -> ValidationResult:
     """Judge only the supplied paper evidence; never use memory or outside references.
 
     The model reviews explicitly enumerated claims. Code requires one verdict per claim and
     verifies that every supporting quote exists in a source that the same claim actually cites.
     An unavailable reviewer, malformed verdict, missing quote or unsupported claim fails closed.
+    `label_ids` are drug-label passages this answer may cite for a medicine's general use (a
+    purpose question, ADR-0070); they are judged the same way, against their own label text.
     """
+
+    def citable(cid: str) -> bool:
+        return cid in retrieved and (bool(PAPER_ID.fullmatch(cid)) or cid in label_ids)
+
     visible = parse_answer(raw).visible
-    if any(not PAPER_ID.fullmatch(cid) or cid not in retrieved for cid in cited_ids(visible)):
+    if any(not citable(cid) for cid in cited_ids(visible)):
         return _failure("Only retrieved paper citations may be used, even in an abstention.")
     searched = bool(retrieved) if searched_papers is None else searched_papers
     policy_text = plain_text(visible).replace("’", "'")
@@ -110,7 +121,7 @@ def check_paper_support(
             abstained = True
             continue
         ids = set(cited_ids(sentence))
-        if not ids or any(not PAPER_ID.fullmatch(cid) or cid not in retrieved for cid in ids):
+        if not ids or any(not citable(cid) for cid in ids):
             return _failure(
                 "Every factual sentence needs a retrieved paper citation, such as [D1]."
             )
@@ -120,17 +131,25 @@ def check_paper_support(
     if not claims:
         return _failure("Use a supported paper fact or the exact not-stated response.")
     ids = {cid for claim in claims for cid in claim["source_ids"]}
-    request = {
+    labels = sorted(ids & label_ids)
+    request: dict = {
         "claims": claims,
-        "paper_passages": {cid: retrieved[cid] for cid in sorted(ids)},
+        "paper_passages": {cid: retrieved[cid] for cid in sorted(ids - label_ids)},
     }
+    if labels:
+        request["label_passages"] = {cid: retrieved[cid] for cid in labels}
     try:
         report = llm.extract(
             model=settings.model_fast,
-            system=load_prompt("paper_support_system_prompt_v1.txt"),
+            system=load_prompt(LABEL_SUPPORT_PROMPT if labels else SUPPORT_PROMPT),
             user=json.dumps(request),
             schema=GroundingVerdict,
-            max_tokens=1000,
+            # Each claim needs its own verdict and quotes: an answer about several medicines has
+            # several claims, and a reply cut off at the limit would fail closed (ADR-0070).
+            max_tokens=max(
+                settings.support_check_max_tokens,
+                settings.support_check_tokens_per_claim * len(claims),
+            ),
         )
     except Exception:  # reviewer problems must never let an unverified answer through
         return _failure("Paper support could not be verified. Use only supported facts or abstain.")

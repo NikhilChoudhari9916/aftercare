@@ -21,6 +21,11 @@ from app.summary.schedule import SLOT_TIMES
 
 MIN_WORDS_FOR_READING_LEVEL = 8  # textstat is meaningless on a few words
 MIN_NAME_LENGTH = 4  # a shorter name would match inside ordinary words
+# What replaces a medicine's name when the reading level is scored. An answer about several
+# medicines names each one two or three times ("Furosemide (Lasix): In general, furosemide ..."),
+# so it uses a one-syllable stand-in; one medicine's answer keeps the measured "medicine".
+MEDICINE_STAND_IN = "medicine"
+LIST_STAND_IN = "pill"
 
 
 class Check(StrEnum):
@@ -37,6 +42,7 @@ class Check(StrEnum):
     TOO_LONG = "TOO_LONG"
     TOO_HARD = "TOO_HARD"
     NO_CARE_TEAM = "NO_CARE_TEAM"
+    INCOMPLETE_LIST = "INCOMPLETE_LIST"  # a list or purposes answer leaves a medicine out
 
 
 class Failure(BaseModel):
@@ -71,11 +77,13 @@ def validate_answer(
     settings: Settings,
     evidence: Iterable[str] = (),
     reader_name: str | None = None,
+    max_words: int | None = None,
 ) -> ValidationResult:
     """Check a model reply.
 
     `retrieved` maps each source ID the model was given ("D1", "L2") to its text. `evidence` is
     any other text that may justify a number or time, such as the schedule tool's output.
+    `max_words` replaces the usual limit for a question about several medicines (ADR-0070).
     """
     visible = parse_answer(raw_answer).visible
     text = plain_text(visible)
@@ -114,7 +122,7 @@ def validate_answer(
     failures += _check_medicine_names(text, known)
     failures += _check_advice(sentences)
     failures += _check_diagnosis(sentences)
-    failures += _check_size(body, settings, names, reader_name=reader_name)
+    failures += _check_size(body, settings, names, reader_name=reader_name, max_words=max_words)
     if tier == Tier.CARE_TEAM:
         failures += _check_care_team(text, profile)
     return ValidationResult(failures=failures)
@@ -448,7 +456,9 @@ def _check_diagnosis(sentences: list[str]) -> list[Failure]:
 # --- size, reading level, care team ---
 
 
-def _mask_medicines(body: str, names: dict[int, list[str]]) -> str:
+def _mask_medicines(
+    body: str, names: dict[int, list[str]], stand_in: str = MEDICINE_STAND_IN
+) -> str:
     """Swap medicine names for a short word before scoring the reading level.
 
     A name like "acetaminophen" cannot be made easier, and its syllables would push a short,
@@ -467,11 +477,11 @@ def _mask_medicines(body: str, names: dict[int, list[str]]) -> str:
     for name in sorted(variants, key=len, reverse=True):
         masked = re.sub(
             rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])",
-            "medicine",
+            stand_in,
             masked,
             flags=re.IGNORECASE,
         )
-    return _DRUG_LOOK.sub("medicine", masked)
+    return _DRUG_LOOK.sub(stand_in, masked)
 
 
 def preferred_reader_name(question: str) -> str | None:
@@ -486,19 +496,26 @@ def preferred_reader_name(question: str) -> str | None:
 
 
 def _check_size(
-    body: str, settings: Settings, names: dict[int, list[str]], *, reader_name: str | None = None
+    body: str,
+    settings: Settings,
+    names: dict[int, list[str]],
+    *,
+    reader_name: str | None = None,
+    max_words: int | None = None,
 ) -> list[Failure]:
     failures = []
     words = len(body.split())
-    if words > settings.max_answer_words:
+    limit = max_words or settings.max_answer_words
+    if words > limit:
         failures.append(
             Failure(
                 check=Check.TOO_LONG,
-                detail=f"The answer has {words} words. Keep it under {settings.max_answer_words}.",
+                detail=f"The answer has {words} words. Keep it under {limit}.",
             )
         )
     if words >= MIN_WORDS_FOR_READING_LEVEL:
-        readable = _mask_medicines(body, names)
+        # A larger limit means a question about several medicines (ADR-0070).
+        readable = _mask_medicines(body, names, LIST_STAND_IN if max_words else MEDICINE_STAND_IN)
         if reader_name:
             # A supplied name is not vocabulary the app can simplify. This changes only
             # the grade calculation; word count, displayed text and all clinical checks
