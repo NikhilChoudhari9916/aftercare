@@ -135,13 +135,18 @@ def signed_out(error: str | None, *, google_available: bool | None = None) -> No
                 if google_available is False and not DEV_LOGIN:
                     ui.label("Please ask the project team to set up sign-in.").classes("ac-small")
                 if DEV_LOGIN:
-                    with ui.element("div").classes("flex flex-wrap items-center gap-2"):
-                        ui.label("Development only, synthetic people:").classes("ac-small")
-                        for persona, label in (
-                            ("alex", "Test patient Alex"),
-                            ("sam", "Test patient Sam"),
-                        ):
-                            ui.html(dev_sign_in_form(BACKEND_URL, persona, label), sanitize=False)
+                    # A grid of equal buttons: two sit side by side, and more test people
+                    # wrap into tidy rows instead of a ragged line.
+                    with ui.element("div").classes("flex flex-col gap-2 w-full"):
+                        ui.label("Development only, synthetic people").classes("ac-small")
+                        with ui.element("div").classes("ac-test-people"):
+                            for persona, label in (
+                                ("alex", "Test patient Alex"),
+                                ("sam", "Test patient Sam"),
+                            ):
+                                ui.html(
+                                    dev_sign_in_form(BACKEND_URL, persona, label), sanitize=False
+                                )
             _example_art()
 
         with ui.element("section").classes("flex flex-col gap-8").props("id=how"):

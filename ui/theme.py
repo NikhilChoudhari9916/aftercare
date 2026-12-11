@@ -567,8 +567,8 @@ a.ac-rail-link:hover { text-decoration: underline; }
 .ac-how { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); border-top: 1px solid var(--ink); }
 .ac-how li { display: flex; flex-direction: column; gap: 10px; padding: 24px 32px 0 0; }
 .ac-how h2 { font-size: 1.4rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; }
-.ac-landing form { width: auto !important; }
-.ac-landing .ac-nbtn { width: auto; padding: 0 18px; border-style: dashed; }
+.ac-test-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-width: 520px; }
+.ac-test-people .ac-nbtn { padding: 0 18px; border-style: dashed; white-space: nowrap; }
 .ac-landing-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 26px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
 
 /* The schedule's day strip */
