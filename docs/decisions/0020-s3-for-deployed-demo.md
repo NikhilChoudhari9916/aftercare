@@ -1,6 +1,6 @@
 # ADR-0020: S3 storage only for the final demo; local storage for all development
 
-- **Status:** Accepted (deferred until the demo phase)
+- **Status:** Superseded in part by ADR-0067 (the demo runs on one server with its own disk, so no S3 backend is needed; local storage for development still holds)
 - **Date:** 2026-10-31
 - **Deciders:** team
 - **Supersedes:** none

@@ -33,7 +33,7 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0017](0017-public-repository.md) | Public GitHub repository from the start | Accepted |
 | [0018](0018-model-choice.md) | Sonnet 5.5 for main work, Haiku 5.5 for fast checks, Opus when needed | Accepted |
 | [0019](0019-python-312.md) | Python 3.12 for everyone and CI | Accepted |
-| [0020](0020-s3-for-deployed-demo.md) | S3 storage only for the final demo; local for all development | Accepted (deferred to demo phase) |
+| [0020](0020-s3-for-deployed-demo.md) | S3 storage only for the final demo; local for all development | Superseded in part by ADR-0067 (no S3; local storage still holds) |
 | [0021](0021-google-sign-in-shared-login.md) | Google sign-in for identity only; patients and aides are the same kind of user | Sign-in stands; shared login superseded by ADR-0032 |
 | [0022](0022-ics-first-calendar-later.md) | Downloadable `.ics` first; Google Calendar sync later | Accepted |
 | [0023](0023-medlineplus-for-terms.md) | MedlinePlus as the cited source for plain-language terms | Partly superseded by 0045 |
@@ -80,6 +80,7 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0064](0064-request-ids-step-traces-and-an-ask-limit.md) | Request IDs, step traces with no patient text, and a limit on simultaneous questions | Proposed (traces being built; the Ask limit needs the team's OK) |
 | [0065](0065-orchestrator-for-multi-part-questions.md) | An orchestrator splits a multi-part question into up to three parts, runs each through the same checks, and code merges them, behind a switch until its live evaluation | Proposed (built behind a switch, off; live evaluation run once 2026-12-10, team review pending) |
 | [0066](0066-ask-keeps-answering-after-an-edit.md) | Ask keeps answering after an edit: the edited item is left out of the profile and search, and a fixed note follows the answer | Accepted (user instruction 2026-12-10; team review pending) |
+| [0067](0067-host-the-demo-on-one-oracle-always-free-server.md) | Host the demo on one Oracle Cloud Always Free server behind Caddy, with local storage on its disk (replaces ADR-0020's S3 plan) | Accepted (user-directed 2026-12-11; team review pending) |
 | [0068](0068-ask-first-home-and-paper-theme.md) | Ask is the home screen, with a Today rail, the cited lines beside each answer, and a light "paper" look from the approved mockup | Accepted (user-directed 2026-12-11; team review pending) |
 | [0069](0069-label-purposes-in-plain-words.md) | "What is each of my medicines for?" gets each label's purpose in plain words, every phrase checked by code (label's own words if a check fails), and a turn over the tool limit runs the calls that fit | Accepted (user instruction 2026-12-11; team review pending, full live evaluation not yet run) |
 | [0070](0070-semantic-reading-and-agent-written-purposes.md) | A model reads what each question asks (no phrase lists); the agent writes list and purpose answers, may cite a drug label's general use under code checks, and the code-written replies become its fallback | Accepted (user instruction 2026-12-11; team review pending, live Haiku checks only) |
