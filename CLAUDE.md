@@ -21,6 +21,12 @@ Broad paper-treatment answers still require an explicitly written medicine purpo
 Malformed model clock proposals are rejected before reminder rounding. Prompts/classifier policy
 are unchanged; no production quota, encryption or cleanup-policy change is implied.
 
+**Quick setup and the Summary in Ask (ADR-0077):** the confirmation screen shows only items that
+need a look (words not found in the PDF, an active medicine missing its dose or how often, a course
+with a length but no last day, and the read-and-understand items); one Confirm keeps the rest,
+exactly as read. Ask's home has "Your papers at a glance"; Summary moved from the top menu to the
+account menu. Under each answer, a code-written trail shows the steps that answered it.
+
 **The patient's schedule is a source (ADR-0076):** `get_schedule` returns a code-written summary
 cited as [S1], "From your schedule"; schedule agent prompt v2 answers "what do I take today / at
 night / when are my reminders" from it, while the papers' own timing is still cited as [D#]. The

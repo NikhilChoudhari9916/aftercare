@@ -14,10 +14,10 @@ def test_nobody_signed_in_sees_only_the_how_it_works_link():
 
 
 def test_a_patients_top_bar_starts_with_ask_their_home():
-    # Ask is the home screen once the papers are confirmed (ADR-0068).
+    # Ask is the home screen once the papers are confirmed (ADR-0068), and the Summary is folded
+    # into it (ADR-0077): its full page is in the account menu.
     assert _links(person("OWNER")) == [
         ("Ask", "/"),
-        ("Summary", "/summary"),
         ("Schedule", "/schedule"),
         ("Recommendations", "/recommendations"),
         ("Visit prep", "/visit-prep"),

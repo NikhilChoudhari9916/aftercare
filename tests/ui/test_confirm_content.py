@@ -373,3 +373,56 @@ def test_a_typed_phone_may_have_an_option_a_second_number_or_be_a_service_number
         assert field_problem("phone", number, "555-000-0000") is None, number
     for wrong in ("call the desk", "12345", "98", "1234567890123456"):
         assert field_problem("phone", wrong, "555-000-0000") is not None, wrong
+
+
+# --- quick setup (ADR-0077) ---
+
+
+def _item(section="medicines", quote_status="verified", course=None, **data):
+    from ui.api_client import DraftItem
+
+    base = {"dose": "40 mg", "frequency": "daily"} if section == "medicines" else {"text": "x"}
+    return DraftItem(
+        id="i1",
+        section=section,
+        data={**base, **data},
+        quote_status=quote_status,
+        confirmed=False,
+        course=course,
+    )
+
+
+def test_only_flagged_items_and_things_to_read_need_a_look():
+    from ui.content import needs_a_look
+
+    assert not needs_a_look(_item())
+    assert not needs_a_look(_item(section="care_team"))
+    assert needs_a_look(_item(quote_status="not_found"))
+    assert needs_a_look(_item(dose=None))
+    assert needs_a_look(_item(frequency=""))
+    assert needs_a_look(_item(course="needs_last_day"))
+    # A stopped or paused medicine needs no dose or schedule.
+    assert not needs_a_look(_item(status="STOPPED", frequency=None))
+    assert not needs_a_look(_item(status="PAUSED", dose=None, frequency=None))
+    for section in ("allergies", "warning_signs", "alerts"):
+        assert needs_a_look(_item(section=section))
+
+
+def test_the_quick_setup_lead_counts_what_is_ready_and_what_needs_a_look():
+    from ui.content import quick_kept_note, quick_setup_lead
+
+    assert quick_setup_lead(14, 3) == (
+        "We found 14 items in your papers. 11 match your papers word for word and are ready. "
+        "3 need a quick look."
+    )
+    assert quick_setup_lead(2, 1) == (
+        "We found 2 items in your papers. 1 matches your papers word for word and is ready. "
+        "1 needs a quick look."
+    )
+    assert quick_setup_lead(5, 0) == (
+        "We found 5 items in your papers. Everything matches your papers word for word."
+    )
+    assert (
+        quick_kept_note(11)
+        == "Confirm also keeps the 11 items that match your papers word for word."
+    )

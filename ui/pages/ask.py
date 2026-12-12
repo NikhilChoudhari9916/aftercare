@@ -42,12 +42,15 @@ from ui.content import (
     EMERGENCY_BANNER,
     GAP_CHIP,
     GAP_HINT,
+    GLANCE_DETAILS,
     MAX_QUESTION_CHARS,
     NEW_PAPERS_PENDING,
     PAGE_NOTE,
     READ_ALOUD,
     SCHEDULE_TODAY_NOTE,
     SCHEDULE_TODAY_TITLE,
+    STATUS_WORDS,
+    WHAT_CHANGED_TITLE,
     agent_trail_text,
     answer_html,
     ask_about_question,
@@ -57,12 +60,15 @@ from ui.content import (
     citation_kinds,
     citation_labels,
     clock_label,
+    glance_heading,
+    medicine_card_chip,
     medicine_title,
     papers_chip_text,
     reply_kind,
     source_title,
     spoken_text,
     tel_href,
+    what_changed,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
@@ -402,6 +408,7 @@ class AskWorkspace:
                 with ui.element("div").classes("ac-doc-chip"):
                     ui.html(PAPERS_ICON, sanitize=False)
                     ui.label(papers_chip_text(self.summary.confirmed_at))
+            self._glance()
             with (
                 ui.element("nav")
                 .classes("ac-suggestions")
@@ -412,6 +419,35 @@ class AskWorkspace:
                         "flat no-caps icon-right=arrow_forward"
                     ).classes("ac-suggestion")
         self.welcome = welcome
+
+    def _glance(self) -> None:
+        """The Summary, folded into the home (ADR-0077): each medicine with its status, what
+        changed, and a link to every detail. Built from the same Summary the page shows."""
+        medicines = self.summary.medicines
+        if not medicines:
+            return
+        changes = what_changed(medicines)
+        with ui.expansion(glance_heading(len(medicines), len(changes)), icon="description").classes(
+            "ac-card ac-glance w-full"
+        ):
+            with ui.element("div").classes("ac-list-rows w-full"):
+                for medicine in medicines:
+                    with ui.element("div").classes("ac-list-row"):
+                        with ui.column().classes("gap-0").style("min-width:0"):
+                            ui.label(medicine_title(medicine.name, medicine.dose)).classes(
+                                "font-semibold"
+                            )
+                            if medicine.how_often:
+                                ui.label(medicine.how_often).classes("ac-small")
+                        words = medicine_card_chip(medicine.status, medicine.as_needed)
+                        if words:
+                            chip(*words)
+            if changes:
+                ui.label(WHAT_CHANGED_TITLE).classes("font-bold")
+                for name, status, note in changes:
+                    line = f"{name}: {STATUS_WORDS.get(status, status.lower())}"
+                    ui.label(f"{line}. {note}" if note else f"{line}.").classes("ac-small")
+            button(GLANCE_DETAILS, kind="ghost", href="/summary", fit=True)
 
     def composer(self) -> None:
         with ui.element("div").classes("ac-composer-wrap"):
