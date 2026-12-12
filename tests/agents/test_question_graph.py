@@ -342,6 +342,44 @@ def test_more_tool_calls_than_allowed_end_in_the_fallback():
     assert len(result.tool_names) == 2
 
 
+def use_tools(count: int) -> LLMResponse:
+    """One reply that asks for several tool calls at once."""
+    arguments = {"query": "furosemide"}
+    calls = [
+        ToolCall(id=f"t{n}", name="search_patient_document", input=arguments)
+        for n in range(1, count + 1)
+    ]
+    blocks = [{"type": "tool_use", "id": c.id, "name": c.name, "input": arguments} for c in calls]
+    return LLMResponse(text="", tool_calls=calls, stop_reason="tool_use", content=blocks)
+
+
+def test_one_request_over_the_limit_runs_up_to_it_and_the_answer_is_kept():
+    # ADR-0069: asking for three tools with two left used to throw the whole answer away.
+    question = "how much furosemide do I take"
+    llm = scripted(routes=[route(question=question)], replies=[use_tools(3), say(GOOD)])
+
+    result = run_question(make_deps(llm, max_tool_calls=2), question)
+
+    assert result.outcome == "answered"
+    assert "furosemide, 40 mg" in result.reply
+    assert len(result.tool_names) == 2  # the cap still holds: only two tools ran
+    results = agent_calls(llm)[1]["messages"][-1]["content"]
+    assert [block["tool_use_id"] for block in results] == ["t1", "t2", "t3"]
+    skipped = results[2]
+    assert skipped["is_error"] is True
+    assert "used all of its tool calls" in skipped["content"]
+
+
+def test_asking_for_more_tools_after_the_limit_still_ends_in_the_fallback():
+    llm = scripted(routes=[route()], replies=[use_tools(3), use_tool(call_id="t9")])
+
+    result = run_question(make_deps(llm, max_tool_calls=2), "what is furosemide for")
+
+    assert result.outcome == "fallback"
+    assert result.fallback_reason == "tool_limit"
+    assert len(result.tool_names) == 2
+
+
 def test_a_model_error_ends_in_the_fallback():
     llm = scripted(routes=[route()], replies=[LLMUnavailable("down")])
 

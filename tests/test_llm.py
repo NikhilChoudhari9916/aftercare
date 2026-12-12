@@ -160,6 +160,17 @@ def test_extract_returns_a_validated_model_and_sends_the_schema_and_effort():
     assert body["output_config"]["effort"] == "medium"
     assert body["output_config"]["format"]["type"] == "json_schema"
     assert body["messages"] == [{"role": "user", "content": "text"}]
+    assert "thinking" not in body  # the model's own default unless a caller turns it off
+
+
+def test_extract_can_turn_thinking_off_for_a_short_rewrite():
+    recorder = ok([text('{"name": "furosemide", "count": 2}')])
+
+    llm_with(recorder).extract(
+        model="claude-haiku-5-5", system="Rewrite.", user="text", schema=Reading, thinking=False
+    )
+
+    assert recorder.bodies[0]["thinking"] == {"type": "disabled"}
 
 
 def test_extract_reports_unreadable_output():

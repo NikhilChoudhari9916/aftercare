@@ -126,6 +126,16 @@ class Settings(BaseModel):
     # Let Ask look a confirmed medicine up on the FDA drug label when the papers do not say what
     # it is for (ADR-0048). Only the medicine's name leaves this machine. Off in tests.
     fda_label_lookup: bool = True
+    # "What is each of my medicines for?" (ADR-0069): the papers' own reason when they give one,
+    # else the drug label's purpose in plain words, written by the fast model and checked by code
+    # against the label's exact words; a sentence that fails shows the label's own words instead.
+    # Needs FDA_LABEL_LOOKUP. Off, the question keeps the medicine-list path (ADR-0061).
+    label_purposes: bool = True
+    label_explainer_prompt_version: str = "v1"  # prompts/label_purpose_explainer_system_prompt_
+    label_explainer_max_tokens: int = 1200
+    # One label lookup per medicine runs outside the agent's tool limit, so the step stops
+    # starting new lookups after this long; the rest are sent to the pharmacist.
+    label_lookup_seconds: float = 20.0
     external_timeout_seconds: float = 5.0
     # One drug-label lookup may try several names and fields; all of it stops by then.
     external_total_seconds: float = 10.0

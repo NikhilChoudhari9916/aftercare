@@ -45,7 +45,7 @@ from app.qa.ask_limit import AskLimit, busy_reply, get_ask_limit
 from app.qa.excerpts import Evidence
 from app.qa.factory import build_openfda_client, build_retriever
 from app.qa.profile_text import render_profile_text
-from app.qa.prompts import load_answer_prompt, specialist_templates
+from app.qa.prompts import label_explainer_prompt, load_answer_prompt, specialist_templates
 from app.qa.retriever import Retriever
 from app.safety.context import PatientSafetyContext, safety_context
 from app.safety.gate import run_gate
@@ -325,6 +325,7 @@ def ask(
                 ),
                 gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
                 recall=memory.recall(session_key, patient_id),
+                label_explainer_prompt=label_explainer_prompt(settings),
                 **specialist_templates(settings),
             )
         except Exception:

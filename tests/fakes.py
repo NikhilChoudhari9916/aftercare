@@ -40,10 +40,18 @@ class FakeLLM:
         effort=None,
         on_usage=None,
         timeout_s=None,
+        thinking=True,
     ) -> T:
         self._report(on_usage)
         self.calls.append(
-            {"kind": "extract", "model": model, "system": system, "user": user, "schema": schema}
+            {
+                "kind": "extract",
+                "model": model,
+                "system": system,
+                "user": user,
+                "schema": schema,
+                "thinking": thinking,
+            }
         )
         if schema.__name__ == "GroundingVerdict":
             # This is an orchestration stub, not a semantic evaluator. Grounding tests queue

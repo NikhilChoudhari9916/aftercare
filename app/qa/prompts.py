@@ -41,6 +41,18 @@ def specialist_templates(settings: Settings) -> dict[str, str]:
     return templates
 
 
+def label_explainer_prompt(settings: Settings) -> str:
+    """The prompt that rewrites drug-label purposes into plain words (ADR-0069), or "" when that
+    reply is off: then "What is each of my medicines for?" keeps the medicine-list path."""
+    if not (settings.label_purposes and settings.fda_label_lookup):
+        return ""
+    version = settings.label_explainer_prompt_version
+    if not _VERSION.fullmatch(version):
+        raise ValueError("A prompt version looks like v7")
+    path = PROMPTS_DIR / f"label_purpose_explainer_system_prompt_{version}.txt"
+    return path.read_text(encoding="utf-8")
+
+
 def fill_prompt(
     template: str, *, patient_profile: str, retrieved_sources: str, user_question: str
 ) -> str:
