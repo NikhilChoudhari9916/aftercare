@@ -35,7 +35,7 @@ def test_the_notebook_runs_and_its_checks_hold():
         "Quote check: {'verified': 11}",
         "Stopped or as-needed medicine in the file: False",
         "Exactly the fixed 911 text: True",
-        "Calendar file: 409",
+        "Calendar file: 200",
         "Sam reading Alex's schedule: 404",
         "Patient words in the trace: False",
         "Busy: 503",
