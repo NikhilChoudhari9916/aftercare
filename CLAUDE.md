@@ -21,6 +21,18 @@ Broad paper-treatment answers still require an explicitly written medicine purpo
 Malformed model clock proposals are rejected before reminder rounding. Prompts/classifier policy
 are unchanged; no production quota, encryption or cleanup-policy change is implied.
 
+**Quick setup and the Summary in Ask (ADR-0077):** the confirmation screen shows only items that
+need a look (words not found in the PDF, an active medicine missing its dose or how often, a course
+with a length but no last day, and the read-and-understand items); one Confirm keeps the rest,
+exactly as read. Ask's home has "Your papers at a glance"; Summary moved from the top menu to the
+account menu. Under each answer, a code-written trail shows the steps that answered it.
+
+**The patient's schedule is a source (ADR-0076):** `get_schedule` returns a code-written summary
+cited as [S1], "From your schedule"; schedule agent prompt v2 answers "what do I take today / at
+night / when are my reminders" from it, while the papers' own timing is still cited as [D#]. The
+claims check (support prompt v3) judges schedule sentences against the schedule and refuses one
+that credits a reminder time to the papers.
+
 **Visit preparation implementation (2026-12-03, existing ADR-0029/0030/0031/0060/0062):**
 `/visit-prep` is an owner-only screen with exact original-page visit quotations and separately
 labelled confirmed patient reports. `PatientMemoryEntry` stores symptom, taken/missed-dose and
@@ -33,6 +45,15 @@ and existing patient deletion/expiry include these records. Short-lived `MemoryC
 prevent used previews restoring reports after deletion or correction; they contain no report text. Aides cannot access them. Synthetic
 data only: field encryption and deployment security are not established by this feature. No new
 model prompt or dependency. Implementation/tests: `docs/assignment5/visit-preparation.md`.
+
+**Local walkthrough corrections (ADR-0072):** Summary distinguishes extracted strength from
+the complete original medicine instruction. Verified original medicine rows supply the visible
+tablet range, limits and qualifications; missing evidence asks the person to check their papers.
+Visit prep restores bounded original table rows, including continuation lines, or complete prose
+paragraphs. Edited/removed rows delimit neighbours but are not evidence. After rejected drafts,
+a uniquely matched visit row may replace a broad excerpt only when that complete row is already
+in the current verified retrieved passage. Daily weighing appears under Other care instructions,
+not food and drink. No prompt, model, safety-tier, schedule or calendar rule changes.
 
 # AfterCare: project context for Claude Code
 
@@ -47,12 +68,14 @@ ADR-0046: retrieval verifies the current patient, document version, page and act
 D ID or synthesized profile passage is not proof. FDA, RxNorm, MedlinePlus, general model knowledge
 and conversation answers are not evidence. Memory may identify a medicine reference only.
 Confirmation edits/removals retain separate before/after history and visible original-page,
-originally-extracted and user-edited comparisons. Disputed values are withheld from clinical
-instructions; calendar export stops for review. Ask keeps answering without the edited item
-(left out of the profile and search) and adds a fixed note (ADR-0066); only a profile whose edit
+originally-extracted and user-edited comparisons. **What the patient enters is taken as the truth (ADR-0075,
+superseding ADR-0066's withholding):** an edited item is used everywhere (profile, schedule,
+calendar, tools) with the patient's values, labelled in plain words beside the papers' wording;
+nothing is blocked by an edit, and no answer may credit an edit to the papers. Only a removed
+item, or a paper value the patient replaced, stays out of search; only a profile whose edit
 history is missing still stops Ask. Missing historical metadata is disclosed,
-never invented. Fixed emergency handling still runs first. Answer prompt v11 is unchanged; its full
-live benchmark remains pending under the user's maximum $2 spending limit. Every model call is
+never invented. Fixed emergency handling still runs first. Answer prompt v13 (ADR-0070: v11 plus a drug label's general use for purpose questions) is the
+default; its full live benchmark remains pending under the user's maximum $2 spending limit. Every model call is
 counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage` table;
 `python -m app.usage_report` shows it (ADR-0055). Nothing is limited yet. ADR-0046 and ADR-0059
 supersede older source and edit-handling descriptions below.
@@ -63,6 +86,40 @@ start of the label's "indications and usage" is shown word for word as general i
 tagged "From the drug label", never as the patient's own reason. Nothing else from outside the
 papers is evidence, and the model writes none of this reply.
 
+**Label-purpose evidence correction (ADR-0071):** The code-written list-purpose fallback displays the FDA
+label's own wording. Matching condition words and a real copied fragment do not establish a
+paraphrase's meaning. The phrase check accepts only the complete unchanged purpose (case and
+whitespace may differ); display checks it again. STOPPED/PAUSED instructions need a matching
+status in the verified original medicine row, a paper citation and its original evidence text.
+Missing or mismatched status evidence asks the person to check their papers or contact the care
+team. ADR-0070's separate agent-written answer path is unchanged. Historical results below
+describe the earlier behavior, not a retest of this correction.
+
+**Historical label purposes in plain words (ADR-0069, partially superseded by ADR-0071):** "What is each of my
+medicines for?" is answered by a code step: the papers' reason first; STOPPED/PAUSED say only what
+the papers say to do; every other medicine gets its label's purpose as one short phrase ("In
+general, X is used to ...") written by the fast model (`label_purpose_explainer` prompt v1). Code
+drops any phrase whose copied label words are not in that label, that adds a condition word the
+label lacks, or that fails the dose-advice or diagnosis check; that medicine then shows the label's
+own words. A fixed footer says a label lists all uses and the care team can say which is theirs.
+Switch `LABEL_PURPOSES` (on; needs `FDA_LABEL_LOOKUP`). Full live evaluation not yet run.
+
+**A model reads each question; the agent writes list and purpose answers (ADR-0070, user-directed
+2026-12-11; it supersedes the phrase lists of ADR-0047/0061 and makes the ADR-0048/0069 replies
+fallbacks in model mode):** the router (prompt v4, the default since ADR-0074; v3 without `SPECIALIST_AGENTS`) or the planner (v2)
+returns `ask` (LIST, NEW, PURPOSE, OTHER), `focus_medicine` and `unclear_medicine`; no phrase list
+decides what a question asks. Code checks the reading (`app/agents/understanding.py`): a medicine
+the message does not name must be the only one in the latest turn that mentions any, else the app
+asks which one; a plan may not add words. For a PURPOSE reading the agent (answer prompt **v13**)
+also gets `read_label_purposes` and may write "In general, X is used to ... [L#]"; the last gate
+accepts a label only in such sentences (that medicine only, no "you"/"your", no number, no
+condition word the label lacks), the claims check judges them against the label (paper support
+v2), a list/purposes answer missing a medicine is retried, and a fixed note follows. When the agent
+fails, the old code-written replies are the fallback; in excerpt mode they stay first. Live Haiku
+checks only (see the ADR); the safety gate and every limit are unchanged.
+
+
+**Diet agent (ADR-0073, on since 2026-12-12; clinician review of the guidance pending):** a specialist agent under the orchestrator. Router v5 and planner v3 add a DIET route (what to eat or drink); the agent (diet prompt v2) reads `read_diet_guidance` (sourced items from `data/diet_guidance.yaml` and this patient's cautions from the confirmed papers: limits, allergies, special diet, medicines such as lisinopril, warfarin, levothyroxine), the papers and label warnings, decides what to suggest and cites each line `[G#]`/`[D#]`/`[L#]`. Code checks it (`app/diet/checks.py`; claims check support prompt v4), adds the papers' limits and a fixed note, and falls back to a code-written list. Recommendations has a "Dietary choices" section that asks it through Ask's fixed `topic: "diet"` (straight to the diet agent; every check still runs).
 
 **Common list questions (ADR-0047, ADR-0061):** In model mode (the default) the agent words the two
 explicit list intents too, with `read_original_medicine_entries` as a third read-only tool. Code
@@ -78,7 +135,7 @@ Assignment 4 evidence and current diagrams are in docs/assignment/.
 
 Read this whole file before doing anything. It records decisions already made with the team. Don't reverse them without asking.
 
-**Where the project stands:** read [`docs/handoff.md`](docs/handoff.md) next. It lists what is built, what remains (in build order), the decisions waiting for a teammate, and the known limits. **The answer prompt in use is v11** (`answer_prompt_version` in `app/config.py`). v7 is the original baseline and v8 an unadopted draft. None of v7, v8 or v11 has a full real-model before/after comparison yet, so run `python -m tests.eval.run_eval` (section 8) before changing `answer_prompt_version`. There is no v9. The **extraction** prompt (what reads the uploaded PDF) has its own versions; see section 7.
+**Where the project stands:** read [`docs/handoff.md`](docs/handoff.md) next. It lists what is built, what remains (in build order), the decisions waiting for a teammate, and the known limits. **The answer prompt in use is v13** (`answer_prompt_version` in `app/config.py`; v11 plus ADR-0070's label purposes). v7 is the original baseline and v8 an unadopted draft. None of v7, v8, v11 or v13 has a full three-run real-model before/after comparison yet, so run `python -m tests.eval.run_eval` (section 8) before changing `answer_prompt_version`. There is no v9. The **extraction** prompt (what reads the uploaded PDF) has its own versions; see section 7.
 
 ## 1. What we're building
 
@@ -161,7 +218,7 @@ This is a graduate course project (INFO 7375, Building AI Applications), built b
 Two pipelines.
 
 **Upload pipeline (runs once, fixed steps, no agents; runs as background jobs in an in-process runner, split into "extract" and, after the patient confirms, "enrich and index"; ADR-0034):**
-ingest PDF → text check → LLM extraction (Pydantic schema, `source_quote` required per item) → quote check (fuzzy-match each quote against the document text, and flag misses) → a warning for lines with a dose that no extracted item covers (ADR-0051; the patient must tick that they looked at them before confirming) → abbreviation normalization in code (BID, TID, QHS, PRN, PO, QAM, QPM) → **patient confirmation** → save profile (versioned) → enrichment (RxNorm, openFDA purpose and warnings, MedlinePlus definitions for terms in the papers) → index the document chunks, label sections, and term definitions for hybrid search (BM25 plus a per-patient FAISS index). At upload, the extracted text is also scanned for commands aimed at an AI, and any are flagged to the user (ADR-0031) and left out of search and of the extracted list (ADR-0053). The schedule, Summary and calendar know today's date: a course whose last day has passed is "finished" with no reminders, and a length such as "for 3 days" with no last day gets no reminders until the patient adds one; nothing is worked out from a length (ADR-0054).
+ingest PDF → text check → LLM extraction (Pydantic schema, `source_quote` required per item) → quote check (fuzzy-match each quote against the document text, and flag misses) → a warning for lines with a dose that no extracted item covers (ADR-0051; the patient must tick that they looked at them before confirming) → abbreviation normalization in code (BID, TID, QHS, PRN, PO, QAM, QPM) → **patient confirmation** → save profile (versioned) → enrichment (RxNorm, openFDA purpose and warnings, MedlinePlus definitions for terms in the papers) → index the document chunks, label sections, and term definitions for hybrid search (BM25 plus a per-patient FAISS index). At upload, the extracted text is also scanned for commands aimed at an AI, and any are flagged to the user (ADR-0031) and left out of search and of the extracted list (ADR-0053). The schedule, Summary and calendar know today's date: a course whose last day has passed is "finished" with no reminders, and a length such as "for 3 days" with no last day gets no reminders until the patient adds one; nothing is worked out from a length (ADR-0054), except that the patient's first day at home plus the papers' length gives the last day (ADR-0078).
 
 **Question pipeline (every question):**
 safety gate (fixed code) → load memory (session state plus this user's long-term records) → orchestrator agent (picks the task, rewrites the question so "it" becomes the named medicine, delegates) → specialist agents (retrieve per patient, hybrid) → output validators (fixed code) → answer → save only user-confirmed facts to memory. A Tier 1 emergency skips retrieval and memory entirely (ADR-0030).
@@ -181,8 +238,9 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
 
 - **Both workflows run on LangGraph** (`StateGraph`, ADR-0035). Nodes are plain functions; the safety gate and validators are graph nodes the agents cannot call or skip. Tools are described MCP-style (name, description, JSON schema, structured result) in one registry in `app/tools/`. `app/llm.py` stays the only module that imports the Anthropic SDK (no `langchain-anthropic`).
 - The question graph is: `safety_gate` (Tier 1 goes straight to the fixed 911 text) → `load_context` → `router` → specialist ReAct loop → `validators` (fail once: retry with the reason; fail twice: safe fallback) → `finalize`. The assignment slice (ADR-0036) uses BM25 retrieval and short-term session memory only.
-- **Summary and schedule agents (ADR-0063, Proposed):** built behind `SPECIALIST_AGENTS`, which is **off** until their prompts (router v2, summary v1, schedule v1) have had the live eval. Off, only the medication agent runs, as in ADR-0044. On, router v2's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line.
-- **Orchestrator (ADR-0065, Proposed):** built behind `ORCHESTRATOR`, **off**, and active only with `SPECIALIST_AGENTS` on. A planner (fast model, `prompts/planner_system_prompt_v1.txt`) runs after the gate and context step and splits a message into 1–3 parts; code checks the plan (no medicine added or lost, no part of the question dropped, Tier 2 and Tier 1 never split) or falls back to the router. Each part runs at the same time through the same code paths, agent, validators and fallback, sharing the question's tool, time and model-deadline limits; code merges them (care-team line once and first, 911 in any part makes the whole reply the 911 text). One live run (2026-12-10, each case once, with ADR-0063's agents): 6/6 multi-part cases right; on the 38 existing cases 36/38 (revision 19, switches off: 35/38), 4/4 Tier 1, no over-escalation, but two regressions (P2-T4 split into excerpt fallbacks, P1-U1) (`docs/assignment6/orchestrator-eval.md`); both switches stay off until the team reviews it.
+- **The agents are on (ADR-0074, user-directed 2026-12-12):** `SPECIALIST_AGENTS` and `ORCHESTRATOR` default to on and stay on; the router default is v4. Build and test every new feature with them running, and fix regressions with them on. The switches remain only for comparing paths in an eval.
+- **Summary and schedule agents (ADR-0063, on since ADR-0074):** behind `SPECIALIST_AGENTS`. Off, only the medication agent runs, as in ADR-0044. On, router v4's SUMMARY and SCHEDULE routes go to their own agents with their own tools; a Tier 2 symptom still goes to the medication agent; the schedule agent cites only the papers' timing and code adds the Schedule-page line.
+- **Orchestrator (ADR-0065, on since ADR-0074):** behind `ORCHESTRATOR`, active only with `SPECIALIST_AGENTS` on. A planner (fast model, `prompts/planner_system_prompt_v1.txt`) runs after the gate and context step and splits a message into 1–3 parts; code checks the plan (no medicine added or lost, no part of the question dropped, Tier 2 and Tier 1 never split) or falls back to the router. Each part runs at the same time through the same code paths, agent, validators and fallback, sharing the question's tool, time and model-deadline limits; code merges them (care-team line once and first, 911 in any part makes the whole reply the 911 text). One live run (2026-12-10, each case once, with ADR-0063's agents): 6/6 multi-part cases right; on the 38 existing cases 36/38 (revision 19, switches off: 35/38), 4/4 Tier 1, no over-escalation, but two regressions (P2-T4 split into excerpt fallbacks, P1-U1) (`docs/assignment6/orchestrator-eval.md`); those two are open bugs to fix with the agents on.
 - Sub-agents return a Pydantic-validated `{answer, citations, needs_care_team}`. If any sub-agent sets `needs_care_team`, the merged reply must lead with the care team line.
 - Guardrails:
   - at most 6 tool calls per question,
@@ -190,7 +248,9 @@ The diagram is in `docs/architecture.md` and the README. Diet and physiotherapy 
   - a 30-second timeout for the agent loop, and a 40-second deadline for every model call in one question (each call gets only the time left, no retries; ADR-0058),
   - least-privilege tools,
   - every delegation and tool call logged to `QALog`.
-  - On any limit, return the safe fallback message.
+  - On any limit, return the safe fallback message. One exception (ADR-0069): a model turn that asks
+    for more tool calls than are left runs the ones that fit and answers the rest with a "not run"
+    error, so the model answers from what it has; asking with none left still falls back.
 - The summary and schedule screens are built directly from the profile, without agents.
 
 ## 5. Safety gate (fixed code, before the orchestrator)
@@ -211,13 +271,13 @@ Implementation:
 - Every cited ID was actually retrieved, and every fact sentence has a citation.
 - Doses, times, and medicine names in the answer match the confirmed profile.
 - No dose-change advice and no diagnosis, checked with patterns plus an optional LLM check.
-- Visible answer under about 40 words, at about a 6th-grade reading level (textstat). With `ORCHESTRATOR` on (off by default), a merged multi-part reply (ADR-0065) may have up to `max_answer_words` model-written words per part (135 for three); each part is still checked on its own.
+- Visible answer under about 40 words, at about a 6th-grade reading level (textstat). With `ORCHESTRATOR` on (the default since ADR-0074), a merged multi-part reply (ADR-0065) may have up to `max_answer_words` model-written words per part (135 for three); each part is still checked on its own.
 - Tier 2 answers include the care team contact.
 - On failure: regenerate once with the reason given. On a second failure: the safe fallback ("I can't answer that safely. Please call your pharmacist at …").
 
-## 7. The prompts (answer prompt current: v11; extraction prompt current: v3)
+## 7. The prompts (answer prompt current: v13; extraction prompt current: v3)
 
-**The answer prompt** (what writes Ask's answers). The default is `prompts/answer_agent_system_prompt_v11.txt` (ADR-0045, ADR-0046). The behaviors below were chosen when testing v1 to v7 with the team; v7 is `prompts/answer_agent_system_prompt_v7.txt`. Where v11 differs, v11 and ADR-0046 win: it cites only `[D#]` and never `[L#]`, `[T#]` or an outside source. Like v7, it's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
+**The answer prompt** (what writes Ask's answers). The default is `prompts/answer_agent_system_prompt_v13.txt`: v11 (ADR-0045, ADR-0046) with one idea added, a drug label's general use for a question read as "what is it for", cited `[L#]` under ADR-0070's checks. The behaviors below were chosen when testing v1 to v7 with the team; v7 is `prompts/answer_agent_system_prompt_v7.txt`. Where v11 differs, v11 and ADR-0046 win: it cites only `[D#]` and never `[L#]`, `[T#]` or an outside source. Like v7, it's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
 - A hidden 5-step workflow inside `<analysis>` tags: safety check → split into parts → find sources → draft → self-check. **Strip `<analysis>` before display and do not store it** (it can contain patient text); keep it only behind the developer flag in ADR-0031.
 - **Answer only what was asked**, under 40 words, with at most one safety line tied to that medicine.
 - Plain-language attribution: "Your discharge papers say…" / "The [medicine] label says…". The `[D#]` and `[L#]` IDs stay in the text; **the UI turns them into small "From your papers" / "From the drug label" tags**, so patients never see codes.
@@ -280,7 +340,7 @@ aftercare/
 │   ├── qa/                # chunker.py, retriever.py (hybrid), embeddings.py, aliases.py, validators.py
 │   ├── agents/            # orchestrator.py, medication.py, schedule.py, summary.py, runner.py
 │   └── tools/             # profile_tools.py, label_tools.py, schedule_tools.py, memory_tools.py (read-only)
-├── prompts/               # answer prompts (v7, v8, v11), extraction (v1 to v3), router, classifier, PROMPT_LOG.md
+├── prompts/               # answer prompts (v7, v8, v11, v13), extraction (v1 to v3), router (v1 to v4), planner, classifier, PROMPT_LOG.md
 ├── ui/                    # NiceGUI web app (separate process)
 │   ├── main.py            # starts the UI, page routes
 │   ├── api_client.py      # the only file in ui/ that calls the backend
@@ -308,6 +368,7 @@ Module boundaries (enforced in review):
 - `ui/` talks to the backend only over HTTP, through `ui/api_client.py`. It never imports from `app/`. NiceGUI is built on FastAPI too, but the UI is **not** mounted inside the backend app; they stay two processes.
 - The UI holds no auth logic or auth state. It forwards the session cookie to the backend and treats a 401 as "send to sign in" (ADR-0033). A hosted demo serves the UI and backend behind one domain.
 - Every page in `ui/` must work at phone width (about 375 px) as well as on desktop.
+- **The UI (ADR-0068):** once the papers are confirmed, Ask is the home screen, with a Today rail (doses on a timeline, next visit, the papers' 911 signs, care team) and, after a source tag is picked, the cited lines beside the answer. The backend decides every word; the UI only picks the frame (emergency, care team, not answered from your papers, answer). Logging a dose from the rail keeps the two steps of ADR-0029/0031 (Mark taken runs the gate's preview, Save stores it). The approved mockup is in `docs/ui-mockup/`.
 
 ## 11. API endpoints
 
@@ -354,7 +415,7 @@ Data-handling rules from the Assignment 3 deck are in ADR-0031. In short: chat t
 
 ## 15. Storage and retrieval
 
-**Where files live (MVP, synthetic data only):** uploaded PDFs go to `storage/patients/{patient_id}/documents/{document_id}.pdf` and are never modified, and each patient's search index goes to `storage/patients/{patient_id}/index/`. Everything extracted from them goes into SQLite (`aftercare.db`). Both `storage/` and `*.db` are gitignored. All file access goes through `app/storage.py`, so moving to cloud object storage later changes one file. **All development, tests, and CI use local storage only.** An S3 backend is built only in the last phase, for a hosted demo (ADR-0020).
+**Where files live (MVP, synthetic data only):** uploaded PDFs go to `storage/patients/{patient_id}/documents/{document_id}.pdf` and are never modified, and each patient's search index goes to `storage/patients/{patient_id}/index/`. Everything extracted from them goes into SQLite (`aftercare.db`). Both `storage/` and `*.db` are gitignored. All file access goes through `app/storage.py`, so moving to cloud object storage later changes one file. **All development, tests, and CI use local storage only.** The hosted demo runs on one Oracle Cloud Always Free server with its own disk, behind Caddy on one address, so local storage works there too and no S3 backend is built (ADR-0067, superseding ADR-0020's S3 plan; files in `deploy/`).
 
 **Later, with real patients (not in the MVP):** encrypted cloud object storage with a private prefix per patient, Postgres instead of SQLite, per-patient access control, short-lived download links, audit logs, vendors under business associate agreements, and automatic deletion after the 30-day window unless the patient opts to keep it.
 

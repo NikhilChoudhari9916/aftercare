@@ -38,7 +38,7 @@ from tests.agents.test_question_graph import (
 from tests.auth.helpers import make_settings
 
 SUMMARY_PROMPT = load_answer_prompt("v1", "summary")
-SCHEDULE_PROMPT = load_answer_prompt("v1", "schedule")
+SCHEDULE_PROMPT = load_answer_prompt("v3", "schedule")  # may cite the schedule (ADR-0076)
 VISIT_GOOD = (
     "<analysis>checked</analysis>\n"
     "Your discharge papers say to call if you gain more than 2 pounds in one day. [D4]\n"
@@ -58,10 +58,10 @@ def fake_tool(name: str) -> Tool:
     return Tool(name=name, description=name, input_model=NoInput, handler=_nothing)
 
 
-# Every tool any agent may have, plus one no agent may have, so each test can see the narrowing.
+# Every tool any agent may have (search_fda_label belongs to the diet agent only, ADR-0073), so
+# each test can see the narrowing.
 ALL_TOOLS = ToolRegistry(
     [SEARCH, *(fake_tool(name) for name in ALL_AGENT_TOOLS if name != SEARCH.name)]
-    + [fake_tool("search_fda_label")]
 )
 
 
@@ -106,11 +106,13 @@ def test_off_a_schedule_question_still_gets_the_fixed_reply():
 
 
 def test_off_no_specialist_prompt_is_loaded():
-    assert specialist_templates(make_settings()) == {}
+    assert specialist_templates(make_settings(specialist_agents=False)) == {}
 
 
 def test_on_both_specialist_prompts_are_loaded():
-    templates = specialist_templates(make_settings(specialist_agents=True))
+    templates = specialist_templates(
+        make_settings(specialist_agents=True, orchestrator=False, diet_agent=False)
+    )
 
     assert templates == {"summary_template": SUMMARY_PROMPT, "schedule_template": SCHEDULE_PROMPT}
 

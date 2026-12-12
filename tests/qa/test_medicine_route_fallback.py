@@ -53,9 +53,13 @@ def originals(original_pages):
     return sources
 
 
-def fallback(sources, question=PILLS_QUESTION, route_name="MEDICINE", tier=Tier.GENERAL):
+def fallback(
+    sources, question=PILLS_QUESTION, route_name="MEDICINE", tier=Tier.GENERAL, ask="OTHER"
+):
+    # `ask` is the router's reading of the question (ADR-0070).
     return verified_fallback(
         question=question,
+        ask=ask,
         sources=sources,
         profile=PROFILES["P1"],
         tier=tier,
@@ -108,7 +112,7 @@ def test_route_bonus_cannot_replace_safe_relevant_original_evidence(section, ver
 
 
 def test_route_bonus_does_not_supply_a_missing_medicine_purpose(originals):
-    assert fallback(originals, "What is lisinopril for?") is None
+    assert fallback(originals, "What is lisinopril for?", ask="PURPOSE") is None
 
 
 @pytest.mark.parametrize(
@@ -138,7 +142,8 @@ def test_two_failed_pills_drafts_use_route_and_reverify_real_pdf_for_the_current
     search = use_tool()
     search.tool_calls[0].input["query"] = "medicine list"
     llm = scripted(
-        routes=[route(question="List my medicines", focus=None)],
+        # The router reads the pills question as a list request (ADR-0070).
+        routes=[route(question="List my medicines", focus=None, ask="LIST")],
         replies=[
             *[reply("TIER 3") for _ in range(3)],
             search,

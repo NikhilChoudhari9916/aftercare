@@ -1,44 +1,18 @@
-"""A conversational list request must keep the complete original medicine table."""
+"""A conversational list request must keep the complete original medicine table.
+
+Which wordings ask for the list, and which also ask for something more (a dose, skipping), is
+the router's reading (ADR-0070), measured live in tests/eval/understanding_cases.json (LI8, LI9,
+MX1 to MX3). These tests check what the app does with that reading.
+"""
 
 import pytest
 
 from app.agents.question_graph import Route
-from app.qa.medicine_answers import medicine_question
 from app.safety.messages import TIER1_MESSAGE
 from tests.qa.test_ask_api import ask, pretend_outside  # noqa: F401
 from tests.qa.test_medicine_list_answers import script_list_question
 
 QUESTION = "What are my pills. Can you remind me"
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        QUESTION,
-        "What are my pills? Can you remind me?",
-        "What are my pills can you remind me",
-        "What pills am I taking?",
-        "List my pills",
-        "What are my meds. Could you please remind me?",
-    ],
-)
-def test_conversational_pill_list_is_recognised(question):
-    assert medicine_question(question) == "list"
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        "What are my pills for?",
-        "What are my pills. Should I double them?",
-        "What are my pills. I have chest pain",
-        "Can you remind me to take two pills?",
-        "What are my pills. Can you remind me to stop one?",
-        "What are my pills. Can you remind me? Also change my dose.",
-    ],
-)
-def test_additional_clinical_requests_are_not_discarded_as_a_polite_list_suffix(question):
-    assert medicine_question(question) is None
 
 
 @pytest.mark.parametrize("agent_fails", [False, True])

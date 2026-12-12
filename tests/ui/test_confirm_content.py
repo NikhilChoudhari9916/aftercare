@@ -327,5 +327,120 @@ def test_unchanged_words_from_the_papers_never_block_the_step():
     long_words = "take with food " * 40
     assert field_problem("timing", long_words, long_words) is None
     # A changed box is still checked, and an empty required box is still flagged.
-    assert field_problem("phone", "988", "555-123-4567") is not None
+    assert field_problem("phone", "12345", "555-123-4567") is not None
     assert field_problem("text", "", "") == "Please fill this in, or remove the item."
+
+
+def test_real_clinical_notation_typed_into_a_box_is_not_called_a_typing_mistake():
+    for typed in (
+        "q8h",
+        "q12h",
+        "q6h PRN",
+        "Check HbA1c",
+        "CHA2DS2-VASc",
+        "G6PD deficiency",
+        "T2DM",
+        "H1N1",
+        "4x4 gauze",
+        "Dr. Mkrtchyan",
+        "Klor-Con M20",
+        "10mg/5ml",
+    ):
+        assert not looks_like_typing_mistake(typed), typed
+
+
+def test_mashing_mixed_with_digits_is_still_caught():
+    for typed in ("23rf23rf", "a1b2c3", "asdasdasd"):
+        assert looks_like_typing_mistake(typed), typed
+
+
+def test_a_dose_may_be_a_fraction_or_an_instruction_without_a_number():
+    for dose in ("½ tablet", "¼ tab", "1/2 tab", "per sliding scale", "as directed", "PRN"):
+        assert field_problem("dose", dose, "40 mg") is None, dose
+
+
+def test_a_typed_phone_may_have_an_option_a_second_number_or_be_a_service_number():
+    for number in (
+        "555-123-4567, option 2",
+        "555-123-4567 press 2",
+        "555-123-4567 extension 22",
+        "+44 20 7946 0958",
+        "555-0100 or 555-0101",
+        "1-800-HEART-01",
+        "988",
+        "TTY 711",
+    ):
+        assert field_problem("phone", number, "555-000-0000") is None, number
+    for wrong in ("call the desk", "12345", "98", "1234567890123456"):
+        assert field_problem("phone", wrong, "555-000-0000") is not None, wrong
+
+
+# --- quick setup (ADR-0077) ---
+
+
+def _item(section="medicines", quote_status="verified", course=None, **data):
+    from ui.api_client import DraftItem
+
+    base = {"dose": "40 mg", "frequency": "daily"} if section == "medicines" else {"text": "x"}
+    return DraftItem(
+        id="i1",
+        section=section,
+        data={**base, **data},
+        quote_status=quote_status,
+        confirmed=False,
+        course=course,
+    )
+
+
+def test_only_flagged_items_and_things_to_read_need_a_look():
+    from ui.content import needs_a_look
+
+    assert not needs_a_look(_item())
+    assert not needs_a_look(_item(section="care_team"))
+    assert needs_a_look(_item(quote_status="not_found"))
+    assert needs_a_look(_item(dose=None))
+    assert needs_a_look(_item(frequency=""))
+    assert needs_a_look(_item(course="needs_last_day"))
+    # A stopped or paused medicine needs no dose or schedule.
+    assert not needs_a_look(_item(status="STOPPED", frequency=None))
+    assert not needs_a_look(_item(status="PAUSED", dose=None, frequency=None))
+    for section in ("allergies", "warning_signs", "alerts"):
+        assert needs_a_look(_item(section=section))
+
+
+def test_the_quick_setup_lead_counts_what_is_ready_and_what_needs_a_look():
+    from ui.content import quick_kept_note, quick_setup_lead
+
+    assert quick_setup_lead(14, 3) == (
+        "We found 14 items in your papers. 11 match your papers word for word and are ready. "
+        "3 need a quick look."
+    )
+    assert quick_setup_lead(2, 1) == (
+        "We found 2 items in your papers. 1 matches your papers word for word and is ready. "
+        "1 needs a quick look."
+    )
+    assert quick_setup_lead(5, 0) == (
+        "We found 5 items in your papers. Everything matches your papers word for word."
+    )
+    assert (
+        quick_kept_note(11)
+        == "Confirm also keeps the 11 items that match your papers word for word."
+    )
+
+
+# --- a course's first day at home gives its last day (ADR-0078) ---
+
+
+def test_the_last_day_is_the_first_day_plus_the_length_less_one():
+    from datetime import date
+
+    from ui.content import course_last_day, first_day_question, last_day_sentence
+
+    assert course_last_day("2026-12-13", 5) == date(2026, 12, 17)
+    assert course_last_day("2026-12-13", 1) == date(2026, 12, 13)
+    assert course_last_day("", 5) is None and course_last_day("next Tuesday", 5) is None
+    assert first_day_question(5).startswith("Your papers say this course lasts 5 days.")
+    assert first_day_question(1).startswith("Your papers say this course lasts 1 day.")
+    assert last_day_sentence(date(2026, 12, 17)).startswith(
+        "Your last dose would be Thursday, December 17, 2026."
+    )

@@ -31,13 +31,23 @@ from tests.summary.helpers import confirmed
 EVENING = "Take tablet A in the evening."
 
 
-def release(draft: str, passage: str, *, question="What is written?", tier=Tier.GENERAL, **kw):
+def release(
+    draft: str,
+    passage: str,
+    *,
+    question="What is written?",
+    ask="OTHER",
+    tier=Tier.GENERAL,
+    **kw,
+):
+    # `ask` is the router's reading of the question (ADR-0070); the purpose rules follow it.
     return release_answer(
         draft,
         question=question,
         sources=book(passage, **kw),
         profile=confirmed(),
         tier=tier,
+        ask=ask,
     )
 
 
@@ -105,6 +115,7 @@ def test_a_purpose_question_needs_a_passage_that_states_the_purpose():
         "Furosemide is for pain. [D1]",
         "For pain, use acetaminophen. Take furosemide in the morning.",
         question="What is furosemide for?",
+        ask="PURPOSE",
     )
 
     assert answer.text == NO_VERIFIED_PURPOSE and answer.blocked
@@ -117,6 +128,7 @@ def test_a_purpose_stated_in_the_papers_is_released_with_its_passage():
         "Your papers say furosemide is used for swelling. [D1]",
         passage,
         question="What is furosemide for?",
+        ask="PURPOSE",
     )
 
     assert answer.text.startswith("Your papers say furosemide is used for swelling")
@@ -158,7 +170,12 @@ def test_the_fixed_not_stated_reply_needs_no_source_once_the_papers_were_searche
     sources = book(EVENING)  # searching the papers is what marks them as searched
 
     answer = release_answer(
-        NOT_STATED, question="Is it safe?", sources=sources, profile=confirmed(), tier=Tier.GENERAL
+        NOT_STATED,
+        question="Is it safe?",
+        sources=sources,
+        profile=confirmed(),
+        tier=Tier.GENERAL,
+        ask="OTHER",
     )
 
     assert answer.text == NOT_STATED and answer.evidence == []
@@ -253,6 +270,7 @@ def test_a_paper_explicitly_naming_pain_relief_answers_a_broad_question():
         "Your papers say to use acetaminophen (Tylenol) as directed for pain. [D1]",
         passage,
         question="What can I take for pain?",
+        ask="PURPOSE",
     )
     assert not result.blocked and result.evidence[0].text == passage
 
@@ -262,6 +280,7 @@ def test_a_broad_pain_question_cannot_borrow_another_medicines_purpose():
         "Your papers say furosemide is for pain. [D1]",
         "Use acetaminophen (Tylenol) as directed for pain. Take furosemide in the morning.",
         question="What can I take for pain?",
+        ask="PURPOSE",
     )
     assert result.blocked and result.text == NO_VERIFIED_PURPOSE
 
@@ -271,5 +290,6 @@ def test_a_negated_pain_instruction_does_not_establish_a_positive_purpose():
         "Your papers say acetaminophen is for pain. [D1]",
         "Do not use acetaminophen (Tylenol) for pain.",
         question="What can I take for pain?",
+        ask="PURPOSE",
     )
     assert result.blocked

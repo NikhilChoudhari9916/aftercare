@@ -11,6 +11,7 @@ from sqlmodel import select
 from app.jobs.cleanup import delete_patient_data, expire_old_patients
 from app.llm import LLMUnavailable
 from app.memory import confirmation
+from app.memory.visit_prep import UNMATCHED_VISITS
 from app.models import (
     AccessStatus,
     Chunk,
@@ -109,18 +110,27 @@ def test_visit_details_are_exact_original_quotes_not_generated_profile_facts(
             DocumentPage.number == fields["source_page"],
         )
     ).one()
-    page.text = "Header. Cardiology visit:\nTuesday at 10:30 a.m. End."
+    # Paragraph boundaries establish the complete prose instruction, not just a matched fragment.
+    page.text = "Header.\n\nCardiology visit:\nTuesday at 10:30 a.m.\n\nEnd."
     db.add(page)
     db.commit()
     data = client.get(f"/patients/{confirmed_patient}/visit-prep").json()
     assert data["paper_visits"][0]["text"] == "Cardiology visit:\nTuesday at 10:30 a.m."
     assert "Invented diagnosis" not in str(data)
+    page.text = (
+        "Header.\n\nCardiology visit:\nTuesday at 10:30 a.m. " "Call first before coming.\n\nEnd."
+    )
+    db.add(page)
+    db.commit()
+    data = client.get(f"/patients/{confirmed_patient}/visit-prep").json()
+    assert "Call first before coming." in data["paper_visits"][0]["text"]
     page.text = "No appointment stated here."
     db.add(page)
     db.commit()
     data = client.get(f"/patients/{confirmed_patient}/visit-prep").json()
     assert data["paper_visits"] == []
-    assert any("could not be verified" in notice for notice in data["review_notices"])
+    # One calm line, not one alarm per visit (ADR-0075).
+    assert data["review_notices"] == [UNMATCHED_VISITS]
 
 
 def test_vp02_three_report_types_stay_separate_and_do_not_change_papers_or_search(

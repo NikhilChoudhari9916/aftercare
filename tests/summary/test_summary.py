@@ -165,4 +165,6 @@ def test_a_medicine_whose_status_the_papers_do_not_give_is_not_called_new_or_cha
     summary = build_summary(confirmed(medicines=[plain], follow_ups=[]))
 
     assert summary.medicines[0].status == "NOT_STATED"
-    assert lines(summary, "medicines") == ["Your papers list testol: 10 mg, once daily."]
+    assert lines(summary, "medicines") == [
+        "Your papers list testol: listed strength 10 mg, once daily."
+    ]

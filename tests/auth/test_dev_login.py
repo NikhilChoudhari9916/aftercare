@@ -31,6 +31,7 @@ def test_the_test_login_signs_in_a_fixed_synthetic_patient(dev_app: FastAPI, db:
     me = client.get("/me").json()
     assert me["user"]["email"] == "alex@aftercare.test"
     assert [patient["role"] for patient in me["patients"]] == ["OWNER"]
+    assert me["diet_agent"] is True  # on by default since 2026-12-12 (ADR-0073)
     assert count(db, User) == 1
     assert count(db, Patient) == 1
 

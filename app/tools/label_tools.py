@@ -1,3 +1,5 @@
+import time
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.enrichment.cache import ExternalError
@@ -45,6 +47,99 @@ SEARCH_FDA_LABEL = Tool(
     ),
     input_model=MedicineInput,
     handler=_search_fda_label,
+)
+
+
+# --- read_label_purposes (ADR-0070) ---
+
+MAX_LABEL_MEDICINES = 12
+
+
+class MedicinesInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    medicines: list[str] = Field(
+        min_length=1,
+        max_length=MAX_LABEL_MEDICINES,
+        description="The confirmed medicines to look up, each as the patient's papers write it",
+    )
+
+
+class LabelPurpose(BaseModel):
+    medicine: str  # the profile's own name, never the model's words
+    found: bool
+    purpose: str | None = None  # the label's "indications and usage" text, never dosage
+    note: str | None = None  # why there is no purpose, in plain words
+
+
+class LabelPurposes(BaseModel):
+    labels: list[LabelPurpose]
+
+
+def _read_label_purposes(context: ToolContext, arguments: MedicinesInput) -> LabelPurposes:
+    if context.openfda is None:
+        raise ToolError("The drug label service is not available.")
+    confirmed = confirmed_profile(context).medicines
+    stop_at = time.monotonic() + context.label_lookup_seconds
+    results: list[LabelPurpose] = []
+    seen: set[str] = set()
+    for number, asked in enumerate(arguments.medicines, start=1):
+        wanted = asked.strip().casefold()
+        medicine = next(
+            (
+                m
+                for m in confirmed
+                if wanted in (n.casefold() for n in (m.name_as_written, *m.other_names))
+            ),
+            None,
+        )
+        if medicine is None:
+            # Only the patient's confirmed medicines get a label lookup (CLAUDE.md section 2).
+            # The model's words are not repeated back: they could hold patient text.
+            results.append(
+                LabelPurpose(
+                    medicine="",
+                    found=False,
+                    note=f"Item {number} is not one of the patient's confirmed medicines.",
+                )
+            )
+            continue
+        name = medicine.name_as_written
+        if name in seen:
+            continue
+        seen.add(name)
+        if time.monotonic() >= stop_at:  # a slow label service never holds the question
+            results.append(
+                LabelPurpose(medicine=name, found=False, note="Not looked up: no time was left.")
+            )
+            continue
+        try:
+            label = context.openfda.get_label([name, *medicine.other_names])
+        except ExternalError:
+            results.append(
+                LabelPurpose(medicine=name, found=False, note="The label service did not answer.")
+            )
+            continue
+        if label.found and label.purpose:
+            results.append(LabelPurpose(medicine=name, found=True, purpose=label.purpose))
+        else:
+            results.append(
+                LabelPurpose(medicine=name, found=False, note="No label purpose was found.")
+            )
+    return LabelPurposes(labels=results)
+
+
+READ_LABEL_PURPOSES = Tool(
+    name="read_label_purposes",
+    description=(
+        "What each confirmed medicine's official FDA drug label says it is generally used for "
+        "(its 'indications and usage' part only; never dosage or warnings). One call can look up "
+        "several medicines. Use it only when the patient asks what a medicine is for and their "
+        "papers do not say. It is general information about the medicine, never the patient's "
+        "own reason. Cite each label as [L#]."
+    ),
+    input_model=MedicinesInput,
+    handler=_read_label_purposes,
 )
 
 

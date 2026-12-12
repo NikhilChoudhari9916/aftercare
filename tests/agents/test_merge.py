@@ -177,3 +177,32 @@ def test_code_written_text_does_not_count_towards_the_word_limit():
 
     assert merged.outcome == "answered"
     assert merged.reply == medicine_list + "\n\n" + A.reply
+
+
+# --- a part about several medicines, and the label note (ADR-0070) ---
+
+
+def test_a_part_about_several_medicines_brings_its_own_word_limit():
+    long_part = replace(answered("word " * 120), max_words=141)
+
+    merged = merge_parts(
+        [long_part, answered("Short answer. [D1]")],
+        profile=PROFILE,
+        tier=Tier.GENERAL,
+        max_words=45,
+    )
+
+    assert merged.outcome == "answered"
+    assert "MERGED_TOO_LONG" not in merged.failed_checks
+
+
+def test_the_label_note_is_shown_once_and_last_and_never_counted():
+    from app.agents.replies import LABEL_NOTE
+
+    first = answered(f"In general, furosemide is used for swelling. [L1]\n\n{LABEL_NOTE}")
+    second = answered(f"In general, lisinopril is used for blood pressure. [L2]\n\n{LABEL_NOTE}")
+
+    merged = merge_parts([first, second], profile=PROFILE, tier=Tier.GENERAL, max_words=10)
+
+    assert merged.outcome == "answered"
+    assert merged.reply.count(LABEL_NOTE) == 1 and merged.reply.endswith(LABEL_NOTE)

@@ -36,7 +36,7 @@ from app.models import (
 from app.qa.factory import warm_patient_index
 from app.qa.index import index_patient
 from app.storage import save_pdf
-from app.summary.courses import CourseState, course_state
+from app.summary.courses import CourseState, course_days, course_state
 from app.tracing import get_trace
 from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
@@ -73,6 +73,9 @@ class ItemOut(BaseModel):
     confirmed: bool
     # For a medicine: its last day has passed, or its papers give a length but no last day.
     course: CourseState | None = None
+    # A course's length in days when it has no last day (ADR-0078), so the patient's first day
+    # at home can give the last day.
+    course_days: int | None = None
 
 
 class FlagOut(BaseModel):
@@ -123,6 +126,15 @@ def _missed_lines(db: Session, version: ProfileVersion) -> list[PossibleMissedLi
     )
 
 
+def _course_days(item: ProfileItem, data: dict[str, Any]) -> int | None:
+    if item.section != "medicines":
+        return None
+    try:
+        return course_days(ExtractedMedication.model_validate(data))
+    except ValidationError:
+        return None
+
+
 def _course(item: ProfileItem, data: dict[str, Any]) -> CourseState | None:
     if item.section != "medicines":
         return None
@@ -157,6 +169,7 @@ def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
                 quote_status=item.quote_status,
                 confirmed=item.confirmed,
                 course=_course(item, json.loads(item.data)),
+                course_days=_course_days(item, json.loads(item.data)),
             )
             for item in items
         ],

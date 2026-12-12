@@ -34,7 +34,9 @@ def test_every_tool_is_described_the_way_the_model_api_expects():
         "search_patient_document",
         "read_original_medicine_entries",
         "search_fda_label",
+        "read_label_purposes",
         "lookup_rxnorm",
+        "read_diet_guidance",
     ]
     for spec in specs:
         assert spec["description"]

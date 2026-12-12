@@ -4,7 +4,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from app.extraction.schema import ExtractedProfile, ExtractionResult, from_profile
-from app.llm import LLMResponse, Usage
+from app.llm import LLMResponse, LLMUnavailable, Usage
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -40,10 +40,19 @@ class FakeLLM:
         effort=None,
         on_usage=None,
         timeout_s=None,
+        thinking=True,
     ) -> T:
         self._report(on_usage)
         self.calls.append(
-            {"kind": "extract", "model": model, "system": system, "user": user, "schema": schema}
+            {
+                "kind": "extract",
+                "model": model,
+                "system": system,
+                "user": user,
+                "schema": schema,
+                "thinking": thinking,
+                "max_tokens": max_tokens,
+            }
         )
         if schema.__name__ == "GroundingVerdict":
             # This is an orchestration stub, not a semantic evaluator. Grounding tests queue
@@ -54,6 +63,12 @@ class FakeLLM:
                     raise result
                 return result
             request = json.loads(user)
+            passages = {
+                **request["paper_passages"],
+                **request.get("label_passages", {}),
+                **request.get("schedule_passages", {}),
+                **request.get("guidance_passages", {}),
+            }
             return schema.model_validate(
                 {
                     "claims": [
@@ -61,7 +76,7 @@ class FakeLLM:
                             "claim_id": claim["id"],
                             "supported": True,
                             "evidence": [
-                                {"source_id": cid, "quote": request["paper_passages"][cid]}
+                                {"source_id": cid, "quote": passages[cid]}
                                 for cid in claim["source_ids"]
                             ],
                         }
@@ -69,6 +84,16 @@ class FakeLLM:
                     ]
                 }
             )
+        if (
+            schema.__name__ == "Plan"
+            and self._extractions
+            and type(self._extractions[0]).__name__ != "Plan"
+        ):
+            # The orchestrator is on by default (ADR-0074), so the planner reads every question
+            # first. A test that scripts only the router's reply gets the planner's documented
+            # fallback, the router (ADR-0065); the queued reply (or error) is left for it.
+            # Planner tests queue a Plan.
+            raise LLMUnavailable("no plan scripted")
         item = self._extractions.pop(0)
         if isinstance(item, Exception):
             raise item

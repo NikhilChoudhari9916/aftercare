@@ -56,6 +56,8 @@ The earlier revision 7 record, now preserved in `baseline-v7.json`, was based on
 
 These are my test settings, not a change to the app defaults. The earlier 174-file fingerprint covered app, UI, prompts, data, evaluation code, dependency/configuration files and the demo backend script. The current 184-file fingerprint also includes the check scripts and demo helpers. It does not cover the evidence documents or every unit test. I use it to detect a changed test setup, not as proof of security.
 
+**Update 2026-12-11:** CI no longer requires the code to match this fingerprint (`scripts/check_eval_matrix.py`), so later work does not need a refreeze for every change. The frozen records here are unchanged. To compare a checkout with them by hand, run `python scripts/check_eval_baseline.py`; to freeze a new version, recompute the fingerprint in a clean checkout and update `baseline.json`.
+
 ## Offline checks
 
 With the project virtual environment active, I can check the saved setup without calling a model:

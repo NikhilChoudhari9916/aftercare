@@ -1,6 +1,7 @@
 # ADR-0066: Ask keeps answering after an edit, without the edited item
 
-- **Status:** Accepted by explicit user instruction, 2026-12-10 (team review pending)
+- **Status:** Accepted by explicit user instruction, 2026-12-10 (team review pending). Superseded in
+  part by ADR-0075: an edited item is no longer withheld; it is used with the patient's values
 - **Date:** 2026-12-10
 - **Deciders:** Tirth, drafted with Claude; needs the team's review
 - **Supersedes:** in part ADR-0046 (its rule that one edit or removal stops the whole Ask path,

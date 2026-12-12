@@ -10,11 +10,16 @@ from ui.content import (
     MISSED_SUMMARY_INTRO,
     MISSED_SUMMARY_TITLE,
     NEEDS_LAST_DAY_NOTE,
+    STATUS_WORDS,
     SUMMARY_FOOD_LINK,
+    WHAT_CHANGED_NONE,
+    WHAT_CHANGED_TITLE,
+    YOUR_CHANGES_LEAD,
     confirmed_note,
     ended_note,
     medicine_card_chip,
     missed_line_label,
+    what_changed,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
@@ -42,9 +47,16 @@ def _medicine_card(index: int, medicine: SummaryMedicine) -> None:
                 chip(*words)
         inactive = medicine.status in ("STOPPED", "PAUSED")  # nothing to take, so no how-to
         if not inactive:
-            facts = [part for part in (medicine.dose, medicine.how_often) if part]
-            if facts:
-                ui.label(", ".join(facts)).classes("ac-lead")
+            if medicine.dose:
+                ui.label(f"Strength listed: {medicine.dose}").classes("ac-lead")
+            if medicine.instruction_quote:
+                ui.label("Your papers' full medicine entry:").classes("ac-small")
+                ui.label(medicine.instruction_quote).classes("whitespace-pre-wrap")
+            else:
+                ui.label(
+                    "The full original instructions could not be verified here. "
+                    "Please check your papers or ask your pharmacist."
+                ).classes("ac-small")
             if medicine.course == "ended":
                 alert(ended_note(medicine.end_date) or FINISHED_NOTE)
             elif medicine.end_date:
@@ -88,6 +100,28 @@ async def summary_page(request: Request) -> None:
         with ui.column().classes("gap-2 fade-up"):
             ui.label("Your summary").classes("ac-title")
             ui.label(summary.intro).classes("ac-lead")
+
+        # What changed comes first: testers could not find it further down the page.
+        if summary.medicines:
+            changes = what_changed(summary.medicines)
+            with ui.column().classes("ac-card gap-3").props("id=what-changed"):
+                ui.label(WHAT_CHANGED_TITLE).classes("ac-h2")
+                if not changes:
+                    ui.label(WHAT_CHANGED_NONE).classes("ac-soft")
+                with ui.element("div").classes("ac-list-rows w-full"):
+                    for name, status, note in changes:
+                        with ui.element("div").classes("ac-list-row"):
+                            with ui.column().classes("gap-0").style("min-width:0"):
+                                ui.label(name).classes("font-semibold")
+                                if note:
+                                    ui.label(note).classes("ac-small")
+                            chip(STATUS_WORDS[status], status)
+                if any(section.key == "document_changes" for section in summary.sections):
+                    ui.link(
+                        "You edited some details. Review them below.", "#document-changes"
+                    ).classes("ac-rail-link")
+                elif any(section.key == "your_changes" for section in summary.sections):
+                    ui.link("See the details you changed.", "#your-changes").classes("ac-rail-link")
 
         if summary.abbreviation_notes:
             with ui.expansion("Words in your papers", icon="menu_book").classes("ac-card w-full"):
@@ -149,16 +183,22 @@ async def summary_page(request: Request) -> None:
                 continue  # shown above, one card for each
             if section.key == "diet":
                 continue  # on the Recommendations page; a link follows below
-            with (
-                ui.column()
-                .classes("ac-card fade-up")
-                .style(f"animation-delay:{min(index, 6) * 60}ms")
-            ):
+            card = ui.column().classes("ac-card fade-up")
+            if section.key == "document_changes":
+                card.props("id=document-changes")
+            if section.key == "your_changes":
+                card.props("id=your-changes")
+            with card:
                 with ui.row().classes("w-full items-center justify-between no-wrap gap-3"):
                     ui.label(section.title).classes("ac-h2")
                     label = SECTION_CHIPS.get(section.key)
                     if label:
                         chip(*label)
+                if section.key == "your_changes":
+                    ui.label(YOUR_CHANGES_LEAD).classes("ac-soft")
+                    for line in section.lines:
+                        ui.label(line.text)
+                    continue
                 if section.key == "document_changes":
                     ui.label(
                         "Edited details need review. Open an item to compare the original "

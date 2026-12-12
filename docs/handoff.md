@@ -1,6 +1,11 @@
 # Handoff: what is done, what remains, and what to check first
 
-**Orchestrator (2026-12-10, [ADR-0065](decisions/0065-orchestrator-for-multi-part-questions.md), Proposed):**
+**The agents are on (2026-12-12, [ADR-0074](decisions/0074-specialist-agents-and-orchestrator-on.md)):**
+`SPECIALIST_AGENTS` and `ORCHESTRATOR` now default to on (router v4). Every new feature is built
+around them. The paragraph below describes the earlier off-by-default state; P2-T4 and P1-U1 are
+open bugs to fix with the agents on.
+
+**Orchestrator (2026-12-10, [ADR-0065](decisions/0065-orchestrator-for-multi-part-questions.md)):**
 a planner splits a multi-part question into up to three parts, each answered through the same
 checks, and code merges them. It is built behind `ORCHESTRATOR=1` (with `SPECIALIST_AGENTS=1`), off
 by default. Six multi-part eval cases are in `tests/eval/multi_part_cases.json`; run them with

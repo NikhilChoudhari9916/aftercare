@@ -1,0 +1,24 @@
+[Unit]
+Description=AfterCare web UI (NiceGUI)
+After=network-online.target aftercare-backend.service
+Wants=network-online.target
+
+[Service]
+User=aftercare
+Group=aftercare
+WorkingDirectory=/srv/aftercare/app
+EnvironmentFile=/etc/aftercare/aftercare.env
+# Libraries that cache files (Hugging Face, PyTorch) write here, not to a read-only home.
+Environment=XDG_CACHE_HOME=/srv/aftercare/cache
+# UI_HOST defaults to 127.0.0.1, and the port comes from UI_URL (8080 when it has none).
+ExecStart=/srv/aftercare/venv/bin/python -m ui.main
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/aftercare/data /srv/aftercare/cache
+
+[Install]
+WantedBy=multi-user.target

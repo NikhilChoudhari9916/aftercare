@@ -18,6 +18,7 @@ from ui.content import (
     DATE_PICKER_LABEL,
     EDIT_FIELDS,
     FIELD_PLACEHOLDERS,
+    FIRST_DAY_LABEL,
     FIX_PROBLEM,
     FLAGGED_CHIP,
     GROUP_ICONS,
@@ -30,7 +31,11 @@ from ui.content import (
     MISSED_INTRO,
     MISSED_TICK,
     MISSED_TITLE,
+    NEEDS_FIRST_DAY_CONFIRM,
     NEEDS_LAST_DAY_CONFIRM,
+    QUICK_ALL_BUTTON,
+    QUICK_REVIEW_LEAD,
+    QUICK_TITLE,
     REMOVE_INFO_LABEL,
     REMOVE_NOTE,
     REVIEW_LEAD,
@@ -43,7 +48,9 @@ from ui.content import (
     apply_edits,
     build_steps,
     change_line,
+    course_last_day,
     field_problem,
+    first_day_question,
     group_ok_label,
     hours_text,
     injection_notice,
@@ -51,12 +58,16 @@ from ui.content import (
     item_headline,
     item_lines,
     keep_label,
+    last_day_sentence,
     medicine_facts,
     medicine_name_line,
     medicine_page_line,
     missed_line_label,
+    needs_a_look,
     needs_close_look,
     optional_hint,
+    quick_kept_note,
+    quick_setup_lead,
     quote_note,
     review_counts,
     step_heading,
@@ -65,7 +76,7 @@ from ui.layout import show_server_down, signed_in_owner
 
 
 @ui.page("/confirm")
-async def confirm_page(request: Request) -> None:
+async def confirm_page(request: Request, all: int = 0) -> None:  # noqa: A002  (query name)
     found = await signed_in_owner(request)
     if found is None:
         return
@@ -86,7 +97,8 @@ async def confirm_page(request: Request) -> None:
     if draft.status == "CONFIRMED":
         show_confirmed(me, draft)
         return
-    show_review(me, draft, patient.id, token)
+    # Quick setup (ADR-0077) unless the patient asked to review everything one by one.
+    show_review(me, draft, patient.id, token, quick=not all)
 
 
 def show_confirmed(me: Me, draft: Draft) -> None:
@@ -105,16 +117,28 @@ def show_confirmed(me: Me, draft: Draft) -> None:
         tip(CONFIRMED_NEXT)
         if not draft.review_notices:
             button("Set up your reminders", href="/schedule#plan")
-        button("See your summary", kind="soft", href="/summary", icon="article")
+        button("Go to Ask", kind="soft", href="/", icon="forum")
         button("Upload different papers", kind="ghost", href="/upload")
         button("Home", kind="ghost", href="/")
 
 
-def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> None:
-    """The confirmation screen, one step at a time (ADR-0052)."""
-    steps = build_steps(draft.items)
+def show_review(
+    me: Me, draft: Draft, patient_id: str, token: str | None, quick: bool = False
+) -> None:
+    """The confirmation screen, one step at a time (ADR-0052). With `quick` (ADR-0077), only
+    the items that need a look get a step; the rest, which match the papers word for word and
+    have nothing missing, are kept by the final Confirm, which says so."""
+    look_ids = {item.id for item in draft.items if needs_a_look(item)}
+    auto_ids = {item.id for item in draft.items} - look_ids if quick else set()
+    steps = [
+        step
+        for step in build_steps(draft.items)
+        if not quick or any(item_id in look_ids for item_id in step.item_ids)
+    ]
     by_id = {item.id: item for item in draft.items}
-    decisions: dict[str, str | None] = {item.id: None for item in draft.items}
+    decisions: dict[str, str | None] = {
+        item.id: KEEP if item.id in auto_ids else None for item in draft.items
+    }
     editors: dict[str, dict[str, Any]] = {}
     choices: dict[str, Decision] = {}
     panels: dict[str, ui.element] = {}
@@ -159,7 +183,8 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
         results = [
             item_is_valid(editors[item_id], panels.get(item_id))
             for item_id in item_ids
-            if decisions[item_id] != REMOVE
+            # An item kept by quick setup has no boxes: it is kept exactly as read.
+            if decisions[item_id] != REMOVE and item_id in editors
         ]
         if not all(results):
             ui.notify(FIX_PROBLEM, type="warning", position="top")
@@ -209,7 +234,7 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
                 payload.append({"id": item.id, "action": "remove"})
                 continue
             entry: dict[str, Any] = {"id": item.id, "action": "confirm"}
-            edits = {key: widget.value for key, widget in editors[item.id].items()}
+            edits = {key: widget.value for key, widget in editors.get(item.id, {}).items()}
             changed = apply_edits(item.data, edits)
             if changed is not None:
                 entry["data"] = changed
@@ -265,11 +290,15 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
     with app_shell(me, active="/confirm"):
         with ui.column().classes("w-full gap-2") as intro:
             with ui.column().classes("gap-2 fade-up"):
-                ui.label("Check what we found").classes("ac-title")
-                ui.label(
-                    "AfterCare read your papers. We show you one thing at a time, next to the "
-                    "exact words from your papers. Nothing is used until you confirm it."
-                ).classes("ac-lead")
+                ui.label(QUICK_TITLE).classes("ac-title")
+                if quick:
+                    ui.label(quick_setup_lead(len(draft.items), len(look_ids))).classes("ac-lead")
+                    button(QUICK_ALL_BUTTON, kind="ghost", href="/confirm?all=1", fit=True)
+                else:
+                    ui.label(
+                        "AfterCare read your papers. We show you one thing at a time, next to "
+                        "the exact words from your papers. Nothing is used until you confirm it."
+                    ).classes("ac-lead")
             close_look = needs_close_look([item.quote_status for item in draft.items])
             if close_look:
                 alert(close_look)
@@ -284,11 +313,11 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
             card_guide()
 
         with ui.row().classes("w-full items-center justify-between no-wrap"):
-            heading = ui.label().classes("font-bold").props('role="status"')
+            heading = ui.label().classes("ac-kicker").props('role="status"')
             back = ui.button("Back", icon="arrow_back", on_click=go_back)
-            back.props("flat no-caps color=white")
-        progress = ui.linear_progress(value=0, show_value=False, size="8px").props(
-            'rounded color="teal-3" track-color="white"'
+            back.props("flat no-caps").classes("ac-quiet")
+        progress = ui.linear_progress(value=0, show_value=False, size="6px").props(
+            'rounded color="primary" track-color="grey-4"'
         )
 
         for step in steps:
@@ -310,7 +339,9 @@ def show_review(me: Me, draft: Draft, patient_id: str, token: str | None) -> Non
         with ui.column().classes("w-full gap-3") as review:
             with ui.column().classes("ac-card"):
                 ui.label(REVIEW_TITLE).classes("ac-title")
-                ui.label(REVIEW_LEAD).classes("ac-lead")
+                ui.label(QUICK_REVIEW_LEAD if quick else REVIEW_LEAD).classes("ac-lead")
+                if auto_ids:
+                    ui.label(quick_kept_note(len(auto_ids))).classes("ac-soft")
                 review_body = ui.column().classes("w-full gap-2")
                 if draft.possible_missed_lines:
                     with ui.column().classes("ac-quote gap-1"):
@@ -373,9 +404,12 @@ def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
             ui.label(line)
     course_note = None
     if item.course:
-        course_note = alert(
-            COURSE_ENDED_CONFIRM if item.course == "ended" else NEEDS_LAST_DAY_CONFIRM
-        )
+        if item.course == "ended":
+            course_note = alert(COURSE_ENDED_CONFIRM)
+        elif item.course_days:
+            course_note = alert(NEEDS_FIRST_DAY_CONFIRM)
+        else:
+            course_note = alert(NEEDS_LAST_DAY_CONFIRM)
     page = data.get("source_page", "?")
     page_line = medicine_page_line(page) if is_medicine else f"From your papers, page {page}"
     ui.label(page_line).classes("ac-small")
@@ -501,7 +535,7 @@ def date_picker(field: ui.input) -> None:
     with field:
         with ui.menu().props("no-parent-event") as menu:
             ui.date(on_change=menu.close).bind_value(field).props(
-                'mask="YYYY-MM-DD" minimal no-unset color="teal-9"'
+                'mask="YYYY-MM-DD" minimal no-unset color="primary"'
             ).classes("ac-date")
         with field.add_slot("append"):
             ui.button(icon="event", on_click=menu.open).props(
@@ -545,6 +579,8 @@ def item_card(item: DraftItem, choices: dict, editors: dict, decide, panels: dic
             with ui.row().classes("w-full items-center justify-between no-wrap"):
                 ui.label(MEDICINE_QUESTION).classes("font-bold")
                 remove_info_button()
+        if is_medicine and item.course == "needs_last_day" and item.course_days:
+            _first_day_box(item, editors)
         choices[item.id] = Decision(
             lambda value, i=item.id, c=card: decide(i, c, value),
             keep_label=keep_label(item.section),
@@ -559,6 +595,28 @@ def item_card(item: DraftItem, choices: dict, editors: dict, decide, panels: dic
             course_note=course_note,
             panels=panels,
         )
+
+
+def _first_day_box(item: DraftItem, editors: dict) -> None:
+    """Ask for the first day at home; code works out the last day and fills it in (ADR-0078)."""
+    with ui.column().classes("ac-quote gap-2 w-full"):
+        ui.label(first_day_question(item.course_days))
+        first = ui.input(FIRST_DAY_LABEL).props(
+            'outlined stack-label hide-bottom-space placeholder="YYYY-MM-DD"'
+        )
+        date_picker(first)
+        result = ui.label("").classes("font-bold")
+
+        def changed() -> None:
+            last = course_last_day(first.value, item.course_days)
+            end_date = editors.get(item.id, {}).get("end_date")
+            if last is None or end_date is None:
+                result.set_text("")
+                return
+            end_date.set_value(last.isoformat())  # the last-day box below, which is saved
+            result.set_text(last_day_sentence(last))
+
+        first.on_value_change(changed)
 
 
 def group_card(

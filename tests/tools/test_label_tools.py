@@ -93,3 +93,88 @@ def test_rxnorm_only_takes_a_short_name(confirmed_patient, context_for, outside)
 
     assert not run("lookup_rxnorm", context, {"name": "x" * 81})["ok"]
     assert outside.requests == []
+
+
+# --- read_label_purposes (ADR-0070): several medicines' general uses in one call ---
+
+
+def test_each_confirmed_medicine_gets_only_its_labels_purpose(
+    confirmed_patient, context_for, outside
+):
+    result = run(
+        "read_label_purposes",
+        context_for(confirmed_patient),
+        {"medicines": ["furosemide", "Zestril"]},
+    )
+
+    assert result["ok"]
+    labels = result["data"]["labels"]
+    assert [(item["medicine"], item["found"]) for item in labels] == [
+        ("furosemide", True),
+        ("lisinopril", True),  # the brand name led to the profile's own name
+    ]
+    assert all(item["purpose"] == "Treats swelling." for item in labels)
+    assert "potassium" not in str(result)  # warnings are not part of a purpose answer
+    assert "400 mg" not in str(result)  # dosage is never passed on
+
+
+def test_a_name_that_is_not_the_patients_is_not_looked_up_or_repeated(
+    confirmed_patient, context_for, outside
+):
+    result = run(
+        "read_label_purposes",
+        context_for(confirmed_patient),
+        {"medicines": ["ibuprofen for my headache"]},
+    )
+
+    assert result["ok"]
+    (item,) = result["data"]["labels"]
+    assert item["found"] is False and item["medicine"] == ""
+    assert "headache" not in str(result)  # the model's words are never sent back
+    assert outside.requests == []
+
+
+def test_the_same_medicine_asked_twice_is_looked_up_once(confirmed_patient, context_for, outside):
+    result = run(
+        "read_label_purposes",
+        context_for(confirmed_patient),
+        {"medicines": ["furosemide", "LASIX"]},
+    )
+
+    assert len(result["data"]["labels"]) == 1
+
+
+def test_label_lookups_stop_when_their_time_is_up(confirmed_patient, context_for, outside):
+    context = context_for(confirmed_patient, label_lookup_seconds=0.0)
+
+    result = run("read_label_purposes", context, {"medicines": ["furosemide"]})
+
+    (item,) = result["data"]["labels"]
+    assert item["found"] is False and "no time" in item["note"]
+    assert outside.requests == []
+
+
+def test_a_label_service_that_is_down_is_reported_per_medicine(
+    confirmed_patient, context_for, outside
+):
+    outside.down = True
+
+    result = run(
+        "read_label_purposes", context_for(confirmed_patient), {"medicines": ["furosemide"]}
+    )
+
+    assert result["ok"]
+    assert result["data"]["labels"][0]["found"] is False
+
+
+def test_the_label_purposes_tool_needs_the_label_service(confirmed_patient, context_for):
+    context = context_for(confirmed_patient, openfda=None)
+
+    assert not run("read_label_purposes", context, {"medicines": ["furosemide"]})["ok"]
+
+
+def test_the_label_purposes_tool_takes_a_short_list_only(confirmed_patient, context_for):
+    context = context_for(confirmed_patient)
+
+    assert not run("read_label_purposes", context, {"medicines": []})["ok"]
+    assert not run("read_label_purposes", context, {"medicines": ["x"] * 13})["ok"]

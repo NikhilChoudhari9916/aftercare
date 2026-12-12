@@ -1,6 +1,6 @@
 # ADR-0039: A dark "midnight glass" theme, replacing the cream palette
 
-- **Status:** Accepted
+- **Status:** Superseded in part by ADR-0068 (the look is replaced; the accessibility, no-outside-requests and no-new-libraries rules still hold)
 - **Date:** 2026-11-11
 - **Deciders:** team
 - **Supersedes:** the look in ADR-0038 (its rules on accessibility, no outside requests, and no new libraries still hold)

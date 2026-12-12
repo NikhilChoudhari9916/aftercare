@@ -81,24 +81,32 @@ class Settings(BaseModel):
     # Uploads allowed to wait behind the workers. A full line gets a polite "try again soon".
     job_queue_limit: int = 20
     max_extraction_attempts: int = 2
-    answer_prompt_version: str = "v11"  # prompts/answer_agent_system_prompt_{version}.txt
+    # prompts/answer_agent_system_prompt_{version}.txt. v13 is v11 plus a drug label's general
+    # use, in plain words, for a question read as "what is it for" (ADR-0070).
+    answer_prompt_version: str = "v13"
     max_tool_calls: int = 6
     agent_timeout_seconds: float = 30.0
     # Every model call in one question must end by then: the safety check's 10 seconds plus
     # the agent's 30. A call that would run past it is cut short, and no new one starts.
     question_deadline_seconds: float = 40.0
-    router_prompt_version: str = "v1"  # prompts/router_system_prompt_{version}.txt
-    # The summary and schedule agents (ADR-0063). Off until their prompts have had the real-model
-    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v2 (v2 adds the SUMMARY
-    # route). Off, a schedule question gets the fixed Schedule-page reply, as before.
-    specialist_agents: bool = False
+    # prompts/router_system_prompt_{version}.txt. v4 is v2's SUMMARY and SCHEDULE routes plus
+    # the reading of what a message asks (ADR-0070); v3 (one medication agent) is kept.
+    router_prompt_version: str = "v4"
+    # The summary and schedule agents (ADR-0063), on by default since ADR-0074 (user-directed
+    # 2026-12-12): the specialist agents and the orchestrator are what the project is.
+    specialist_agents: bool = True
     summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
-    schedule_prompt_version: str = "v1"  # prompts/schedule_agent_system_prompt_{version}.txt
-    # The orchestrator (ADR-0065, Proposed): a planner splits a question into 1-3 parts, each
-    # answered by the code paths or a specialist, then code merges them. Off until its live eval;
-    # it needs SPECIALIST_AGENTS=1 too, and without it nothing changes.
-    orchestrator: bool = False
-    planner_prompt_version: str = "v1"  # prompts/planner_system_prompt_{version}.txt
+    # prompts/schedule_agent_system_prompt_{version}.txt; v2 may answer from the patient's own
+    # schedule, cited as [S1] (ADR-0076).
+    schedule_prompt_version: str = "v3"  # v3: no uncited heading line; a day's list may be longer
+    # A day's medicines, one line per time of day (live check, 2026-12-12: about 45 words).
+    schedule_answer_words: int = 90
+    # The orchestrator (ADR-0065), on by default since ADR-0074: a planner splits a question into
+    # 1-3 parts, each answered by the code paths or a specialist, then code merges them. It needs
+    # SPECIALIST_AGENTS too.
+    orchestrator: bool = True
+    # prompts/planner_system_prompt_{version}.txt; v2 adds the same reading to each part.
+    planner_prompt_version: str = "v2"
     planner_max_tokens: int = 600
     max_plan_parts: int = 3
     # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049),
@@ -126,6 +134,27 @@ class Settings(BaseModel):
     # Let Ask look a confirmed medicine up on the FDA drug label when the papers do not say what
     # it is for (ADR-0048). Only the medicine's name leaves this machine. Off in tests.
     fda_label_lookup: bool = True
+    # "What is each of my medicines for?" (ADR-0069): the papers' own reason when they give one,
+    # else the drug label's purpose in plain words, written by the fast model and checked by code
+    # against the label's exact words; a sentence that fails shows the label's own words instead.
+    # Needs FDA_LABEL_LOOKUP. Off, the question keeps the medicine-list path (ADR-0061).
+    label_purposes: bool = True
+    label_explainer_prompt_version: str = "v1"  # prompts/label_purpose_explainer_system_prompt_
+    label_explainer_max_tokens: int = 1200
+    # One label lookup per medicine runs outside the agent's tool limit, so the step stops
+    # starting new lookups after this long; the rest are sent to the pharmacist.
+    label_lookup_seconds: float = 20.0
+    # The diet agent (ADR-0073, on since the owner's decision of 2026-12-12): a specialist agent
+    # under the orchestrator for "what should I eat?". It reads the papers, a sourced guidance
+    # list with this patient's cautions, and drug-label warnings, and writes the answer; code
+    # checks it. On, the router and planner prompts below replace the default ones (they add the
+    # DIET route). A clinician has not yet reviewed data/diet_guidance.yaml.
+    diet_agent: bool = True
+    diet_agent_prompt_version: str = "v2"  # prompts/diet_agent_system_prompt_{version}.txt
+    diet_router_prompt_version: str = "v5"  # router v4 plus the DIET route
+    diet_planner_prompt_version: str = "v3"  # planner v2 plus the DIET route
+    # A list of foods, one cited line each; a live check gave about 140 words (2026-12-12).
+    diet_answer_words: int = 180
     external_timeout_seconds: float = 5.0
     # One drug-label lookup may try several names and fields; all of it stops by then.
     external_total_seconds: float = 10.0
@@ -144,6 +173,11 @@ class Settings(BaseModel):
     # 40 words at about a 6th-grade level; the limits leave room for how rough `textstat` is on
     # very short text (the prompt's own example answer scores 7.8).
     max_answer_words: int = 45
+    # A question about several or all medicines gets one short sentence for each (ADR-0070).
+    words_per_listed_medicine: int = 16
+    # The paper-support check's reply limit: at least this, or this much per claim (ADR-0070).
+    support_check_max_tokens: int = 1000
+    support_check_tokens_per_claim: int = 450
     max_reading_grade: float = 9.0
 
     log_patient_text: bool = False

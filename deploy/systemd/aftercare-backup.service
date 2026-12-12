@@ -1,0 +1,14 @@
+[Unit]
+Description=AfterCare nightly data backup
+
+[Service]
+Type=oneshot
+User=aftercare
+Group=aftercare
+ExecStart=/usr/local/bin/aftercare-backup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# SQLite needs to write its small -shm/-wal helper files even to read a live database.
+ReadWritePaths=/srv/aftercare/backups /srv/aftercare/data

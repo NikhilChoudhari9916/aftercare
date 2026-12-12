@@ -28,6 +28,7 @@ class ToolContext:
     rxnorm: RxNormClient | None = None
     openfda: OpenFdaClient | None = None
     search: Any = None  # a DocumentSearch (see profile_tools.py), added with the retriever
+    label_lookup_seconds: float = 20.0  # read_label_purposes stops looking labels up after this
 
 
 @dataclass(frozen=True)

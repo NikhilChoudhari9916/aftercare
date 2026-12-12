@@ -15,11 +15,13 @@ from ui.content import (
     CLEAR_FORM,
     CONFIRM_SAVE,
     DOSE_HINT,
+    LOCALIZE_TIMES_JS,
     REPORT_KIND_PROMPT,
     REPORT_KINDS,
     REVIEW_REPORT,
     WHEN_HINT,
     WHEN_LABEL,
+    local_time_html,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
 
@@ -55,6 +57,8 @@ async def visit_prep_page(request: Request) -> None:
         "form_revision": 0,
     }
     with app_shell(me, active="/visit-prep"):
+        # Report times arrive in UTC; the browser shows them in the person's own time zone.
+        ui.timer(0.2, lambda: ui.run_javascript(LOCALIZE_TIMES_JS), once=True)
         ui.label("Prepare for your visit").classes("ac-title")
         ui.label(
             "Bring your papers and these notes to your care team. "
@@ -207,12 +211,12 @@ async def visit_prep_page(request: Request) -> None:
                         preview.entry["text"]
                         or f"{preview.medicine_name}: {preview.entry['dose_status'].lower()}"
                     )
-                    ui.label(
+                    ui.html(
                         "Reported time: "
-                        + datetime.fromisoformat(preview.entry["occurred_at"]).strftime(
-                            "%b %d, %Y at %I:%M:%S %p UTC"
-                        )
+                        + local_time_html(preview.entry["occurred_at"], seconds=True),
+                        sanitize=False,
                     )
+                    ui.run_javascript(LOCALIZE_TIMES_JS)
                     confirm = ui.checkbox(
                         "I reviewed the entry and safety message. Save this as my report."
                     )
@@ -296,11 +300,9 @@ async def visit_prep_page(request: Request) -> None:
                             entry.text
                             or f"{entry.medicine_name}: reported {entry.dose_status.lower()}"
                         )
-                        ui.label(
-                            datetime.fromisoformat(entry.occurred_at).strftime(
-                                "%b %d, %Y at %I:%M %p UTC"
-                            )
-                        ).classes("ac-small")
+                        ui.html(local_time_html(entry.occurred_at), sanitize=False).classes(
+                            "ac-small"
+                        )
                         if entry.safety_tier == 1:
                             alert(
                                 "This report triggered emergency guidance when reviewed. "

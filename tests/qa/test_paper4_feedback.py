@@ -86,7 +86,7 @@ def test_unknown_patient_cannot_borrow_paper4_terms(db, paper4_words):
     assert paper_abbreviations(db, "somebody-else") == []
 
 
-def test_an_edit_no_longer_blocks_ask_but_still_blocks_the_calendar(client, db, paper4_words, llm):
+def test_an_edit_blocks_neither_ask_nor_the_calendar(client, db, paper4_words, llm):
     version = db.exec(select(ProfileVersion).where(ProfileVersion.patient_id == paper4_words)).one()
     db.add(
         ProfileChange(
@@ -104,12 +104,12 @@ def test_an_edit_no_longer_blocks_ask_but_still_blocks_the_calendar(client, db, 
     definition = ask(client, paper4_words, "What does SOB mean?").json()
     assert "shortness of breath" in definition["answer"]
     listed = ask(client, paper4_words, "What are my meds?").json()
-    assert listed["outcome"] != "conflict"  # ADR-0066: Ask goes on with a fixed note
-    assert listed["answer"].endswith(EDITED_ITEMS_NOTE)
-    assert "2026-12-09" not in listed["answer"]  # the user's edit is never an answer fact
+    assert listed["outcome"] != "conflict"  # ADR-0066: Ask goes on
+    # What the patient entered is taken as the truth (ADR-0075): no "not used" note any more.
+    assert EDITED_ITEMS_NOTE not in listed["answer"]
     assert "Hospital course" not in listed["answer"]
     assert "Billing / coding" not in listed["answer"]
-    assert client.get(f"/patients/{paper4_words}/schedule.ics").status_code == 409
+    assert client.get(f"/patients/{paper4_words}/schedule.ics").status_code == 200
 
 
 def test_current_emergency_always_wins_over_abbreviation_request(client, paper4_words):

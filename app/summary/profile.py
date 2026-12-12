@@ -18,6 +18,7 @@ from app.extraction.schema import (
 )
 from app.models import (
     PossibleMissedLine,
+    ProfileChange,
     ProfileItem,
     ProfileStatus,
     ProfileVersion,
@@ -43,12 +44,15 @@ class ConfirmedProfile(BaseModel):
     alerts: list[ExtractedAlert] = []
     # Lines with a dose that were not extracted; shown on the Summary too (ADR-0051).
     possible_missed_lines: list[MissedLine] = []
+    # Only for a legacy profile whose edit history is missing: then every clinical item is
+    # withheld and Ask shows these instead of answering (ADR-0066).
+    review_notices: list[str] = []
+    review_blocks_answers: bool = False
+    # What the patient changed, in plain words. Never blocks anything: the edited items above
+    # carry the patient's own values, which are taken as the truth (ADR-0075).
+    edit_notes: list[str] = []
     # The database IDs of the medicines and follow-ups above, in the same order. The patient's
     # plan (reminder times, visit choices) is attached to these (ADR-0042).
-    review_notices: list[str] = []
-    # True only when edits exist but their history cannot be recovered (legacy profiles): then
-    # every clinical item is withheld and Ask shows the notices instead of answering (ADR-0066).
-    review_blocks_answers: bool = False
     medicine_ids: list[str] = []
     follow_up_ids: list[str] = []
 
@@ -84,10 +88,23 @@ def load_confirmed_profile(db: Session, patient_id: str) -> ConfirmedProfile | N
     ).all()
 
     notices, changed_ids = change_notices(db, version)
-    if notices:
-        # A disputed edit must not silently become an instruction in a schedule or summary.
-        # Missing historical edits cannot be reconstructed, so withhold all legacy items.
-        items = [item for item in items if item.id not in changed_ids] if changed_ids else []
+    # What the patient entered is taken as the truth (ADR-0075): an edited item keeps its new
+    # values and stays in. Only missing edit history (a legacy profile) withholds everything.
+    legacy = bool(notices) and not changed_ids
+    if legacy:
+        items = []
+    else:
+        # Something the patient removed never comes back, even if a row for it survived.
+        removed = set(
+            db.exec(
+                select(ProfileChange.item_id).where(
+                    ProfileChange.patient_id == patient_id,
+                    ProfileChange.profile_version_id == version.id,
+                    ProfileChange.after_data == None,  # noqa: E711  (SQL comparison)
+                )
+            ).all()
+        )
+        items = [item for item in items if item.id not in removed]
 
     state = db.get(RetrievalState, version.id)
     original_text_allowed = (
@@ -95,19 +112,26 @@ def load_confirmed_profile(db: Session, patient_id: str) -> ConfirmedProfile | N
     )
 
     def section(name: str) -> list[dict]:
-        data = [json.loads(item.data) for item in items if item.section == name]
-        if not original_text_allowed:
-            # Confirmation can correct a field without changing its old source quote. Keep
-            # that quote in storage for review, but never give it to tools or validators.
-            data = [{**entry, "source_quote": ""} for entry in data]
+        data = []
+        for item in items:
+            if item.section != name:
+                continue
+            entry = json.loads(item.data)
+            if not original_text_allowed and (item.id in changed_ids or not changed_ids):
+                # Confirmation can correct a field without changing its old source quote. Keep
+                # that quote in storage for review, but never give it to tools or validators.
+                # An item the patient did not touch keeps its quote.
+                entry = {**entry, "source_quote": ""}
+            data.append(entry)
         return data
 
     def ids(name: str) -> list[str]:
         return [item.id for item in items if item.section == name]
 
     return ConfirmedProfile(
-        review_notices=notices,
-        review_blocks_answers=bool(notices) and not changed_ids,
+        review_notices=notices if legacy else [],
+        review_blocks_answers=legacy,
+        edit_notes=notices if changed_ids else [],
         version_id=version.id,
         version=version.version,
         confirmed_at=version.confirmed_at,

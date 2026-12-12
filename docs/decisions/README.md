@@ -33,7 +33,7 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0017](0017-public-repository.md) | Public GitHub repository from the start | Accepted |
 | [0018](0018-model-choice.md) | Sonnet 5.5 for main work, Haiku 5.5 for fast checks, Opus when needed | Accepted |
 | [0019](0019-python-312.md) | Python 3.12 for everyone and CI | Accepted |
-| [0020](0020-s3-for-deployed-demo.md) | S3 storage only for the final demo; local for all development | Accepted (deferred to demo phase) |
+| [0020](0020-s3-for-deployed-demo.md) | S3 storage only for the final demo; local for all development | Superseded in part by ADR-0067 (no S3; local storage still holds) |
 | [0021](0021-google-sign-in-shared-login.md) | Google sign-in for identity only; patients and aides are the same kind of user | Sign-in stands; shared login superseded by ADR-0032 |
 | [0022](0022-ics-first-calendar-later.md) | Downloadable `.ics` first; Google Calendar sync later | Accepted |
 | [0023](0023-medlineplus-for-terms.md) | MedlinePlus as the cited source for plain-language terms | Partly superseded by 0045 |
@@ -52,7 +52,7 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0036](0036-assignment-slice.md) | A thin end-to-end slice for the assignment, with deliberate deferrals | Accepted |
 | [0037](0037-dev-only-test-login.md) | A development-only test login until a Google test client exists | Accepted |
 | [0038](0038-warm-friendly-design-system.md) | A warm, friendly design system on NiceGUI, with no new libraries | Partly superseded by 0039 |
-| [0039](0039-midnight-glass-theme.md) | A dark "midnight glass" theme, replacing the cream palette | Accepted |
+| [0039](0039-midnight-glass-theme.md) | A dark "midnight glass" theme, replacing the cream palette | Superseded in part by 0068 (the look; its accessibility rules still hold) |
 | [0040](0040-summary-schedule-calendar-from-code.md) | The summary, schedule and calendar are built by plain code from the confirmed profile | Accepted |
 | [0041](0041-safety-gate-design.md) | How the safety gate is built | Accepted |
 | [0042](0042-patient-plan-for-times-and-visits.md) | The patient's own plan for reminder times and visits, kept apart from the papers | Accepted |
@@ -76,7 +76,19 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0060](0060-aide-invites-and-emergency-alerts.md) | Aide invites by email, and emergency alerts to an aide the patient chooses | Accepted (review pending; invites built, alerts not yet) |
 | [0061](0061-the-model-words-list-answers-and-code-checks-them.md) | The model words the medicine-list answers too, code checks the list is complete, and every code-written Tier 2 reply leads with the care team's name and number | Accepted (review pending, live evaluation not yet run) |
 | [0062](0062-patient-data-deletion-and-expiry.md) | A patient's data is deleted on request and 30 days after discharge, and finished aide invitations are purged | Accepted (review pending) |
-| [0063](0063-summary-and-schedule-agents.md) | Summary and schedule agents, each with its own prompt and tools, behind a switch that stays off until their live evaluation | Proposed (built behind a switch, off; live evaluation run once 2026-12-10, team review pending) |
+| [0063](0063-summary-and-schedule-agents.md) | Summary and schedule agents, each with its own prompt and tools, behind a switch that stays off until their live evaluation | Accepted: on by default since ADR-0074 |
 | [0064](0064-request-ids-step-traces-and-an-ask-limit.md) | Request IDs, step traces with no patient text, and a limit on simultaneous questions | Proposed (traces being built; the Ask limit needs the team's OK) |
-| [0065](0065-orchestrator-for-multi-part-questions.md) | An orchestrator splits a multi-part question into up to three parts, runs each through the same checks, and code merges them, behind a switch until its live evaluation | Proposed (built behind a switch, off; live evaluation run once 2026-12-10, team review pending) |
+| [0065](0065-orchestrator-for-multi-part-questions.md) | An orchestrator splits a multi-part question into up to three parts, runs each through the same checks, and code merges them, behind a switch until its live evaluation | Accepted: on by default since ADR-0074 |
 | [0066](0066-ask-keeps-answering-after-an-edit.md) | Ask keeps answering after an edit: the edited item is left out of the profile and search, and a fixed note follows the answer | Accepted (user instruction 2026-12-10; team review pending) |
+| [0067](0067-host-the-demo-on-one-oracle-always-free-server.md) | Host the demo on one Oracle Cloud Always Free server behind Caddy, with local storage on its disk (replaces ADR-0020's S3 plan) | Accepted (user-directed 2026-12-11; team review pending) |
+| [0068](0068-ask-first-home-and-paper-theme.md) | Ask is the home screen, with a Today rail, the cited lines beside each answer, and a light "paper" look from the approved mockup | Accepted (user-directed 2026-12-11; team review pending) |
+| [0069](0069-label-purposes-in-plain-words.md) | "What is each of my medicines for?" gets each label's purpose in plain words, every phrase checked by code (label's own words if a check fails), and a turn over the tool limit runs the calls that fit | Accepted (user instruction 2026-12-11; team review pending, full live evaluation not yet run) |
+| [0070](0070-semantic-reading-and-agent-written-purposes.md) | A model reads what each question asks (no phrase lists); the agent writes list and purpose answers, may cite a drug label's general use under code checks, and the code-written replies become its fallback | Accepted (user instruction 2026-12-11; team review pending, live Haiku checks only) |
+| [0071](0071-label-purpose-evidence.md) | Label purposes use original wording; stop and pause statements need matching original-paper citations and evidence | Implemented locally by request; review and merge pending |
+| [0072](0072-complete-original-instructions.md) | Complete medicine and visit instructions, a focused original-visit fallback, and separate weighing instructions | Implemented locally by request; review and merge pending |
+| [0073](0073-diet-agent-general-guidance.md) | A diet agent under the orchestrator answers "what should I eat?" from the papers, sourced general guidance and the patient's cautions, in Ask and in Recommendations' "Dietary choices"; code only checks its answer and falls back to a code-written list | Accepted (owner's instruction 2026-12-12: on by default; clinician review pending) |
+| [0074](0074-specialist-agents-and-orchestrator-on.md) | The specialist agents and the orchestrator are on by default; new work is built around them | Accepted (user-directed 2026-12-12; team review pending) |
+| [0075](0075-what-the-patient-enters-is-the-truth.md) | What the patient enters is taken as the truth: an edited item is used everywhere, labelled, and blocks nothing; only a removed item, or a paper value the patient replaced, stays out of answers | Accepted (owner's instruction 2026-12-12; team review pending) |
+| [0076](0076-the-patients-schedule-is-a-source.md) | The patient's own schedule (code-built from the papers and their reminder times) is a source answers may cite, tagged "From your schedule" | Accepted (owner's instruction 2026-12-12; team review pending) |
+| [0077](0077-quick-setup-and-summary-in-ask.md) | Quick setup: only items that need a look get a step, one Confirm keeps the rest; the Summary is folded into the Ask home | Accepted (owner's instruction 2026-12-12; team review pending) |
+| [0078](0078-first-day-gives-the-last-day.md) | A course's first day at home gives its last day: code reads the length from the papers and does first day + length − 1; the patient picks the first day | Accepted (owner's instruction 2026-12-12; team review pending) |

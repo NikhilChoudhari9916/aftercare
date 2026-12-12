@@ -1,7 +1,8 @@
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from html import escape
 from typing import Literal
 
@@ -80,7 +81,7 @@ SECTION_TITLES = {
     "warning_signs": "Warning signs",
     "follow_ups": "Follow-up visits",
     "care_team": "Who to call",
-    "diet_limits": "Food and drink limits",
+    "diet_limits": "Food, drink and other care instructions",
     "allergies": "Allergies",
     "pending_results": "Tests still waiting for results",
     "alerts": "Special notes",
@@ -153,16 +154,31 @@ def optional_hint(section: str) -> str | None:
 
 LONG_FIELDS = {"text", "change_note", "what", "who_follows_up"}
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_PHONE_CHARS = re.compile(r"[\d\s()+.\-]+(?:\s*(?:x|ext\.?)\s*\d+)?", re.IGNORECASE)
+# One phone number: digits, spaces and ( ) + . - , or capital letters in a vanity number such as
+# 1-800-HEART-01. A trailing extension or menu choice is allowed ("ext 22", "option 2", "press 2").
+_PHONE_PART = re.compile(r"(?:TTY\s*)?[\dA-Z\s()+.\-]+")
+_PHONE_EXTRA = re.compile(
+    r"\s*,?\s*(?:x|ext\.?|extension|option|opt\.?|press|#)\s*\d{1,6}\s*$", re.IGNORECASE
+)
+_PHONE_JOIN = re.compile(r"\s+(?:or|and)\s+|\s*[/;]\s*", re.IGNORECASE)
+# Short service numbers that stand alone: 211, 311, 411, 511, 611, 711 (TTY relay), 811, 911, 988.
+_SERVICE_NUMBER = re.compile(r"(?:TTY\s*)?(?:[2-9]11|988)")
 
 
 _REPEATED_CHUNK = re.compile(r"([a-z]{2,4})\1{1,}[a-z]*\1", re.IGNORECASE)
 _NO_VOWEL_RUN = re.compile(r"[b-df-hj-np-tv-xz]{6,}", re.IGNORECASE)
 # "per sliding scale" is a real dose with no number in it; "½" is not matched by \d.
 _NUMBER_WORDS = re.compile(
-    r"\b(one|two|three|four|five|six|half|quarter|a|an|sliding scale)\b|\d", re.IGNORECASE
+    r"\b(one|two|three|four|five|six|half|quarter|a|an|sliding scale)\b"
+    r"|\d|[\u00bc-\u00be\u2150-\u215e]",
+    re.IGNORECASE,
 )
 _MIXED_REPEAT = re.compile(r"([a-z0-9]{2,4})\1", re.IGNORECASE)
+# Dose wording without a number that discharge papers really use ("PRN", "per sliding scale").
+_DOSE_WITHOUT_AMOUNT = re.compile(
+    r"\b(prn|as needed|as directed|sliding scale|per|see|varies|titrat\w*|taper\w*)\b",
+    re.IGNORECASE,
+)
 TYPO_PROBLEM = "This doesn't look like words from your papers. Please check for typing mistakes."
 
 
@@ -171,7 +187,12 @@ def _is_mixed(chunk: str) -> bool:
 
 
 def looks_like_typing_mistake(value: str) -> bool:
-    """A rough check for keyboard mashing ("ergergerg", "23rf23rf", "qwrtzp"), not spelling."""
+    """A rough check for keyboard mashing ("ergergerg", "23rf23rf", "qwrtzp"), not spelling.
+
+    Real clinical notation mixes letters and digits ("q8h", "HbA1c", "CHA2DS2", "H1N1"), so
+    mixing alone is not enough: it takes many switches, or switches plus a chunk typed twice in
+    a row ("23rf23rf"). A long run of consonants is mashing in lowercase ("qwrtzp") but can be a
+    real surname when written with a capital ("Mkrtchyan")."""
     for token in re.findall(r"[A-Za-z0-9]+", value):
         letter_digit_switches = sum(
             1 for a, b in zip(token, token[1:], strict=False) if a.isdigit() != b.isdigit()
@@ -184,11 +205,29 @@ def looks_like_typing_mistake(value: str) -> bool:
             or (letter_digit_switches >= 2 and len(token) > 8)
             or (repeat and _is_mixed(repeat.group(1)))  # "23rf23rf"
             or _REPEATED_CHUNK.search(token)
-            or _NO_VOWEL_RUN.search(token)
+            or (_NO_VOWEL_RUN.search(token) and not token[0].isupper())
             or len(token) > 25  # longer than any medicine name
         ):
             return True
     return False
+
+
+def looks_like_phone(value: str) -> bool:
+    """One or more phone numbers ("555-123-4567 or 555-987-6543"), each with 7 to 15 digits or
+    letters, an optional extension or menu choice, or a short service number such as 988."""
+    numbers = _PHONE_EXTRA.sub("", value.strip())
+    parts = [part.strip() for part in _PHONE_JOIN.split(numbers) if part.strip()]
+    if not parts:
+        return False
+    for part in parts:
+        if _SERVICE_NUMBER.fullmatch(part):
+            continue
+        if not _PHONE_PART.fullmatch(part):
+            return False
+        keys = [char for char in part if char.isdigit() or char.isupper()]
+        if not 7 <= len(keys) <= 15 or sum(char.isdigit() for char in part) < 3:
+            return False
+    return True
 
 
 def field_problem(key: str, raw: str | None, original: str | None = None) -> str | None:
@@ -213,16 +252,14 @@ def field_problem(key: str, raw: str | None, original: str | None = None) -> str
             ok = False
         if not ok:
             return "Use a real date like 2026-12-31, or pick one from the calendar."
-    if key == "phone":
-        digits = sum(char.isdigit() for char in value)
-        if not _PHONE_CHARS.fullmatch(value) or not 7 <= digits <= 15:
-            return "Use a phone number like 555-123-4567."
+    if key == "phone" and not looks_like_phone(value):
+        return "Use a phone number like 555-123-4567."
     if key in ("end_date", "phone"):
         return None
     if looks_like_typing_mistake(value):
         return TYPO_PROBLEM
     has_amount = _NUMBER_WORDS.search(value) or any(char.isnumeric() for char in value)
-    if key == "dose" and not has_amount:
+    if key == "dose" and not (has_amount or _DOSE_WITHOUT_AMOUNT.search(value)):
         return "A dose needs an amount, like 40 mg or one tablet."
     return None
 
@@ -441,6 +478,11 @@ NEEDS_LAST_DAY_CONFIRM = (
     "Your papers say how long to take this, but not the last day. Add the last day under "
     "“Fix it”. Until you do, it stays out of your calendar."
 )
+# When the papers give the course's length, the first day at home is enough (ADR-0078).
+NEEDS_FIRST_DAY_CONFIRM = (
+    "Your papers say how long to take this, but not the last day. Enter your first dose at "
+    "home below. Until then, it stays out of your calendar."
+)
 FINISHED_NOTE = "The last day in your papers has passed. These are not on your schedule."
 NEEDS_LAST_DAY_NOTE = (
     "Your papers give a length of time but no last day, so these have no calendar reminders. "
@@ -550,7 +592,7 @@ SCHEDULE_TIP = (
 )
 NEEDS_TIMING_NOTE = (
     "Your papers don't say a clear time of day for these, so they are not in the calendar yet. "
-    "The patient chooses their times in “Set up your reminders”."
+    "Their times are chosen in “Set up your reminders” below."
 )
 CALENDAR_REDOWNLOAD = "If you change your papers, download the calendar file again."
 
@@ -560,6 +602,72 @@ def clock_label(hhmm: str) -> str:
     hour, minute = (int(part) for part in hhmm.split(":"))
     suffix = "AM" if hour < 12 else "PM"
     return f"{hour % 12 or 12}:{minute:02d} {suffix}"
+
+
+# --- this week, day by day (the owner's calendar view) -----------------------------------
+
+WEEK_TITLE = "This week"
+WEEK_LEAD = "Each day at your own times. Courses stop on their last day."
+WEEK_EMPTY_DAY = "Nothing at a set time"
+
+
+@dataclass(frozen=True)
+class WeekSlot:
+    label: str  # "Morning"
+    time: str  # "8:00 AM"
+    medicines: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class WeekDay:
+    day: date
+    name: str  # "Saturday"
+    short: str  # "Dec 12"
+    today: bool
+    slots: tuple[WeekSlot, ...]
+    visits: tuple[str, ...]
+
+
+def _runs_on(medicine, day: date) -> bool:
+    """A medicine with a last day is not shown after it; one without runs every day."""
+    if not medicine.end_date:
+        return True
+    try:
+        return date.fromisoformat(medicine.end_date) >= day
+    except ValueError:
+        return True  # an unreadable date is shown rather than hidden
+
+
+def week_days(schedule, today: date, count: int = 7) -> list[WeekDay]:
+    """The next `count` days from the schedule code built: each time of day with the
+    medicines due then, and any visit on that date. Nothing is worked out here but which
+    days a course with a last day still runs."""
+    days = []
+    for offset in range(count):
+        day = today + timedelta(days=offset)
+        slots = []
+        for dose in sorted(schedule.daily, key=lambda d: d.time):
+            names = tuple(
+                medicine_title(m.name, m.dose) for m in dose.medicines if _runs_on(m, day)
+            )
+            if names:
+                slots.append(WeekSlot(dose.label, clock_label(dose.time), names))
+        visits = tuple(
+            v.what + (f", {clock_label(v.time)}" if v.time else "")
+            for v in schedule.follow_ups
+            if v.date == day.isoformat()
+        )
+        days.append(
+            WeekDay(
+                day=day,
+                name=f"{day:%A}",
+                short=f"{day:%b} {day.day}",
+                today=offset == 0,
+                slots=tuple(slots),
+                visits=visits,
+            )
+        )
+    return days
 
 
 # --- planning (ADR-0042) -----------------------------------------------------------------
@@ -863,7 +971,7 @@ GROUP_INTRO = {
         "These are the people your papers say to call. Check each name and phone number "
         "against your papers."
     ),
-    "diet_limits": "Your papers list these food and drink limits. Check each one against them.",
+    "diet_limits": "Your papers list these care instructions. Check each one against them.",
     "alerts": "Your papers include these notes. Read each one and check it matches.",
 }
 GROUP_ICONS = {
@@ -902,7 +1010,29 @@ RECOMMENDATIONS_LEAD = (
     "AfterCare does not add to them."
 )
 FOOD_AND_DRINK_TITLE = "Food and drink"
+# The patient's own changes (ADR-0075): used everywhere, shown calmly next to the papers' words.
+YOUR_CHANGES_TITLE = "Your changes"
+YOUR_CHANGES_LEAD = (
+    "AfterCare uses what you entered. Your papers' own words are shown next to each change."
+)
 RECOMMENDATIONS_EMPTY = "Your papers do not list any food or drink limits."
+# The diet agent (ADR-0073): its own section on Recommendations, below the papers' own limits.
+DIET_GUIDANCE_TITLE = "Dietary choices"
+DIET_GUIDANCE_LEAD = (
+    "The diet agent reads your papers, your medicines and general healthy-eating guidance, and "
+    "suggests foods to include and what to ask your care team about first."
+)
+DIET_SHOW_BUTTON = "Show my dietary choices"
+DIET_AGAIN_BUTTON = "Ask again"
+DIET_WORKING = "The diet agent is reading your papers, your medicines and the guidance…"
+DIET_UNAVAILABLE = (
+    "The diet agent could not answer just now. Please try again in a minute. Your papers' own "
+    "food and drink limits are above."
+)
+DIET_ASK_BUTTON = "Ask a follow-up in Ask"
+DIET_QUESTION = "What foods should I include in my diet?"
+# The fixed questions an Ask link may send (no text from the address is ever sent).
+ASK_TOPICS = {"diet": DIET_QUESTION}
 SUMMARY_FOOD_LINK = (
     "Your food and drink limits are on the Recommendations page, to read whenever you like."
 )
@@ -945,6 +1075,84 @@ def build_steps(items: Sequence) -> list[Step]:
         else:
             steps.append(Step("group", section, SECTION_TITLES[section], ids))
     return steps
+
+
+# --- a course's first day at home gives its last day (ADR-0078) ---
+
+FIRST_DAY_LABEL = "First dose at home"
+
+
+def first_day_question(days: int) -> str:
+    noun = "day" if days == 1 else "days"
+    return (
+        f"Your papers say this course lasts {days} {noun}. When did you take (or will you take) "
+        "your first dose at home? AfterCare works out the last day for you."
+    )
+
+
+def course_last_day(first: str | None, days: int) -> date | None:
+    """The last day of a course from its first day: first + days − 1. None for an unreadable
+    first day. Code does this sum; nothing else is guessed."""
+    try:
+        start = date.fromisoformat((first or "").strip())
+    except ValueError:
+        return None
+    return start + timedelta(days=days - 1)
+
+
+def last_day_sentence(last: date) -> str:
+    return (
+        f"Your last dose would be {last:%A}, {last:%B} {last.day}, {last.year}. "
+        "Press Looks right to keep it."
+    )
+
+
+# --- quick setup (ADR-0077): only what needs a look, then one confirmation ---
+
+QUICK_TITLE = "Check what we found"
+QUICK_ALL_BUTTON = "Review everything one by one"
+QUICK_READY_ONLY = "Everything matches your papers word for word."
+QUICK_REVIEW_LEAD = "Here is what you decided. Confirm to start using AfterCare."
+
+
+def needs_a_look(item) -> bool:
+    """An item the patient should see before it is kept: its words were not found in the PDF,
+    a medicine lacks its dose or how often, or a course has a length but no last day. Allergies,
+    warning signs and notes are always read (ADR-0056), so they are shown too."""
+    if item.section in READ_AND_UNDERSTAND_SECTIONS:
+        return True
+    if item.quote_status == "not_found":
+        return True
+    if item.section == "medicines":
+        data = item.data
+        # A stopped or paused medicine has nothing to take, so no dose or schedule is missing.
+        active = data.get("status") not in ("STOPPED", "PAUSED")
+        if active and (not data.get("dose") or not data.get("frequency")):
+            return True
+        if item.course == "needs_last_day":
+            return True
+    return False
+
+
+def quick_setup_lead(total: int, to_check: int) -> str:
+    """ "We found 14 items. 11 match your papers word for word. 3 need a quick look." """
+    ready = total - to_check
+    found = f"We found {total} item{'s' if total != 1 else ''} in your papers."
+    if not to_check:
+        return f"{found} {QUICK_READY_ONLY}"
+    matched = (
+        "1 matches your papers word for word and is ready."
+        if ready == 1
+        else f"{ready} match your papers word for word and are ready."
+    )
+    look = "1 needs a quick look." if to_check == 1 else f"{to_check} need a quick look."
+    return f"{found} {matched} {look}"
+
+
+def quick_kept_note(count: int) -> str:
+    """Said on the last step: what Confirm keeps without a separate look."""
+    noun = "item that matches" if count == 1 else "items that match"
+    return f"Confirm also keeps the {count} {noun} your papers word for word."
 
 
 def step_heading(number: int, total: int, label: str) -> str:
@@ -997,6 +1205,19 @@ def medicine_card_chip(status: str, as_needed: bool) -> tuple[str, str] | None:
     return (STATUS_WORDS[kind], kind) if kind in STATUS_WORDS else None
 
 
+# The Summary, folded into the Ask home (ADR-0077): the papers at a glance, details one click away.
+GLANCE_TITLE = "Your papers at a glance"
+GLANCE_DETAILS = "See every detail"
+
+
+def glance_heading(medicine_count: int, changed_count: int) -> str:
+    """ "Your papers at a glance · 8 medicines · 3 changed" """
+    parts = [GLANCE_TITLE, f"{medicine_count} medicine{'s' if medicine_count != 1 else ''}"]
+    if changed_count:
+        parts.append(f"{changed_count} changed")
+    return " · ".join(parts)
+
+
 def ask_about_question(name: str) -> str:
     return f"What is {name} for?"
 
@@ -1010,19 +1231,13 @@ ASK_DISCLAIMER = "AfterCare explains your papers. It is not medical advice and c
 ASK_WAITING = "Looking through your papers..."
 ASK_UNAVAILABLE = "AfterCare couldn't answer just now. Please try again in a moment."
 ASK_EXAMPLES = (
+    "What do I take today?",
     "What is each of my medicines for?",
     "Which medicine is new?",
-    "When should I call my care team?",
+    "When is my next visit?",
 )
-ANSWER_TAG = re.compile(r"\[([DLTS]\d+)\]")
+ANSWER_TAG = re.compile(r"\[([DLTSG]\d+)\]")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
-# A little pill-shaped label. Inline, so the page needs no new style rules. It sits on the white
-# answer card, so it uses the sheet colors (theme PRIMARY_SOFT / PRIMARY_DARK), not the mint
-# accent meant for the dark backdrop, which was nearly invisible there.
-CITE_STYLE = (
-    "display:inline-block;margin-left:.35rem;padding:.05rem .55rem;border-radius:999px;"
-    "font-size:.78rem;font-weight:600;background:#E0F2EC;color:#0A4F41;white-space:nowrap"
-)
 
 
 EVIDENCE_TITLE = "See the original wording in your papers"
@@ -1046,18 +1261,32 @@ def citation_labels(citations: list) -> dict[str, str]:
 EDITED_NOTE_START = "You changed some details from your papers."
 
 
-def answer_html(text: str, labels: dict[str, str]) -> str:
+def answer_html(text: str, labels: dict[str, str], kinds: dict[str, str] | None = None) -> str:
     """The answer as safe HTML: everything is escaped first, then **bold** and [D1] tags are made.
 
     Paragraphs (split at blank lines) become <p>; runs of "- " lines become one list, so a
     medicine-by-medicine answer reads as rows; the edited-details note gets its own box.
     A tag with no known label is dropped, so a patient never sees a bare code like [D7].
+    A source from the patient's papers is a highlighter tag the page can open (data-cite holds
+    only the ID, which ANSWER_TAG limits to a letter and digits); a drug-label source is an
+    outlined tag, so it never looks like the patient's own papers (ADR-0048).
     """
     safe = _BOLD.sub(r"<b>\1</b>", escape(text))
 
     def tag(match: re.Match) -> str:
-        label = labels.get(match.group(1))
-        return f'<span style="{CITE_STYLE}">{escape(label)}</span>' if label else ""
+        source_id = match.group(1)
+        label = labels.get(source_id)
+        if not label:
+            return ""
+        kind = (kinds or {}).get(source_id)
+        if kind is not None and kind != "paper":
+            # A drug label, a term definition, the patient's own schedule or general diet
+            # guidance never looks like the patient's papers (ADR-0048, ADR-0073, ADR-0076).
+            return f'<span class="ac-cite-label">{escape(label)}</span>'
+        return (
+            f'<span class="ac-cite" role="button" tabindex="0" data-cite="{source_id}">'
+            f"{escape(label)}</span>"
+        )
 
     safe = ANSWER_TAG.sub(tag, safe)
     parts: list[str] = []
@@ -1082,3 +1311,334 @@ def answer_html(text: str, labels: dict[str, str]) -> str:
 
 def _list_html(items: list[str]) -> str:
     return '<ul class="ac-answer-list">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
+
+
+# --- the new Ask workspace and its rail (ADR-0068) ---------------------------------------------
+
+ASK_PLACEHOLDER = "Ask about your papers, medicines or visits"
+ASK_EMPTY_LEAD = (
+    "Ask in your own words. Answers come from the papers you confirmed, and you can see "
+    "the lines they used."
+)
+ASK_WAITING_SHORT = "Safety check first, then the planner hands your question to the right agent…"
+# Shown under an answer: the steps that answered it (the backend writes them).
+AGENT_TRAIL_LABEL = "How this was answered"
+
+
+def agent_trail_text(steps: list[str]) -> str:
+    """ "Safety check → Planner → Medication agent", or "" when there is nothing to show."""
+    return " → ".join(steps)
+
+
+READ_ALOUD = "Read aloud"
+GAP_CHIP = "Not answered from your papers"
+GAP_HINT = (
+    "Try asking about one medicine by name, or look through your Summary and Schedule. "
+    "Your pharmacist or care team can answer anything your papers don't cover."
+)
+NEW_PAPERS_PENDING = "You uploaded new papers. Check them so AfterCare uses the latest version."
+SCHEDULE_TODAY_TITLE = "Your schedule for today"
+SCHEDULE_TODAY_NOTE = "From your Schedule page, built from the papers you confirmed."
+# Replies not answered from the papers get the "not in your papers" frame, never a dead end.
+GAP_OUTCOMES = ("fallback", "out_of_scope", "conflict")
+_TIME_QUESTION = re.compile(
+    r"\b(take|due|have)\b.*\b(today|now|tonight|this (morning|afternoon|evening)|"
+    r"at \d{1,2}(:\d{2})?\s*(am|pm)?|morning|evening|bedtime)\b",
+    re.IGNORECASE,
+)
+
+
+def ask_greeting(display_name: str) -> str:
+    first = display_name.strip().split(" ")[0] if display_name.strip() else ""
+    return f"Hi {first}, what would you like to know?" if first else "What would you like to know?"
+
+
+def papers_chip_text(confirmed_at: str | None) -> str:
+    """ "Using the papers you confirmed · Dec 1" (or without the day if it is unknown)."""
+    try:
+        day = datetime.fromisoformat(confirmed_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return "Using the papers you confirmed"
+    return f"Using the papers you confirmed · {day.strftime('%b')} {day.day}"
+
+
+def reply_kind(outcome: str, tier: int) -> str:
+    """How a reply is framed: "emergency", "gap" (not answered from the papers), "care_team" or
+    "answer". The backend decides every word; only the card around them changes."""
+    if outcome == "emergency":
+        return "emergency"
+    if outcome in GAP_OUTCOMES:
+        return "gap"
+    if tier == 2:
+        return "care_team"
+    return "answer"
+
+
+def asks_what_to_take_when(question: str) -> bool:
+    """ "What do I take at 6pm?", "what's due tonight": a question the Schedule page answers."""
+    return bool(_TIME_QUESTION.search(question))
+
+
+def spoken_text(text: str) -> str:
+    """The answer as plain words for the browser's read-aloud voice: no tags, no bold marks."""
+    plain = ANSWER_TAG.sub("", _BOLD.sub(r"\1", text))
+    return re.sub(r"\s+", " ", plain).strip()
+
+
+def source_title(page: int | None) -> str:
+    return f"From your papers, page {page}" if page else "From your papers"
+
+
+def citation_kinds(citations: list) -> dict[str, str]:
+    """Source ID -> "paper" or "label": a drug-label tag must never look like the papers."""
+    return {citation.id: citation.kind for citation in citations}
+
+
+# --- the Today rail -----------------------------------------------------------------------------
+
+TODAY_NO_TIMES = "No daily reminder times yet. Choose them on your Schedule page."
+TODAY_NO_PROFILE = "Check your newest papers to mark doses here."
+MARK_TAKEN = "Mark taken"
+SAVE_TAKEN = "Save"
+CANCEL = "Cancel"
+UNDO = "Undo"
+DOSE_FAILED = "That didn't save. Please try again."
+NEXT_VISIT_TITLE = "Next visit"
+LAST_VISIT_TITLE = "Last listed visit"
+NO_VISIT = "No visits are listed in your papers."
+VISIT_PASSED = "This date has passed. Call your care team if you still need this visit."
+CALL_911_TITLE = "Call 911 if"
+CARE_TEAM_TITLE = "Your care team"
+SEE_SCHEDULE = "See your schedule"
+SEE_SUMMARY = "See all of them in your Summary"
+PREPARE_VISIT = "Prepare for this visit"
+BACK_TO_TODAY = "Back to Today"
+PAGE_NOTE = "Highlighted lines are the ones this answer used. The darker one is the tag you picked."
+_CALL_911_PREFIX = "Your papers say to call 911 for: "
+_CONTACT_LINE = re.compile(r"^(?P<name>.+?): (?P<phone>.+?)(?: \((?P<hours>.+)\))?\.?$")
+TIMELINE_START, TIMELINE_END = 6, 24  # the rail's day runs from 6 AM to midnight
+
+
+def confirm_dose_text(name: str) -> str:
+    return f"Save {name} as taken now?"
+
+
+def taken_word(status: str | None, clock: str) -> str:
+    return f"Missed, {clock}" if status == "MISSED" else f"Taken {clock}"
+
+
+def to_local(iso_moment: str, offset_minutes: int) -> datetime:
+    """A moment in the browser's own time, as a plain datetime. `offset_minutes` is what the
+    browser's Date.getTimezoneOffset() returns: minutes behind UTC (300 in New York in winter).
+    A moment without a time zone is taken to be UTC, as the backend stores it."""
+    moment = datetime.fromisoformat(iso_moment.replace("Z", "+00:00"))
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC).replace(tzinfo=None)
+    return moment - timedelta(minutes=offset_minutes)
+
+
+def local_clock(iso_moment: str, offset_minutes: int) -> str:
+    moment = to_local(iso_moment, offset_minutes)
+    return clock_label(f"{moment.hour:02d}:{moment.minute:02d}")
+
+
+def local_day_and_time(iso_moment: str, offset_minutes: int) -> str:
+    """ "Dec 9, 2026 at 4:07 PM", in the browser's own time (never UTC)."""
+    moment = to_local(iso_moment, offset_minutes)
+    clock = clock_label(f"{moment.hour:02d}:{moment.minute:02d}")
+    return f"{moment.strftime('%b')} {moment.day}, {moment.year} at {clock}"
+
+
+def dose_marks(daily: Sequence, doses: Sequence, today: date, offset_minutes: int) -> dict:
+    """(slot index, medicine item ID) -> the dose report that covers it today.
+
+    A medicine taken twice a day sits in two slots; today's reports for it fill its slots in time
+    order. Code only: nothing here judges whether a dose was right."""
+    marks: dict[tuple[int, str], object] = {}
+    item_ids = {line.item_id for slot in daily for line in slot.medicines if line.item_id}
+    for item_id in sorted(item_ids):
+        slots = [
+            index
+            for index, slot in enumerate(daily)
+            for line in slot.medicines
+            if line.item_id == item_id
+        ]
+        reports = sorted(
+            (
+                entry
+                for entry in doses
+                if entry.medicine_item_id == item_id
+                and to_local(entry.occurred_at, offset_minutes).date() == today
+            ),
+            key=lambda entry: entry.occurred_at,
+        )
+        for index, entry in zip(slots, reports, strict=False):
+            marks[(index, item_id)] = entry
+    return marks
+
+
+def timeline_share(hhmm: str) -> float | None:
+    """Where a time sits on the rail's 6 AM to midnight line, from 0 to 1; None if outside it."""
+    try:
+        hour, minute = (int(part) for part in hhmm.split(":"))
+    except ValueError:
+        return None
+    hours = hour + minute / 60
+    if not TIMELINE_START <= hours <= TIMELINE_END:
+        return None
+    return (hours - TIMELINE_START) / (TIMELINE_END - TIMELINE_START)
+
+
+def next_visit(follow_ups: Sequence, today: date) -> tuple[object | None, bool]:
+    """(visit, has its date passed?) for the rail. The next visit dated today or later (the
+    patient's date, else the papers'); else the first with no date; else the latest, marked as
+    passed, so the rail never says "no visits" when the papers list one."""
+    upcoming, undated, passed = [], [], []
+    for line in follow_ups:
+        chosen_or_papers = line.date or getattr(line, "papers_date", None)
+        try:
+            day = date.fromisoformat(chosen_or_papers) if chosen_or_papers else None
+        except ValueError:
+            day = None
+        if day is None:
+            undated.append(line)
+        elif day >= today:
+            upcoming.append((day, line))
+        else:
+            passed.append((day, line))
+    if upcoming:
+        return min(upcoming, key=lambda pair: pair[0])[1], False
+    if undated:
+        return undated[0], False
+    if passed:
+        return max(passed, key=lambda pair: pair[0])[1], True
+    return None, False
+
+
+def date_tile(iso_day: str | None) -> tuple[str, str] | None:
+    """("DEC", "15") for a visit's date tile, or None when the date is unknown."""
+    try:
+        day = date.fromisoformat(iso_day) if iso_day else None
+    except ValueError:
+        return None
+    return (day.strftime("%b").upper(), str(day.day)) if day else None
+
+
+def warning_lines(summary) -> list[str]:
+    """The papers' own call-911 signs, without the sentence around them."""
+    lines = []
+    for section in summary.sections:
+        if section.key != "call_911":
+            continue
+        for line in section.lines:
+            text = line.text.removeprefix(_CALL_911_PREFIX).rstrip(".").strip()
+            if text:
+                lines.append(text[:1].upper() + text[1:])
+    return lines
+
+
+@dataclass(frozen=True)
+class Contact:
+    name: str
+    phone: str
+    hours: str | None
+
+
+def care_team_contacts(summary) -> list[Contact]:
+    """The care team, read back from the Summary's "Who to call" lines ("Name: phone (hours).")."""
+    contacts = []
+    for section in summary.sections:
+        if section.key != "care_team":
+            continue
+        for line in section.lines:
+            match = _CONTACT_LINE.match(line.text.strip())
+            if match:
+                contacts.append(Contact(match["name"], match["phone"], match["hours"]))
+    return contacts
+
+
+def tel_href(phone: str) -> str | None:
+    """A tap-to-call link, or None when the text holds too few digits to be a number."""
+    digits = re.sub(r"[^\d+]", "", phone.split(" or ")[0])
+    return f"tel:{digits}" if sum(char.isdigit() for char in digits) >= 3 else None
+
+
+# --- setup, before the papers are confirmed -----------------------------------------------------
+
+SETUP_LEAD = "Three steps, then you can ask anything about your papers."
+SETUP_STEPS = ("Upload your papers", "Check what we found", "Ask anything")
+SETUP_UPLOAD_TEXT = (
+    "Add the PDF you were given when you left the hospital. AfterCare reads every page."
+)
+SETUP_CHECK_TEXT = (
+    "Look at each one and confirm, fix or remove it. AfterCare only uses what you confirm."
+)
+_FOUND_WORDS = (
+    ("medicines", "medicine", "medicines"),
+    ("warning_signs", "warning sign", "warning signs"),
+    ("care_team", "phone number", "phone numbers"),
+    ("follow_ups", "visit", "visits"),
+)
+
+
+def setup_stage(has_summary: bool, draft_status: str | None) -> int:
+    """0 = upload, 1 = check, 2 = ready to ask."""
+    if has_summary:
+        return 2
+    return 1 if draft_status else 0
+
+
+def found_sentence(items: Sequence) -> str:
+    """ "We found 7 medicines, 4 warning signs and 1 visit in your papers." """
+    counts = Counter(item.section for item in items)
+    parts = [
+        f"{counts[key]} {one if counts[key] == 1 else many}"
+        for key, one, many in _FOUND_WORDS
+        if counts[key]
+    ]
+    if not parts:
+        return "We read your papers."
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"We found {listed} in your papers."
+
+
+# --- the Summary's "what changed" card (tester feedback, docs/assignment/user-sessions.md) ---
+
+WHAT_CHANGED_TITLE = "What changed in your medicines"
+WHAT_CHANGED_NONE = "Your papers don't mark any medicine as new, changed, stopped or paused."
+_CHANGE_ORDER = ("NEW", "CHANGED", "STOPPED", "PAUSED")
+
+
+def what_changed(medicines: Sequence) -> list[tuple[str, str, str | None]]:
+    """(medicine, status, the papers' change note) for every medicine the papers mark as new,
+    changed, stopped or paused, in that order. Only the papers' own status and note are used."""
+    rows = [m for m in medicines if m.status in _CHANGE_ORDER]
+    rows.sort(key=lambda m: _CHANGE_ORDER.index(m.status))
+    return [(m.name, m.status, m.note) for m in rows]
+
+
+# --- times shown in the browser's own time zone (testers saw UTC on Visit prep) ---
+
+# Runs in the browser: rewrites every <time data-local> into the person's local date and time.
+LOCALIZE_TIMES_JS = (
+    "document.querySelectorAll('time[data-local]').forEach((t) => { "
+    "const d = new Date(t.dateTime); if (isNaN(d)) { return; } "
+    "t.textContent = d.toLocaleString(undefined, {month: 'short', day: 'numeric', "
+    "year: 'numeric', hour: 'numeric', minute: '2-digit'}); t.removeAttribute('data-local'); })"
+)
+
+
+def local_time_html(iso_moment: str, *, seconds: bool = False) -> str:
+    """A <time> element the browser turns into local time. Until then (or without JavaScript) it
+    reads as UTC and says so. Everything in it is escaped."""
+    try:
+        moment = datetime.fromisoformat(iso_moment.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return escape(str(iso_moment))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    moment = moment.astimezone(UTC)
+    clock = moment.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")
+    fallback = f"{moment.strftime('%b')} {moment.day}, {moment.year} at {clock} UTC"
+    stamp = escape(moment.isoformat(), quote=True)
+    return f'<time data-local datetime="{stamp}">{escape(fallback)}</time>'

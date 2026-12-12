@@ -2,3 +2,5 @@
 *.pdf binary
 *.png binary
 *.jpg binary
+# Server files run on Linux: always LF, even in a Windows checkout (ADR-0067).
+deploy/** text eol=lf

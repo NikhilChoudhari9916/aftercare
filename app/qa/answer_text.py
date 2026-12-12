@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 # D: the patient's papers, L: an FDA label, T: a MedlinePlus term, S: the schedule (built by code
 # from the papers and the patient's own reminder choices, so "you chose 7:30 AM" has a source).
-CITATION = re.compile(r"\[([DLTS]\d+)\]")
+CITATION = re.compile(r"\[([DLTSG]\d+)\]")
 _ANALYSIS = re.compile(r"<analysis>.*?(?:</analysis>|\Z)", re.DOTALL | re.IGNORECASE)
 _FOLLOWUPS = re.compile(r"<followups>(.*?)(?:</followups>|\Z)", re.DOTALL | re.IGNORECASE)
 

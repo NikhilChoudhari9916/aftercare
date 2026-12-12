@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app.agents.plan import Plan, PlanPart
 from app.agents.question_graph import Route
 from app.auth.dependencies import DbSession
 from app.auth.session import COOKIE_NAME, hash_token
@@ -56,14 +57,28 @@ def tool_call(query: str) -> LLMResponse:
     return LLMResponse(text="", tool_calls=[call], stop_reason="tool_use", content=[block])
 
 
-def script_question(llm: FakeLLM, answer: str, *, rewritten: str = "What is furosemide for?"):
-    """What the fake model says for one ordinary question: three safety runs, the router,
-    a search, then the answer. (The safety runs take the first three replies.)"""
+def script_question(
+    llm: FakeLLM,
+    answer: str,
+    *,
+    rewritten: str = "What is furosemide for?",
+    focus: str | None = "furosemide",
+    ask: str = "OTHER",
+    planned: bool = False,
+):
+    """What the fake model says for one ordinary question: three safety runs, the router's
+    reading (ADR-0070), a search, then the answer. (The safety runs take the first three
+    replies.) With `planned`, the planner reads it as one part instead (ADR-0065, ADR-0074), so
+    the router makes no model call."""
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
-    llm.queue_extraction(
-        Route(route="MEDICINE", rewritten_question=rewritten, focus_medicine="furosemide")
-    )
+    if planned:
+        part = PlanPart(route="MEDICINE", question=rewritten, focus_medicine=focus, ask=ask)
+        llm.queue_extraction(Plan(parts=[part]))
+    else:
+        llm.queue_extraction(
+            Route(route="MEDICINE", rewritten_question=rewritten, focus_medicine=focus, ask=ask)
+        )
     llm.queue_reply(tool_call("furosemide"))
     llm.queue_reply(reply(answer))
 
@@ -133,13 +148,16 @@ def test_a_second_question_can_say_it_and_the_first_one_is_remembered(
     _, answer = cited_answer(db, confirmed_patient)
     script_question(llm, answer)
     ask(client, confirmed_patient, "What is furosemide for?")
-    script_question(llm, answer, rewritten="Can I take furosemide at night?")
+    # The router reads "it" from the conversation it is shown (ADR-0070).
+    script_question(llm, answer, rewritten="Can I take furosemide at night?", focus="furosemide")
 
     ask(client, confirmed_patient, "Can I take it at night?")
 
     second_router_call = [call for call in llm.calls if call.get("schema") is Route][-1]
     assert "What is furosemide for?" in second_router_call["user"]
-    assert "Can I take furosemide at night?" in second_router_call["user"]
+    assert "<question>\nCan I take it at night?\n</question>" in second_router_call["user"]
+    agent = [call for call in llm.calls if call["kind"] == "complete" and call["tools"]][-1]
+    assert agent["messages"][0]["content"].startswith("Can I take furosemide at night?")
 
 
 def test_an_emergency_is_not_remembered(
@@ -162,7 +180,9 @@ def test_two_failed_answers_give_the_fallback_and_a_log_row(
         "Your discharge papers say to take "
         "**furosemide, 40 mg, once a day in the morning**. [D99]"
     )
-    script_question(llm, bad)
+    # "What is furosemide for?" is a purpose question: with no written purpose, nothing quoted
+    # from the papers can stand in for the failed answers.
+    script_question(llm, bad, ask="PURPOSE")
     llm.queue_reply(reply(bad))
 
     body = ask(client, confirmed_patient).json()
@@ -522,9 +542,7 @@ def test_a_stranger_still_gets_404_for_an_emergency_question(
     assert ask(stranger, confirmed_patient, "my chest hurts really badly").status_code == 404
 
 
-def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instruction(
-    client, db, ready, llm
-):
+def test_an_edited_dose_is_used_but_never_attributed_to_the_papers(client, db, ready, llm):
     from app.tools import ToolContext, default_registry
     from tests.documents.test_upload_api import decide_all
 
@@ -540,7 +558,8 @@ def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instructio
         json=decide_all(extraction, **{item["id"]: {"data": edited}}),
     )
     assert confirmed.status_code == 200
-    # Ask goes on (ADR-0066). The model even tries to state the edited dose: it must not pass.
+    # Ask goes on (ADR-0066). The model claims the papers say the patient's own 37 mg: that
+    # false attribution must not pass, whatever the patient entered.
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
     llm.queue_extraction(
@@ -552,14 +571,15 @@ def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instructio
     body = ask(client, patient_id, "What dose of metoprolol is listed?").json()
 
     assert body["outcome"] != "conflict"
-    assert body["answer"].endswith(EDITED_ITEMS_NOTE)
+    assert EDITED_ITEMS_NOTE not in body["answer"]  # the edit is used, not set aside (ADR-0075)
     shown = body["answer"] + str(body["evidence"]) + str(body["citations"])
-    assert "37 mg" not in shown  # the edit is never released as a document instruction
-    assert "25 mg" not in shown  # nor the disputed original value
+    assert "37 mg" not in shown  # never released as something the papers say
+    assert "25 mg" not in shown  # nor the papers' value the patient replaced
     result = default_registry().run(
         "get_confirmed_medicines", {}, ToolContext(db=db, patient_id=patient_id)
     )
-    assert "37 mg" not in str(result)
+    # The patient's own value is what the app now works with (ADR-0075).
+    assert "37 mg" in str(result) and "25 mg" not in str(result)
     row = db.exec(select(QALog).where(QALog.patient_id == patient_id)).one()
     assert "37 mg" not in str(row.model_dump()) and "25 mg" not in str(row.model_dump())
     session_key = hash_token(client.cookies.get(COOKIE_NAME))
@@ -595,3 +615,19 @@ def test_a_plain_cited_medicine_answer_is_not_rejected_for_its_name_or_colon(
     assert response.json()["outcome"] == "answered"
     row = db.exec(select(QALog).where(QALog.patient_id == confirmed_patient)).one()
     assert row.attempts == 1 and row.validator_checks == "[]"
+
+
+def test_the_answer_lists_the_steps_that_answered_it(client, db, confirmed_patient, llm):
+    _, answer = cited_answer(db, confirmed_patient)
+    script_question(llm, answer)
+
+    body = ask(client, confirmed_patient).json()
+
+    assert body["outcome"] == "answered"
+    assert body["agents"] == ["Safety check", "Planner", "Medication agent"]
+
+
+def test_an_emergency_lists_no_steps(client, confirmed_patient):
+    body = ask(client, confirmed_patient, "I have crushing chest pain").json()
+
+    assert body["tier"] == 1 and body["agents"] == []

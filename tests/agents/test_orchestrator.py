@@ -143,7 +143,8 @@ def test_each_part_runs_the_code_paths_first():
     vague = "When do I take it?"
     plan = Plan(
         parts=[
-            PlanPart(route="MEDICINE", question=vague),
+            # The planner reads this part as about one medicine it cannot name (ADR-0070).
+            PlanPart(route="MEDICINE", question=vague, unclear_medicine=True),
             PlanPart(route="SUMMARY", question=SUM_Q),
         ]
     )
@@ -256,8 +257,11 @@ def test_parts_share_one_tool_budget():
     result = run_question(deps(llm), QUESTION)
 
     fallback = fallback_reply(deps(llm).profile, Tier.GENERAL)
-    # 4 + 4 is more than the question's 6, so exactly one part stops at the limit.
-    assert result.reply.count(fallback) == 1
+    # 4 + 4 is more than the question's 6. The second part gets the 2 calls left, is told the
+    # rest were skipped and still answers (ADR-0069); no part loses its whole answer, and no
+    # more than 6 tools run in all.
+    assert result.reply.count(fallback) == 0
+    assert len(result.tool_names) == 6
     assert result.outcome == "answered"
 
 
@@ -328,7 +332,13 @@ def test_a_guessed_medicine_name_still_gets_the_clarifying_question():
             PlanPart(route="SUMMARY", question=SUM_Q),
         ]
     )
-    llm = KeyedLLM(plan=guessed, replies=both_answer())
+    # Code rejects the plan (it added a medicine the patient did not name), and the router's
+    # guess is caught too: "water pill" is not one of the patient's names for a medicine.
+    llm = KeyedLLM(
+        plan=guessed,
+        routes=[Route(route="MEDICINE", rewritten_question=question, focus_medicine="furosemide")],
+        replies=both_answer(),
+    )
 
     result = run_question(deps(llm), question)
 
@@ -416,3 +426,36 @@ def test_a_part_that_ends_in_code_written_text_is_marked_so():
 
     assert final["reply"] == "I couldn't verify an answer in the original document text."
     assert final["code_written"] is True
+
+
+def test_a_part_that_fails_twice_with_a_real_database_finishes_instead_of_hanging(db):
+    # The fallback step runs under the parts' lock and takes it again for its database read
+    # (#100). With a plain Lock that waited on itself forever (overnight review, 2026-12-12).
+    from tests.agents.test_question_graph import BAD
+
+    class Originals:
+        """Stands in for the retriever's re-check of the original passages."""
+
+        @staticmethod
+        def verified_passages(_patient_id):
+            return []
+
+    llm = KeyedLLM(
+        plan=TWO_PARTS,
+        replies={
+            MED_Q: [use_tool(), say(BAD), say(BAD)],
+            SUM_Q: [use_tool(call_id="t2"), say(VISIT_GOOD)],
+        },
+    )
+    built = deps(llm)
+    built = replace(built, tools=replace(built.tools, db=db, search=Originals()))
+    done = []
+    worker = threading.Thread(
+        target=lambda: done.append(run_question(built, QUESTION)), daemon=True
+    )
+
+    worker.start()
+    worker.join(timeout=30)
+
+    assert done, "the question never finished: the parts deadlocked"
+    assert done[0].outcome == "answered"  # the summary part still answers

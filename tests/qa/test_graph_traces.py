@@ -34,9 +34,10 @@ def test_an_answered_question_records_each_node_in_order(
     client: TestClient, confirmed_patient: str, llm: FakeLLM, db: Session
 ):
     _, answer = cited_answer(db, confirmed_patient)
-    script_question(llm, answer)
+    question = "What dose of furosemide is listed?"
+    script_question(llm, answer, rewritten=question, planned=True)
 
-    steps = steps_of(db, ask(client, confirmed_patient, "What dose of furosemide is listed?"))
+    steps = steps_of(db, ask(client, confirmed_patient, question))
 
     graph_steps = [step.step for step in steps if not step.step.startswith("model:")]
     assert graph_steps == [
@@ -44,6 +45,7 @@ def test_an_answered_question_records_each_node_in_order(
         "ask_limit",
         "safety_gate",
         "load_context",
+        "planner",  # the orchestrator reads every question first (ADR-0074)
         "router",
         "agent",
         "tools",
