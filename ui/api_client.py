@@ -33,6 +33,7 @@ class PatientRef(BaseModel):
 class Me(BaseModel):
     user: UserInfo
     patients: list[PatientRef]
+    diet_agent: bool = False  # whether Ask can answer "what should I eat?" (ADR-0073)
 
 
 class NotSignedIn(Exception):

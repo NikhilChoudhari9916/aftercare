@@ -8,6 +8,8 @@ import pytest
 from ui.api_client import Citation
 from ui.content import (
     ASK_EXAMPLES,
+    ASK_TOPICS,
+    DIET_QUESTION,
     LOCALIZE_TIMES_JS,
     answer_html,
     ask_greeting,
@@ -64,6 +66,24 @@ def test_a_papers_tag_can_open_the_page_and_a_label_tag_looks_different():
     assert 'class="ac-cite" role="button" tabindex="0" data-cite="D1"' in html
     assert '<span class="ac-cite-label">From the drug label</span>' in html
     assert 'data-cite="L1"' not in html  # a label is never presented as the papers
+
+
+def test_general_guidance_and_term_tags_never_look_like_the_papers():
+    # ADR-0073: a diet guidance source, like a label or a term definition, is outlined.
+    html = answer_html(
+        "Include vegetables. [G1] Your papers say X. [D1] It means Y. [T1]",
+        {"G1": "General guidance: MyPlate", "D1": "From your papers, page 1", "T1": "MedlinePlus"},
+        {"G1": "guidance", "D1": "paper", "T1": "term"},
+    )
+
+    assert '<span class="ac-cite-label">General guidance: MyPlate</span>' in html
+    assert '<span class="ac-cite-label">MedlinePlus</span>' in html
+    assert 'data-cite="G1"' not in html and 'data-cite="T1"' not in html
+    assert 'data-cite="D1"' in html
+
+
+def test_an_ask_link_may_only_send_a_fixed_question():
+    assert ASK_TOPICS == {"diet": DIET_QUESTION}
 
 
 def test_a_label_with_markup_stays_text_inside_a_clickable_tag():

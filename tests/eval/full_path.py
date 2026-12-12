@@ -52,7 +52,7 @@ from app.prompts import load_prompt
 from app.qa.answer_text import plain_text
 from app.qa.factory import build_retriever
 from app.qa.profile_text import render_profile_text
-from app.qa.prompts import load_answer_prompt, specialist_templates
+from app.qa.prompts import load_answer_prompt, router_prompt_file, specialist_templates
 from app.qa.retriever import Retriever
 from app.qa.validators import _names_care_team
 from app.safety.context import safety_context
@@ -248,7 +248,7 @@ def _deps(
         profile=profile,
         profile_text=render_profile_text(profile),
         answer_template=load_answer_prompt(settings.answer_prompt_version),
-        router_prompt=load_prompt(f"router_system_prompt_{settings.router_prompt_version}.txt"),
+        router_prompt=load_prompt(router_prompt_file(settings)),
         registry=default_registry().only(ALL_AGENT_TOOLS),
         tools=ToolContext(
             db=db,

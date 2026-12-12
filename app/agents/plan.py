@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 class PlanPart(BaseModel):
     model_config = ConfigDict(json_schema_extra=all_fields_required)
 
-    route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
+    route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "DIET", "OUT_OF_SCOPE"]
     question: str
     focus_medicine: str | None = None
     # The planner's reading of this part (ADR-0070); code checks the medicine it names.

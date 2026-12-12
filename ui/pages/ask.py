@@ -34,6 +34,7 @@ from ui.content import (
     ASK_EMPTY_LEAD,
     ASK_EXAMPLES,
     ASK_PLACEHOLDER,
+    ASK_TOPICS,
     ASK_UNAVAILABLE,
     ASK_WAITING_SHORT,
     BACK_TO_TODAY,
@@ -435,6 +436,7 @@ async def ask_workspace(
     summary: Summary,
     *,
     about: int | None = None,
+    topic: str | None = None,
     extras: Callable[[], Awaitable[None]] | None = None,
 ) -> None:
     """The Ask home. `extras` draws invitations (for someone who is also an aide) above the chat."""
@@ -474,10 +476,15 @@ async def ask_workspace(
         if medicine.status not in ("STOPPED", "PAUSED"):
             # Sent for the patient who tapped "Ask what it's for" on a medicine card.
             ui.timer(0.3, lambda: workspace.send(ask_about_question(medicine.name)), once=True)
+    elif topic in ASK_TOPICS:
+        # Only a fixed question is sent, such as the diet agent's from Recommendations; nothing
+        # typed into the address reaches the backend.
+        question = ASK_TOPICS[topic]
+        ui.timer(0.3, lambda: workspace.send(question), once=True)
 
 
 @ui.page("/ask")
-async def ask_page(request: Request, about: int | None = None) -> None:
+async def ask_page(request: Request, about: int | None = None, topic: str | None = None) -> None:
     found = await signed_in_owner(request)
     if found is None:
         return
@@ -493,4 +500,4 @@ async def ask_page(request: Request, about: int | None = None) -> None:
     if summary is None:
         show_not_confirmed(me, patient, "/")
         return
-    await ask_workspace(request, me, patient, summary, about=about)
+    await ask_workspace(request, me, patient, summary, about=about, topic=topic)

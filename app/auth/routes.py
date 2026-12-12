@@ -27,6 +27,7 @@ from app.models import (
     User,
     utc_now,
 )
+from app.qa.prompts import diet_agent_on
 
 router = APIRouter()
 
@@ -58,6 +59,8 @@ class PatientRef(BaseModel):
 class MeResponse(BaseModel):
     user: UserOut
     patients: list[PatientRef]
+    # Whether the diet agent can be asked (ADR-0073), so the UI offers it only then.
+    diet_agent: bool = False
 
 
 def safe_next(value: str | None) -> str:
@@ -187,7 +190,7 @@ def logout(request: Request, db: DbSession, settings: AppSettings) -> Response:
 
 
 @router.get("/me", response_model=MeResponse)
-def me(user: CurrentUser, db: DbSession, response: Response) -> MeResponse:
+def me(user: CurrentUser, db: DbSession, settings: AppSettings, response: Response) -> MeResponse:
     response.headers["Cache-Control"] = "no-store"
     now = utc_now()
     accesses = db.exec(
@@ -211,4 +214,5 @@ def me(user: CurrentUser, db: DbSession, response: Response) -> MeResponse:
     return MeResponse(
         user=UserOut(id=user.id, email=user.email, display_name=user.display_name),
         patients=patients,
+        diet_agent=diet_agent_on(settings),
     )

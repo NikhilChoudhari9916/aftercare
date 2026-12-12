@@ -32,6 +32,7 @@ from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_a
 from app.auth.session import COOKIE_NAME, hash_token
 from app.config import Settings
 from app.deadline import DeadlineLLM
+from app.diet.guidance import DIET_TOPIC_QUESTION
 from app.documents.deps import get_job_runner
 from app.enrichment.openfda import OpenFdaClient
 from app.enrichment.rxnorm import RxNormClient
@@ -45,7 +46,13 @@ from app.qa.ask_limit import AskLimit, busy_reply, get_ask_limit
 from app.qa.excerpts import Evidence
 from app.qa.factory import build_openfda_client, build_retriever
 from app.qa.profile_text import render_profile_text
-from app.qa.prompts import label_explainer_prompt, load_answer_prompt, specialist_templates
+from app.qa.prompts import (
+    diet_agent_on,
+    label_explainer_prompt,
+    load_answer_prompt,
+    router_prompt_file,
+    specialist_templates,
+)
 from app.qa.retriever import Retriever
 from app.safety.context import PatientSafetyContext, safety_context
 from app.safety.gate import run_gate
@@ -70,6 +77,9 @@ class AskIn(BaseModel):
 
     # The real limit is Settings.max_question_chars; this only stops an absurd request early.
     question: str = Field(min_length=1, max_length=5000)
+    # A fixed question the app sends for one of its own pages (ADR-0073): "diet" is the
+    # Recommendations page's dietary choices. The server then asks its own words, not these.
+    topic: Literal["diet"] | None = None
 
 
 class AskOut(BaseModel):
@@ -282,6 +292,11 @@ def ask(
     if profile is None:
         raise HTTPException(status_code=404, detail="The papers have not been confirmed yet")
     question = body.question.strip()
+    preset_route = None
+    if body.topic == "diet":
+        if not diet_agent_on(settings):
+            raise HTTPException(status_code=404, detail="Dietary choices are not switched on.")
+        question, preset_route = DIET_TOPIC_QUESTION, "DIET"
     if not question:
         raise HTTPException(status_code=422, detail="Please type a question.")
     if len(question) > settings.max_question_chars:
@@ -311,9 +326,7 @@ def ask(
                 profile=profile,
                 profile_text=render_profile_text(profile),
                 answer_template=load_answer_prompt(settings.answer_prompt_version),
-                router_prompt=load_prompt(
-                    f"router_system_prompt_{settings.router_prompt_version}.txt"
-                ),
+                router_prompt=load_prompt(router_prompt_file(settings)),
                 registry=default_registry().only(ALL_AGENT_TOOLS),
                 tools=ToolContext(
                     db=db,
@@ -341,7 +354,7 @@ def ask(
                 _alert_aides(runner, db, settings, patient_id, ALERT_EMERGENCY)
                 return answer
             raise HTTPException(status_code=503, detail=COULD_NOT_ANSWER) from None
-        result = run_question(deps, question)
+        result = run_question(deps, question, preset_route=preset_route)
         if trace is not None:
             trace.outcome = result.outcome
 

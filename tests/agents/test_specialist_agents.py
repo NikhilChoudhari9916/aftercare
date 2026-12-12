@@ -58,10 +58,10 @@ def fake_tool(name: str) -> Tool:
     return Tool(name=name, description=name, input_model=NoInput, handler=_nothing)
 
 
-# Every tool any agent may have, plus one no agent may have, so each test can see the narrowing.
+# Every tool any agent may have (search_fda_label belongs to the diet agent only, ADR-0073), so
+# each test can see the narrowing.
 ALL_TOOLS = ToolRegistry(
     [SEARCH, *(fake_tool(name) for name in ALL_AGENT_TOOLS if name != SEARCH.name)]
-    + [fake_tool("search_fda_label")]
 )
 
 

@@ -1,6 +1,7 @@
 """What the model was shown that it may cite, and what may justify a number or a time.
 
-Tools return passages and labels. This keeps them by ID (D1, L1, ...) so the validators can
+Tools return passages, labels and general diet guidance. This keeps them by ID (D1, L1, G1, ...)
+so the validators can
 check that every cited ID was really retrieved and that a dose, time or name in the answer is
 backed by something. It also remembers where each source came from, for the citation tags.
 """
@@ -13,6 +14,7 @@ LABEL = "label"
 # The patient's own schedule, built by code (ADR-0076): cited as "From your schedule".
 SCHEDULE = "schedule"
 SCHEDULE_SOURCE_ID = "S1"
+GUIDANCE = "guidance"  # general diet guidance and this patient's diet cautions (ADR-0073)
 
 
 class SourceBook:
@@ -21,7 +23,19 @@ class SourceBook:
         self.meta: dict[str, dict[str, Any]] = {}  # id -> where it came from, for the UI
         self.evidence: list[str] = []  # other text that may justify a time, such as the schedule
         self._label_ids: dict[str, str] = {}
+        self._guidance_ids: dict[str, str] = {}  # item or caution key -> G#
         self.paper_search_completed = False
+
+    def _guidance_id(self, key: str) -> str:
+        found = self._guidance_ids.get(key)
+        if found is None:
+            found = f"G{len(self._guidance_ids) + 1}"
+            self._guidance_ids[key] = found
+        return found
+
+    def guidance_id(self, item_id: str) -> str | None:
+        """The G# a guidance food item was given, if the agent read it."""
+        return self._guidance_ids.get(f"item:{item_id}")
 
     def add_tool_result(self, name: str, result: dict[str, Any]) -> dict[str, Any]:
         """Record a tool's result and return what to hand back to the model.
@@ -82,6 +96,36 @@ class SourceBook:
             # Code wrote every word, so the schedule is a source an answer may cite (ADR-0076).
             self.texts[SCHEDULE_SOURCE_ID] = data["summary"]
             self.meta[SCHEDULE_SOURCE_ID] = {"kind": SCHEDULE, "page": None}
+
+        if name == "read_diet_guidance":
+            # Every food item and every caution gets its own ID, so each line of the answer can
+            # cite exactly what backs it, and code can check the cautions (ADR-0073).
+            items = []
+            for item in data.get("items", []):
+                gid = self._guidance_id(f"item:{item['id']}")
+                self.texts[gid] = f"{item['text']} {item['why']}"
+                self.meta[gid] = {
+                    "kind": GUIDANCE,
+                    "page": None,
+                    "item": item["id"],
+                    "source": item["source_name"],
+                }
+                items.append({**item, "id": gid})
+            cautions = []
+            for caution in data.get("cautions", []):
+                gid = self._guidance_id(f"caution:{caution['id']}")
+                self.texts[gid] = caution["text"]
+                self.meta[gid] = {
+                    "kind": GUIDANCE,
+                    "page": None,
+                    "caution": caution["kind"],
+                    "foods": list(caution["foods"]),
+                    "source": "Your confirmed papers and medicine list",
+                }
+                foods = [self._guidance_id(f"item:{food}") for food in caution["foods"]]
+                cautions.append({**caution, "id": gid, "foods": foods})
+            return {**result, "data": {"items": items, "cautions": cautions}}
+
         if name in ("get_schedule", "lookup_rxnorm"):
             self.evidence.append(json.dumps(data))
         return result

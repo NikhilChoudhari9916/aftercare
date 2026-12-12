@@ -945,6 +945,16 @@ YOUR_CHANGES_LEAD = (
     "AfterCare uses what you entered. Your papers' own words are shown next to each change."
 )
 RECOMMENDATIONS_EMPTY = "Your papers do not list any food or drink limits."
+# The diet agent (ADR-0073), below the papers' own limits: it answers in Ask, with its sources.
+DIET_GUIDANCE_TITLE = "What else to eat"
+DIET_GUIDANCE_LEAD = (
+    "The diet agent reads your papers, your medicines and general healthy-eating guidance, and "
+    "suggests foods to include and what to ask your care team about first."
+)
+DIET_ASK_BUTTON = "Ask the diet agent"
+DIET_QUESTION = "What foods should I include in my diet?"
+# The fixed questions an Ask link may send (no text from the address is ever sent).
+ASK_TOPICS = {"diet": DIET_QUESTION}
 SUMMARY_FOOD_LINK = (
     "Your food and drink limits are on the Recommendations page, to read whenever you like."
 )
@@ -1057,7 +1067,7 @@ ASK_EXAMPLES = (
     "Which medicine is new?",
     "When is my next visit?",
 )
-ANSWER_TAG = re.compile(r"\[([DLTS]\d+)\]")
+ANSWER_TAG = re.compile(r"\[([DLTSG]\d+)\]")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 
 
@@ -1101,8 +1111,8 @@ def answer_html(text: str, labels: dict[str, str], kinds: dict[str, str] | None 
             return ""
         kind = (kinds or {}).get(source_id)
         if kind is not None and kind != "paper":
-            # A drug label, a term definition or the patient's own schedule never looks like
-            # the patient's papers (ADR-0048, ADR-0076).
+            # A drug label, a term definition, the patient's own schedule or general diet
+            # guidance never looks like the patient's papers (ADR-0048, ADR-0073, ADR-0076).
             return f'<span class="ac-cite-label">{escape(label)}</span>'
         return (
             f'<span class="ac-cite" role="button" tabindex="0" data-cite="{source_id}">'

@@ -1,6 +1,7 @@
 """Recommendations: the food and drink limits from the patient's papers, to come back to.
 
-Read-only and open to an aide (ADR-0056). The words are the papers' own; nothing is added.
+The papers' limits come first, in their own words. With the diet agent switched on (ADR-0073),
+a button below them asks it in Ask, where its answer shows each source.
 """
 
 from fastapi import Request
@@ -11,6 +12,9 @@ from ui.backend import backend, session_token
 from ui.components.basics import button
 from ui.components.shell import app_shell
 from ui.content import (
+    DIET_ASK_BUTTON,
+    DIET_GUIDANCE_LEAD,
+    DIET_GUIDANCE_TITLE,
     FOOD_AND_DRINK_TITLE,
     RECOMMENDATIONS_EMPTY,
     RECOMMENDATIONS_LEAD,
@@ -61,4 +65,9 @@ async def recommendations_page(request: Request) -> None:
                         ).classes("ac-small")
                     if line.source_page:
                         ui.label(f"From your papers, page {line.source_page}").classes("ac-small")
+        if me.diet_agent:
+            with ui.column().classes("ac-card fade-up gap-3"):
+                ui.label(DIET_GUIDANCE_TITLE).classes("ac-h2")
+                ui.label(DIET_GUIDANCE_LEAD)
+                button(DIET_ASK_BUTTON, href="/ask?topic=diet", fit=True)
         button("Home", kind="ghost", href="/")

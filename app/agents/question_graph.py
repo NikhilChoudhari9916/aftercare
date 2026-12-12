@@ -50,6 +50,9 @@ from app.agents.understanding import (
     grounded_focus,
 )
 from app.config import Settings
+from app.diet.checks import diet_failures, guidance_ids, release_diet
+from app.diet.checks import label_ids as read_label_ids
+from app.diet.guidance import diet_footer, diet_list_reply
 from app.documents.changes import EDITED_ITEMS_NOTE
 from app.enrichment.openfda import LabelText
 from app.llm import LLM, LLMError, LLMResponse
@@ -78,9 +81,9 @@ from app.qa.medicine_answers import (
     missing_medicines,
     selected_entries,
 )
-from app.qa.prompts import fill_prompt
+from app.qa.prompts import diet_agent_on, fill_prompt
 from app.qa.references import REFERENCE, named_medicines, resolve_reference
-from app.qa.sources import LABEL, PAPERS, SCHEDULE, SourceBook
+from app.qa.sources import GUIDANCE, LABEL, PAPERS, SCHEDULE, SourceBook
 from app.qa.validators import (
     Check,
     Failure,
@@ -113,7 +116,15 @@ SCHEDULE_TOOLS = (
     "search_patient_document",
     "get_schedule",  # context for grouping by time of day; never citable evidence
 )
-AGENT_TOOLS = {"MEDICINE": MEDICATION_TOOLS, "SUMMARY": SUMMARY_TOOLS, "SCHEDULE": SCHEDULE_TOOLS}
+# The diet agent (ADR-0073): the papers, the sourced guidance with this patient's cautions, and a
+# medicine's label warnings. It runs only when DIET_AGENT is on.
+DIET_TOOLS = ("read_diet_guidance", "search_patient_document", "search_fda_label")
+AGENT_TOOLS = {
+    "MEDICINE": MEDICATION_TOOLS,
+    "SUMMARY": SUMMARY_TOOLS,
+    "SCHEDULE": SCHEDULE_TOOLS,
+    "DIET": DIET_TOOLS,
+}
 # Only for a question read as "what is it for" (ADR-0070): a label's general use, cited as [L#].
 PURPOSE_TOOLS = ("read_label_purposes",)
 ALL_AGENT_TOOLS = tuple(
@@ -133,6 +144,7 @@ CODE_WRITTEN_ROUTES = frozenset(
         "LABEL_PURPOSES",  # code writes the reply; only checked label phrases come from a model
         "PAPER_LIST",
         "PAPER_EXCERPT",
+        "DIET_LIST",  # the code-written diet list, after the diet agent's answer failed
         "CLARIFY",
         "ABBREVIATION_KEY",
     }
@@ -151,7 +163,7 @@ class Route(BaseModel):
 
     model_config = ConfigDict(json_schema_extra=all_fields_required)
 
-    route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
+    route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "DIET", "OUT_OF_SCOPE"]
     rewritten_question: str
     focus_medicine: str | None = None
     # The router's reading of the message (ADR-0070); code checks the medicine it names.
@@ -161,7 +173,7 @@ class Route(BaseModel):
 
 class Citation(BaseModel):
     id: str  # such as "D1"
-    kind: Literal["paper", "label", "term", "schedule"]
+    kind: Literal["paper", "label", "term", "schedule", "guidance"]
     page: int | None = None
     label: str  # the words the tag shows: "From your papers, page 1"
 
@@ -256,6 +268,8 @@ class QuestionDeps:
     # Used only when settings.specialist_agents is on (ADR-0063).
     summary_template: str = ""
     schedule_template: str = ""
+    # Used only when the diet agent is on too (ADR-0073).
+    diet_template: str = ""
     # Used only when the orchestrator is on (ADR-0065).
     planner_prompt: str = ""
     # "What is each of my medicines for?" in plain words (ADR-0069); "" turns that reply off.
@@ -347,9 +361,15 @@ def build_question_graph(
         "MEDICINE": deps.answer_template,
         "SUMMARY": deps.summary_template,
         "SCHEDULE": deps.schedule_template,
+        "DIET": deps.diet_template,
     }
-    # Without the specialist agents, only the medication agent runs (ADR-0044).
-    agent_routes = tuple(AGENT_TOOLS) if settings.specialist_agents else ("MEDICINE",)
+    # Without the specialist agents, only the medication agent runs (ADR-0044); the diet agent
+    # runs only when it is switched on as well (ADR-0073).
+    agent_routes = (
+        tuple(r for r in AGENT_TOOLS if r != "DIET" or diet_agent_on(settings))
+        if settings.specialist_agents
+        else ("MEDICINE",)
+    )
 
     def _agent_route(state: QuestionState) -> str:
         """Which agent is answering. Anything unexpected is the medication agent, as before."""
@@ -380,7 +400,10 @@ def build_question_graph(
         return named or [m.name_as_written for m in deps.profile.medicines]
 
     def word_limit(state: QuestionState) -> int:
-        """A question about several medicines gets a short sentence for each (ADR-0070)."""
+        """A question about several medicines gets a short sentence for each (ADR-0070), and a
+        diet answer a short list of foods (ADR-0073)."""
+        if _agent_route(state) == "DIET":
+            return settings.diet_answer_words
         if list_intent(state) is None:
             return settings.max_answer_words
         extra = settings.words_per_listed_medicine * len(asked_medicines(state))
@@ -789,6 +812,16 @@ def build_question_graph(
         """The code-written reply for a list or purpose question, when the agent's own answer
         failed its checks, could not be released or ran out of time (ADR-0070). None means no
         such reply applies. After a timeout no drug label is looked up: there is no time left."""
+        if _agent_route(state) == "DIET":
+            # The code-written list, with the papers' own limits first (ADR-0073).
+            return {
+                "outcome": "answered",
+                "route": "DIET_LIST",
+                "reply": f"{diet_list_reply(deps.profile)}\n\n{diet_footer(deps.profile)}",
+                "followups": [],
+                "cited": [],
+                "evidence": [],
+            }
         intent = list_intent(state)
         has_time = state.get("stop") != "timeout"
         lookups = deps.tools.openfda is not None and deps.tools.db is not None and has_time
@@ -857,6 +890,8 @@ def build_question_graph(
     def after_load(state: QuestionState) -> str:
         if state.get("historical_gap"):
             return END
+        if state.get("preset_route"):
+            return "router"  # the app chose the route for its own fixed question
         if orchestrator_on(settings) and state["tier"] != Tier.CARE_TEAM:
             return "planner"
         return "router"
@@ -900,6 +935,8 @@ def build_question_graph(
         route = decision.route
         if route == "SUMMARY" and not settings.specialist_agents:
             route = "MEDICINE"  # the medication agent answered these before ADR-0063
+        if route == "DIET" and "DIET" not in agent_routes:
+            route = "MEDICINE"  # without the diet agent, the medication agent answers (ADR-0073)
         if state["tier"] == Tier.CARE_TEAM:
             route = "MEDICINE"  # a symptom always gets the care-team answer
 
@@ -1079,10 +1116,18 @@ def build_question_graph(
             settings=settings,
             evidence=sources.evidence,
             reader_name=preferred_reader_name(state.get("original_question") or state["question"]),
-            # Only an answer about several medicines gets the larger limit and the lighter
-            # reading-level scoring of their repeated names (ADR-0070); one medicine keeps both.
-            max_words=limit if list_intent(state) else None,
+            # Only an answer about several medicines, or a diet list (ADR-0073), gets the larger
+            # limit and the lighter reading-level scoring of repeated names (ADR-0070); an answer
+            # about one medicine keeps both.
+            max_words=limit if list_intent(state) or _agent_route(state) == "DIET" else None,
         )
+        if result.passed and tier != Tier.EMERGENCY and _agent_route(state) == "DIET":
+            # The diet agent decides what to suggest; code checks its cautions (ADR-0073).
+            problems = diet_failures(parse_answer(raw).visible, sources)
+            if problems:
+                result = ValidationResult(
+                    failures=[Failure(check=Check.DIET_CAUTION, detail=" ".join(problems))]
+                )
         if result.passed and tier != Tier.EMERGENCY and list_intent(state):
             # A list or purposes answer must name every medicine it asks about (ADR-0061,
             # ADR-0070); a gap goes back to the model once with the names, not to the patient.
@@ -1115,10 +1160,9 @@ def build_question_graph(
                     "attempts": state["attempts"] + 1,
                     "failed_checks": [*state["failed_checks"], Check.UNSUPPORTED_CLAIM.value],
                 }
+            diet = _agent_route(state) == "DIET"
             labels = (
-                frozenset(cid for cid, meta in sources.meta.items() if meta["kind"] == LABEL)
-                if state.get("ask") == "PURPOSE"
-                else frozenset()
+                read_label_ids(sources) if state.get("ask") == "PURPOSE" or diet else frozenset()
             )
             result = check_paper_support(
                 raw,
@@ -1131,6 +1175,7 @@ def build_question_graph(
                 schedule_ids=frozenset(
                     cid for cid, meta in sources.meta.items() if meta["kind"] == SCHEDULE
                 ),
+                guidance_ids=guidance_ids(sources) if diet else frozenset(),
             )
         return {
             "validation": result,
@@ -1157,7 +1202,8 @@ def build_question_graph(
     def fallback(state: QuestionState) -> dict[str, Any]:
         # A list or purpose question still gets its code-written reply from the original rows
         # and the drug label (ADR-0061, ADR-0048, ADR-0069, ADR-0070).
-        coded = written_by_code(state) if settings.answer_release == "model" else None
+        model_mode = settings.answer_release == "model" or _agent_route(state) == "DIET"
+        coded = written_by_code(state) if model_mode else None
         if coded is not None:
             return coded
         # Exact original text is a useful safe response when generated wording fails.
@@ -1217,11 +1263,41 @@ def build_question_graph(
             "cited": [],
         }
 
+    def finalize_diet(state: QuestionState) -> dict[str, Any]:
+        """The diet agent's answer after its last gate, or the code-written list (ADR-0073).
+        Excerpt mode shows no model wording (ADR-0046), so it gets the list as well."""
+        released = (
+            release_diet(state["last_reply"].text, state["sources"])
+            if settings.answer_release == "model"
+            else None
+        )
+        if released is None or released.blocked:
+            coded = written_by_code(state)
+            blocked = [Check.UNSUPPORTED_CLAIM.value] if released is not None else []
+            return {
+                **coded,
+                "code_written": True,
+                "failed_checks": [*state["failed_checks"], *blocked],
+            }
+        return {
+            "outcome": "answered",
+            "reply": f"{released.text}\n\n{diet_footer(deps.profile)}",
+            "code_written": False,
+            "followups": choose_followups(
+                state["question"], tier=state["tier"], focus_medicine=state.get("focus_medicine")
+            ),
+            "cited": released.cited,
+            "evidence": released.evidence,
+            "failed_checks": state["failed_checks"],
+        }
+
     def finalize(state: QuestionState) -> dict[str, Any]:
         parsed = parse_answer(state["last_reply"].text)  # the hidden <analysis> is dropped here
         known = state["sources"].texts
         cited = [cid for cid in dict.fromkeys(cited_ids(parsed.visible)) if cid in known]
         said_911 = plain_text(parsed.visible) == TIER1_MESSAGE
+        if not said_911 and _agent_route(state) == "DIET":
+            return finalize_diet(state)
         release = release_answer if settings.answer_release == "model" else release_excerpts
         excerpt = (
             release(
@@ -1493,6 +1569,14 @@ def _citations(sources: SourceBook, cited: list[str]) -> list[Citation]:
         elif meta["kind"] == SCHEDULE:
             # The patient's own schedule, never styled as their papers (ADR-0076).
             found.append(Citation(id=cid, kind="schedule", label="From your schedule"))
+        elif meta["kind"] == GUIDANCE:
+            # General guidance, never styled as the patient's own papers (ADR-0073).
+            label = (
+                "Diet caution"
+                if meta.get("caution")
+                else f"General guidance: {meta['source'].split(',')[0].split(' (')[0]}"
+            )
+            found.append(Citation(id=cid, kind="guidance", label=label))
         else:
             found.append(Citation(id=cid, kind="label", label="From the drug label"))
     return found
@@ -1535,14 +1619,21 @@ def _result(deps: QuestionDeps, state: QuestionState, started: float) -> Questio
     )
 
 
-def run_question(deps: QuestionDeps, question: str) -> QuestionResult:
-    """Run the question graph once. Any unexpected error ends in the safe fallback message."""
+def run_question(
+    deps: QuestionDeps, question: str, preset_route: str | None = None
+) -> QuestionResult:
+    """Run the question graph once. Any unexpected error ends in the safe fallback message.
+
+    `preset_route` is for a fixed question the app itself sends, such as the Recommendations
+    page's dietary choices (ADR-0073): it skips the planner and the router's model, never the
+    gate, the checks or the Tier 2 rule (a symptom still goes to the medication agent)."""
     graph = build_question_graph(deps)
     started = deps.clock()
+    initial: dict[str, Any] = {"question": question, "started": started}
+    if preset_route is not None:
+        initial["preset_route"] = preset_route
     try:
-        state = graph.invoke(
-            {"question": question, "started": started}, {"recursion_limit": RECURSION_LIMIT}
-        )
+        state = graph.invoke(initial, {"recursion_limit": RECURSION_LIMIT})
     except Exception as error:  # noqa: BLE001  (safety path: any failure means the safe fallback)
         # The type and the place only: an exception's message can hold patient text (ADR-0031).
         logger.error("question graph failed: %s at %s", type(error).__name__, _where(error))

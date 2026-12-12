@@ -142,6 +142,16 @@ class Settings(BaseModel):
     # One label lookup per medicine runs outside the agent's tool limit, so the step stops
     # starting new lookups after this long; the rest are sent to the pharmacist.
     label_lookup_seconds: float = 20.0
+    # The diet agent (ADR-0073, on since the owner's decision of 2026-12-12): a specialist agent
+    # under the orchestrator for "what should I eat?". It reads the papers, a sourced guidance
+    # list with this patient's cautions, and drug-label warnings, and writes the answer; code
+    # checks it. On, the router and planner prompts below replace the default ones (they add the
+    # DIET route). A clinician has not yet reviewed data/diet_guidance.yaml.
+    diet_agent: bool = True
+    diet_agent_prompt_version: str = "v2"  # prompts/diet_agent_system_prompt_{version}.txt
+    diet_router_prompt_version: str = "v5"  # router v4 plus the DIET route
+    diet_planner_prompt_version: str = "v3"  # planner v2 plus the DIET route
+    diet_answer_words: int = 120  # a short list of foods, each with its own citation
     external_timeout_seconds: float = 5.0
     # One drug-label lookup may try several names and fields; all of it stops by then.
     external_total_seconds: float = 10.0
