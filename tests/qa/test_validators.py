@@ -278,6 +278,24 @@ def test_a_care_team_answer_for_papers_with_no_contact_says_so_plainly():
     ]
 
 
+def test_a_care_team_with_no_phone_number_accepts_the_line_code_writes():
+    # Code leads with the generic line when no contact has a phone (app/qa/care_lead.py).
+    no_phone = ExtractedContact(
+        name="Cardiology clinic", phone="", hours=None, source_quote="Cardiology", source_page=1
+    )
+    profile = confirmed().model_copy(update={"care_team": [no_phone]})
+
+    assert (
+        failed(
+            f"{NO_CARE_TEAM_LINE} Your papers say to rest. [D4]", Tier.CARE_TEAM, profile=profile
+        )
+        == []
+    )
+    assert failed("Your papers say to rest. [D4]", Tier.CARE_TEAM, profile=profile) == [
+        "NO_CARE_TEAM"
+    ]
+
+
 def test_a_general_question_does_not_need_the_care_team():
     assert failed("Your papers say to take furosemide in the morning. [D1]") == []
 

@@ -544,7 +544,9 @@ def _first_sentence(text: str) -> str:
 
 
 def _names_care_team(text: str, profile: ConfirmedProfile) -> bool:
-    if not profile.care_team:
+    # With no contact that has a phone, code leads with the generic line (app/qa/care_lead.py),
+    # so the check must accept that line too, or every Tier 2 answer would fail.
+    if not any(contact.phone for contact in profile.care_team):
         return NO_CARE_TEAM_LINE.casefold().rstrip(".") in text.casefold()
     lowered = text.casefold()
     return any(
