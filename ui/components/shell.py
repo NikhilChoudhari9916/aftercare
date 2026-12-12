@@ -9,15 +9,16 @@ from ui.content import sign_out_form
 
 # Ask is a patient's home once the papers are confirmed (ADR-0068). Uploading and reviewing
 # papers live in the account menu: they are a once-off, not something done every day.
+# The Summary is folded into the Ask home (ADR-0077); its full page stays one click away there.
 OWNER_LINKS = [
     ("Ask", "/"),
-    ("Summary", "/summary"),
     ("Schedule", "/schedule"),
     ("Recommendations", "/recommendations"),
     ("Visit prep", "/visit-prep"),
     ("People", "/access"),
 ]
 PAPER_LINKS = [
+    ("Your summary", "/summary"),
     ("Upload new papers", "/upload"),
     ("Review your papers", "/confirm"),
 ]

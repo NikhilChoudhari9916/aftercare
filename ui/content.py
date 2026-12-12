@@ -1006,6 +1006,54 @@ def build_steps(items: Sequence) -> list[Step]:
     return steps
 
 
+# --- quick setup (ADR-0077): only what needs a look, then one confirmation ---
+
+QUICK_TITLE = "Check what we found"
+QUICK_ALL_BUTTON = "Review everything one by one"
+QUICK_READY_ONLY = "Everything matches your papers word for word."
+QUICK_REVIEW_LEAD = "Here is what you decided. Confirm to start using AfterCare."
+
+
+def needs_a_look(item) -> bool:
+    """An item the patient should see before it is kept: its words were not found in the PDF,
+    a medicine lacks its dose or how often, or a course has a length but no last day. Allergies,
+    warning signs and notes are always read (ADR-0056), so they are shown too."""
+    if item.section in READ_AND_UNDERSTAND_SECTIONS:
+        return True
+    if item.quote_status == "not_found":
+        return True
+    if item.section == "medicines":
+        data = item.data
+        # A stopped or paused medicine has nothing to take, so no dose or schedule is missing.
+        active = data.get("status") not in ("STOPPED", "PAUSED")
+        if active and (not data.get("dose") or not data.get("frequency")):
+            return True
+        if item.course == "needs_last_day":
+            return True
+    return False
+
+
+def quick_setup_lead(total: int, to_check: int) -> str:
+    """ "We found 14 items. 11 match your papers word for word. 3 need a quick look." """
+    ready = total - to_check
+    found = f"We found {total} item{'s' if total != 1 else ''} in your papers."
+    if not to_check:
+        return f"{found} {QUICK_READY_ONLY}"
+    matched = (
+        "1 matches your papers word for word and is ready."
+        if ready == 1
+        else f"{ready} match your papers word for word and are ready."
+    )
+    look = "1 needs a quick look." if to_check == 1 else f"{to_check} need a quick look."
+    return f"{found} {matched} {look}"
+
+
+def quick_kept_note(count: int) -> str:
+    """Said on the last step: what Confirm keeps without a separate look."""
+    noun = "item that matches" if count == 1 else "items that match"
+    return f"Confirm also keeps the {count} {noun} your papers word for word."
+
+
 def step_heading(number: int, total: int, label: str) -> str:
     return f"Step {number} of {total} · {label}"
 
@@ -1054,6 +1102,19 @@ def medicine_card_chip(status: str, as_needed: bool) -> tuple[str, str] | None:
     """(words, kind) for a medicine card. A stopped or paused one keeps its own word."""
     kind = "AS_NEEDED" if as_needed and status not in ("STOPPED", "PAUSED") else status
     return (STATUS_WORDS[kind], kind) if kind in STATUS_WORDS else None
+
+
+# The Summary, folded into the Ask home (ADR-0077): the papers at a glance, details one click away.
+GLANCE_TITLE = "Your papers at a glance"
+GLANCE_DETAILS = "See every detail"
+
+
+def glance_heading(medicine_count: int, changed_count: int) -> str:
+    """ "Your papers at a glance · 8 medicines · 3 changed" """
+    parts = [GLANCE_TITLE, f"{medicine_count} medicine{'s' if medicine_count != 1 else ''}"]
+    if changed_count:
+        parts.append(f"{changed_count} changed")
+    return " · ".join(parts)
 
 
 def ask_about_question(name: str) -> str:

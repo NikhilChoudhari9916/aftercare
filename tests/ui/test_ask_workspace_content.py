@@ -290,3 +290,10 @@ def test_the_agent_trail_reads_as_steps():
         "Safety check → Planner → Medication agent"
     )
     assert agent_trail_text([]) == ""
+
+
+def test_the_glance_heading_counts_medicines_and_changes():
+    from ui.content import glance_heading
+
+    assert glance_heading(8, 3) == "Your papers at a glance · 8 medicines · 3 changed"
+    assert glance_heading(1, 0) == "Your papers at a glance · 1 medicine"
