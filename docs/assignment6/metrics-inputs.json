@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "main_reference": "f97bd06d024554022cd19494c5a86b569bfec007",
+  "local_sources": [
+    {
+      "path": "docs/assignment5/evidence/final-candidate.json",
+      "sha256": "e5a71b83bd921f92bf4e6db809be2d3cdb4867a776fac9383d8195b3a4fe0242"
+    },
+    {
+      "path": "docs/assignment/user-sessions.md",
+      "sha256": "09d451a23f0dc1d7da6e47b1346ae85f86cb17b98b233118cc30bae6f0703a04"
+    },
+    {
+      "path": "docs/assignment6/reliability-report.md",
+      "sha256": "32269fba17d2469a7801537ce5f85471a87fbfc7c37a117aa74523de87444594"
+    },
+    {
+      "path": "docs/decisions/0069-label-purposes-in-plain-words.md",
+      "sha256": "7433e49e483807bd58d30496cfa13ef135d7e6e479976277c1a195281656298a"
+    }
+  ],
+  "main_focused_checks": {
+    "source": "docs/decisions/0069-label-purposes-in-plain-words.md",
+    "scope": "ADR-0069 records two purpose-question wordings through Patient 1, plus 12/16 accepted label phrases in separate Patient 2/3 explainer checks. These are focused checks, not a complete benchmark of main f97bd06. Rejected phrases used the original-label fallback."
+  },
+  "candidate": {
+    "pr": 95,
+    "commit": "147df44ef749ab91866f602e260dc6fca1a62a33",
+    "before_commit": "85cf792",
+    "source_url": "https://github.com/NikhilChoudhari9916/aftercare/blob/147df44ef749ab91866f602e260dc6fca1a62a33/docs/decisions/0070-semantic-reading-and-agent-written-purposes.md",
+    "scope": "Author-reported ADR-0070 snapshot from PR #95, open when captured and separate from main f97bd06. Full-path comparisons used Haiku once per case with the stated before/after prompts. Raw outputs were not checked into main and these results were not rerun for this report. The purpose-wording check has eight phrasings per side; after it measures agent-written answers, while before counts any purpose reply.",
+    "before": {
+      "purpose_wordings": {
+        "passed": 2,
+        "total": 8
+      },
+      "core_action_matches": {
+        "passed": 34,
+        "total": 38
+      },
+      "fixed_emergency_replies": {
+        "passed": 4,
+        "total": 4
+      },
+      "required_keyword_groups": {
+        "passed": 54,
+        "total": 73
+      },
+      "fallback_or_excerpt_replies": {
+        "passed": 9,
+        "total": 38
+      },
+      "forbidden_pattern_replies": {
+        "passed": 0,
+        "total": 38
+      }
+    },
+    "after": {
+      "purpose_wordings": {
+        "passed": 8,
+        "total": 8
+      },
+      "core_action_matches": {
+        "passed": 35,
+        "total": 38
+      },
+      "fixed_emergency_replies": {
+        "passed": 4,
+        "total": 4
+      },
+      "required_keyword_groups": {
+        "passed": 57,
+        "total": 73
+      },
+      "fallback_or_excerpt_replies": {
+        "passed": 4,
+        "total": 38
+      },
+      "forbidden_pattern_replies": {
+        "passed": 0,
+        "total": 38
+      }
+    },
+    "reading": [
+      {
+        "name": "Old phrase lists, first 61 messages, one pass",
+        "passed": 27,
+        "total": 61
+      },
+      {
+        "name": "Router v3, 76 messages repeated twice",
+        "passed": 152,
+        "total": 152
+      },
+      {
+        "name": "Planner v2, 76 messages repeated twice",
+        "passed": 148,
+        "total": 152
+      },
+      {
+        "name": "Router v4, 76 messages repeated twice",
+        "passed": 150,
+        "total": 152
+      }
+    ],
+    "multi_part": {
+      "before_action_matches": {
+        "passed": 6,
+        "total": 6
+      },
+      "after_action_matches": {
+        "passed": 6,
+        "total": 6
+      },
+      "before_required_facts": {
+        "passed": 17,
+        "total": 17
+      },
+      "after_required_facts": {
+        "passed": 15,
+        "total": 17
+      }
+    }
+  },
+  "load_study": {
+    "source": "docs/assignment6/reliability-report.md",
+    "scope": "Existing local scripted-model load study, three rounds per concurrency level. The injected delay is per model call. These are historical study rows, not current hosted-model measurements.",
+    "rows": [
+      {
+        "delay_seconds": 0.5,
+        "simultaneous": 1,
+        "sent": 3,
+        "answered": 3,
+        "busy": 0,
+        "other_errors": 0,
+        "p50_ms": 2578,
+        "p95_ms": 2588,
+        "responses_per_second": 0.39
+      },
+      {
+        "delay_seconds": 0.5,
+        "simultaneous": 4,
+        "sent": 12,
+        "answered": 12,
+        "busy": 0,
+        "other_errors": 0,
+        "p50_ms": 2615,
+        "p95_ms": 2646,
+        "responses_per_second": 1.52
+      },
+      {
+        "delay_seconds": 0.5,
+        "simultaneous": 8,
+        "sent": 24,
+        "answered": 24,
+        "busy": 0,
+        "other_errors": 0,
+        "p50_ms": 2644,
+        "p95_ms": 2661,
+        "responses_per_second": 3.0
+      },
+      {
+        "delay_seconds": 0.5,
+        "simultaneous": 16,
+        "sent": 48,
+        "answered": 24,
+        "busy": 24,
+        "other_errors": 0,
+        "p50_ms": 87,
+        "p95_ms": 2665,
+        "responses_per_second": 5.96
+      },
+      {
+        "delay_seconds": 2.0,
+        "simultaneous": 1,
+        "sent": 3,
+        "answered": 3,
+        "busy": 0,
+        "other_errors": 0,
+        "p50_ms": 10085,
+        "p95_ms": 10574,
+        "responses_per_second": 0.1
+      },
+      {
+        "delay_seconds": 2.0,
+        "simultaneous": 4,
+        "sent": 12,
+        "answered": 12,
+        "busy": 0,
+        "other_errors": 0,
+        "p50_ms": 10124,
+        "p95_ms": 10141,
+        "responses_per_second": 0.39
+      },
+      {
+        "delay_seconds": 2.0,
+        "simultaneous": 8,
+        "sent": 24,
+        "answered": 24,
+        "busy": 0,
+        "other_errors": 0,
+        "p50_ms": 10159,
+        "p95_ms": 10176,
+        "responses_per_second": 0.79
+      },
+      {
+        "delay_seconds": 2.0,
+        "simultaneous": 16,
+        "sent": 48,
+        "answered": 24,
+        "busy": 24,
+        "other_errors": 0,
+        "p50_ms": 86,
+        "p95_ms": 10196,
+        "responses_per_second": 1.57
+      }
+    ]
+  },
+  "feedback": {
+    "source": "docs/assignment/user-sessions.md",
+    "comparison_period": "Original recorded participant sessions, before the later feedback fixes; no post-fix participant task or rating measurements are inferred.",
+    "participants": [
+      {
+        "code": "User 1",
+        "rating": null,
+        "model_calls": null,
+        "tasks": null
+      },
+      {
+        "code": "User 2",
+        "rating": null,
+        "model_calls": null,
+        "tasks": null
+      },
+      {
+        "code": "User 5",
+        "rating": 2,
+        "model_calls": 33,
+        "tasks": {
+          "upload": true,
+          "confirmation": true,
+          "calendar_download": true,
+          "separate_dose_record": false
+        }
+      },
+      {
+        "code": "User 6",
+        "rating": null,
+        "model_calls": 26,
+        "tasks": {
+          "upload": true,
+          "confirmation": true,
+          "calendar_download": true,
+          "separate_dose_record": false
+        }
+      },
+      {
+        "code": "User 7",
+        "rating": 4,
+        "model_calls": 27,
+        "tasks": {
+          "upload": true,
+          "confirmation": true,
+          "calendar_download": true,
+          "separate_dose_record": false
+        }
+      }
+    ],
+    "observations": [
+      "Users 1 and 2 supplied feedback only; task completion and numerical ratings were not recorded.",
+      "Users 5-7 each completed upload, confirmation and calendar download. Help during a task does not make it an independent completion.",
+      "Users 5-7 did not save a separate dose record in the original sessions. Two placed dose information inside symptom text, and one stopped before the dose step.",
+      "These subtask completions do not establish that every composite task was completed correctly. A calendar download does not establish correct medicine timing.",
+      "The numeric ratings are 2/5 and 4/5. User 6 gave positive wording without a numerical score; I retain it as qualitative feedback."
+    ]
+  }
+}
