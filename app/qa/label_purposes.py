@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, Field
 
 from app.extraction.quote_check import normalize_for_matching
-from app.qa.excerpts import CONDITION_TERMS
+from app.qa.excerpts import DISEASE_TYPE, unsupported_terms
 from app.qa.label_purpose import label_excerpt
 from app.qa.validators import _check_advice, _check_diagnosis
 from app.safety.messages import NO_CARE_TEAM_LINE
@@ -29,27 +29,8 @@ MIN_LABEL_WORDS = 3  # a quote shorter than this proves nothing
 _LABEL_ID = re.compile(r"L\d{1,6}")
 _NOT_ALLOWED = re.compile(r"\d|[\[\]*\"“”\n]|\b(?:you|your|yours|yourself)\b", re.IGNORECASE)
 _MARKUP = re.compile(r"[\[\]*]")
-# "type 2 diabetes" is a name, not an amount: allowed when the label itself says it.
-_DISEASE_TYPE = re.compile(r"\btype [12]\b", re.IGNORECASE)
-# A plain word may explain a medical one ("edema (swelling)"), so a condition word in the phrase
-# counts as supported when the label uses it or one of these medical twins.
-PLAIN_TWINS = {
-    "swell|swollen": "swell|swollen|edema|oedema",
-    "fluid": "fluid|edema|oedema|diure",
-    "blood pressure": "blood pressure|hypertens|hypotens",
-    "heart": "heart|cardi|coronary|angina|myocard",
-    "kidney": "kidney|renal|nephr",
-    "liver": "liver|hepat|cirrho",
-    "clot": "clot|thromb|embol",
-    "rhythm": "rhythm|arrhythm|fibrillat",
-    "cholesterol": "cholesterol|lipid|lipoprotein",
-    "pain": "pain|analges",
-    "fever": "fever|pyre",
-    "breath": "breath|dyspn|respirat",
-    "blood sugar": "blood sugar|glucose|glycem|diabet",
-    "allerg": "allerg|hypersensitiv",
-    "sleep": "sleep|insomni|hypnotic",
-}
+# "type 2 diabetes" is a name, not an amount; shared with Ask's last gate (excerpts.py).
+_DISEASE_TYPE = DISEASE_TYPE
 
 
 class PlainUse(BaseModel):
@@ -111,19 +92,6 @@ def checked_use(use: str, label_words: str, label_purpose: str) -> str | None:
     if _check_advice([phrase]) or _check_diagnosis([phrase]):
         return None
     return phrase[:1].lower() + phrase[1:]
-
-
-def unsupported_terms(phrase: str, label_text: str) -> list[str]:
-    """Condition words in the phrase that the label supports neither directly nor through a
-    medical twin (ADR-0059's rule, allowing a plain explanation of a medical word)."""
-    missing = []
-    for term in CONDITION_TERMS:
-        if not re.search(rf"\b(?:{term})", phrase, re.I):
-            continue
-        twins = PLAIN_TWINS.get(term, term)
-        if not re.search(rf"\b(?:{twins})", label_text, re.I):
-            missing.append(term)
-    return missing
 
 
 def plain_uses(answer: PlainUses, labels: dict[str, LabelFound]) -> dict[str, str]:

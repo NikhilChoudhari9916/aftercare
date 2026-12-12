@@ -509,3 +509,26 @@ def test_formulation_scoring_does_not_make_an_invented_dose_or_uncited_fact_vali
 )
 def test_attribution_does_not_excuse_a_new_instruction_after_a_colon(answer):
     assert Check.MEDICINE_ADVICE in failed(answer)
+
+
+# --- a question about several medicines gets more words (ADR-0070) ---
+
+
+def test_a_larger_word_limit_can_be_given_for_a_question_about_several_medicines():
+    sentence = "Your papers say furosemide is now 40 mg once a day. [D1] "
+    answer = sentence * 6  # about 60 words
+
+    assert "TOO_LONG" in failed(answer)
+    assert "TOO_LONG" not in failed(answer, max_words=141)
+    assert "TOO_LONG" in failed(answer * 3, max_words=141)
+
+
+def test_an_answer_that_names_every_medicine_is_not_too_hard_for_its_names():
+    # One plain sentence per medicine: the names cannot be made easier, so they do not count.
+    profile = confirmed()
+    answer = " ".join(
+        f"In general, {m.name_as_written} ({m.other_names[0]}) is used to treat swelling. [L1]"
+        for m in profile.medicines
+    )
+
+    assert "TOO_HARD" not in failed(answer, max_words=200)

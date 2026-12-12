@@ -24,7 +24,10 @@ def test_more_than_three_parts_keeps_the_first_three():
         part("OUT_OF_SCOPE", "what is the weather"),
     ]
 
-    result = clean(parts, "visit, pills, furosemide and the weather?")
+    # Each part keeps the patient's words, as a plan must (it may not add words of its own).
+    result = clean(
+        parts, "when is my visit, when do I take my pills, what is furosemide, what is the weather?"
+    )
 
     assert result is not None
     assert [p.route for p in result.parts] == ["SUMMARY", "SCHEDULE", "MEDICINE"]
@@ -78,6 +81,15 @@ def test_tier2_is_never_split():
     assert len(result.parts) == 1
     assert result.parts[0].route == "MEDICINE"
     assert result.parts[0].question == question
+
+
+def test_plan_rejected_when_a_part_adds_a_word_the_patient_never_used():
+    result = clean(
+        [part("MEDICINE", "how much furosemide", "furosemide"), part("SUMMARY", "visit date")],
+        "how much furosemide, and when is my visit?",
+    )
+
+    assert result is None
 
 
 def test_plan_rejected_when_purpose_is_dropped():

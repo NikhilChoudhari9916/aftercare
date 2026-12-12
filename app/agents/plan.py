@@ -1,9 +1,11 @@
 """The orchestrator's plan: what the planner (a small, fast model) proposes, and the code that
 decides whether to trust it (ADR-0065, design items 3-4a).
 
-The planner only splits a question. Code keeps the safety promises: a Tier 2 question is never
-split, unknown medicines are dropped, and a plan that loses a medicine or a "what is it for"
-question is thrown away, so a rewording can never switch a check off.
+The planner splits a question and reads what each part asks (ADR-0070). Code keeps the safety
+promises: a Tier 2 question is never split, unknown medicines are dropped, and a plan that loses
+a medicine or part of the question, or adds words of its own, is thrown away, so a rewording can
+never change what was asked ("what is it for" into "what dose"). Whether a part asks what a
+medicine is for is the planner's reading, which the router step then checks like its own.
 """
 
 import logging
@@ -11,10 +13,17 @@ import threading
 from dataclasses import dataclass
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.agents.understanding import (
+    ASK_DESCRIPTION,
+    UNCLEAR_DESCRIPTION,
+    Ask,
+    all_fields_required,
+    merged_ask,
+    profile_medicine,
+)
 from app.config import Settings
-from app.qa.excerpts import PURPOSE
 from app.qa.references import named_medicines
 from app.qa.text import tokens
 from app.safety.rules import Tier
@@ -24,9 +33,14 @@ logger = logging.getLogger(__name__)
 
 
 class PlanPart(BaseModel):
+    model_config = ConfigDict(json_schema_extra=all_fields_required)
+
     route: Literal["MEDICINE", "SCHEDULE", "SUMMARY", "OUT_OF_SCOPE"]
     question: str
     focus_medicine: str | None = None
+    # The planner's reading of this part (ADR-0070); code checks the medicine it names.
+    ask: Ask = Field(default="OTHER", description=ASK_DESCRIPTION)
+    unclear_medicine: bool = Field(default=False, description=UNCLEAR_DESCRIPTION)
 
 
 class Plan(BaseModel):
@@ -56,23 +70,24 @@ def warn_if_orchestrator_cannot_run(settings: Settings) -> None:
 
 def known_medicine(profile: ConfirmedProfile, name: str | None) -> str | None:
     """The profile's own name for a medicine the model named, or None if it is not theirs."""
-    if not name:
-        return None
-    wanted = name.strip().casefold()
-    for medicine in profile.medicines:
-        if wanted in (n.casefold() for n in (medicine.name_as_written, *medicine.other_names)):
-            return medicine.name_as_written
-    return None
+    return profile_medicine(profile, name)
 
 
 def _merge_duplicates(parts: list[PlanPart]) -> list[PlanPart]:
-    """Parts for the same agent and medicine become one, keeping every part's words."""
+    """Parts for the same agent and medicine become one, keeping every part's words and what
+    each part asks (ADR-0070)."""
     merged: dict[tuple[str, str | None], PlanPart] = {}
     for p in parts:
         key = (p.route, p.focus_medicine)
         if key in merged:
             first = merged[key]
-            merged[key] = first.model_copy(update={"question": f"{first.question} {p.question}"})
+            merged[key] = first.model_copy(
+                update={
+                    "question": f"{first.question} {p.question}",
+                    "ask": merged_ask([first.ask, p.ask]),
+                    "unclear_medicine": first.unclear_medicine or p.unclear_medicine,
+                }
+            )
         else:
             merged[key] = p
     return list(merged.values())
@@ -97,6 +112,10 @@ def clean_plan(
     }
     if set(tokens(question)) - set(tokens(every_part)) - medicine_words:
         return None
+    # Nor may a part add a word the patient never used: that is the planner rewording the
+    # question, which can change what it asks.
+    if set(tokens(every_part)) - set(tokens(question)) - medicine_words:
+        return None
 
     truncated = len(plan.parts) > max_parts
     parts = [
@@ -106,17 +125,6 @@ def clean_plan(
     parts = _merge_duplicates(parts)
 
     asked = " ".join(p.question for p in parts)
-    if PURPOSE.search(question) and not any(PURPOSE.search(p.question) for p in parts):
-        return None
-    # Every medicine the patient asked "what is it for" about must still be asked that way, or
-    # its part would skip the purpose reply and the purpose-passage rule (ADR-0048, ADR-0059).
-    for match in PURPOSE.finditer(question):
-        for medicine in named_medicines(profile, match.group(0)):
-            if not any(
-                PURPOSE.search(p.question) and medicine in named_medicines(profile, p.question)
-                for p in parts
-            ):
-                return None
     named = set(named_medicines(profile, question))
     if named != set(named_medicines(profile, asked)):
         # A lost medicine leaves part of the question unanswered; an added one is the planner's

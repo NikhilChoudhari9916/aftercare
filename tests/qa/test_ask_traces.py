@@ -30,7 +30,7 @@ def test_one_question_has_one_request_with_all_its_steps(
     client: TestClient, confirmed_patient: str, llm: FakeLLM, db: Session
 ):
     _, answer = cited_answer(db, confirmed_patient)
-    script_question(llm, answer)
+    script_question(llm, answer, focus=None)  # the question names no medicine
 
     request, steps = trace_of(db, ask(client, confirmed_patient, "What dose is listed?"))
 

@@ -322,6 +322,7 @@ def ask(
                     rxnorm=clients.rxnorm,
                     openfda=clients.openfda,
                     search=retriever,
+                    label_lookup_seconds=settings.label_lookup_seconds,
                 ),
                 gate=lambda text: run_gate(text, context, llm=llm, settings=settings),
                 recall=memory.recall(session_key, patient_id),

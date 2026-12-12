@@ -143,7 +143,8 @@ def test_each_part_runs_the_code_paths_first():
     vague = "When do I take it?"
     plan = Plan(
         parts=[
-            PlanPart(route="MEDICINE", question=vague),
+            # The planner reads this part as about one medicine it cannot name (ADR-0070).
+            PlanPart(route="MEDICINE", question=vague, unclear_medicine=True),
             PlanPart(route="SUMMARY", question=SUM_Q),
         ]
     )
@@ -331,7 +332,13 @@ def test_a_guessed_medicine_name_still_gets_the_clarifying_question():
             PlanPart(route="SUMMARY", question=SUM_Q),
         ]
     )
-    llm = KeyedLLM(plan=guessed, replies=both_answer())
+    # Code rejects the plan (it added a medicine the patient did not name), and the router's
+    # guess is caught too: "water pill" is not one of the patient's names for a medicine.
+    llm = KeyedLLM(
+        plan=guessed,
+        routes=[Route(route="MEDICINE", rewritten_question=question, focus_medicine="furosemide")],
+        replies=both_answer(),
+    )
 
     result = run_question(deps(llm), question)
 

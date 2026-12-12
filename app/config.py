@@ -81,16 +81,20 @@ class Settings(BaseModel):
     # Uploads allowed to wait behind the workers. A full line gets a polite "try again soon".
     job_queue_limit: int = 20
     max_extraction_attempts: int = 2
-    answer_prompt_version: str = "v11"  # prompts/answer_agent_system_prompt_{version}.txt
+    # prompts/answer_agent_system_prompt_{version}.txt. v13 is v11 plus a drug label's general
+    # use, in plain words, for a question read as "what is it for" (ADR-0070).
+    answer_prompt_version: str = "v13"
     max_tool_calls: int = 6
     agent_timeout_seconds: float = 30.0
     # Every model call in one question must end by then: the safety check's 10 seconds plus
     # the agent's 30. A call that would run past it is cut short, and no new one starts.
     question_deadline_seconds: float = 40.0
-    router_prompt_version: str = "v1"  # prompts/router_system_prompt_{version}.txt
+    # prompts/router_system_prompt_{version}.txt. v3 is v1 plus the reading of what a message
+    # asks (ADR-0070), which decides the list and purpose replies.
+    router_prompt_version: str = "v3"
     # The summary and schedule agents (ADR-0063). Off until their prompts have had the real-model
-    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v2 (v2 adds the SUMMARY
-    # route). Off, a schedule question gets the fixed Schedule-page reply, as before.
+    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v4 (v4 is v2's SUMMARY
+    # route plus the same reading). Off, a schedule question gets the fixed Schedule-page reply.
     specialist_agents: bool = False
     summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
     schedule_prompt_version: str = "v1"  # prompts/schedule_agent_system_prompt_{version}.txt
@@ -98,7 +102,8 @@ class Settings(BaseModel):
     # answered by the code paths or a specialist, then code merges them. Off until its live eval;
     # it needs SPECIALIST_AGENTS=1 too, and without it nothing changes.
     orchestrator: bool = False
-    planner_prompt_version: str = "v1"  # prompts/planner_system_prompt_{version}.txt
+    # prompts/planner_system_prompt_{version}.txt; v2 adds the same reading to each part.
+    planner_prompt_version: str = "v2"
     planner_max_tokens: int = 600
     max_plan_parts: int = 3
     # prompts/extraction_system_prompt_{version}.txt. v2 adds PAUSED and NOT_STATED (ADR-0049),
@@ -154,6 +159,11 @@ class Settings(BaseModel):
     # 40 words at about a 6th-grade level; the limits leave room for how rough `textstat` is on
     # very short text (the prompt's own example answer scores 7.8).
     max_answer_words: int = 45
+    # A question about several or all medicines gets one short sentence for each (ADR-0070).
+    words_per_listed_medicine: int = 16
+    # The paper-support check's reply limit: at least this, or this much per claim (ADR-0070).
+    support_check_max_tokens: int = 1000
+    support_check_tokens_per_claim: int = 450
     max_reading_grade: float = 9.0
 
     log_patient_text: bool = False

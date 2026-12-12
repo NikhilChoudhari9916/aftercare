@@ -51,8 +51,8 @@ originally-extracted and user-edited comparisons. Disputed values are withheld f
 instructions; calendar export stops for review. Ask keeps answering without the edited item
 (left out of the profile and search) and adds a fixed note (ADR-0066); only a profile whose edit
 history is missing still stops Ask. Missing historical metadata is disclosed,
-never invented. Fixed emergency handling still runs first. Answer prompt v11 is unchanged; its full
-live benchmark remains pending under the user's maximum $2 spending limit. Every model call is
+never invented. Fixed emergency handling still runs first. Answer prompt v13 (ADR-0070: v11 plus a drug label's general use for purpose questions) is the
+default; its full live benchmark remains pending under the user's maximum $2 spending limit. Every model call is
 counted (tokens, estimated dollars, purpose, patient; no text) in the `LLMUsage` table;
 `python -m app.usage_report` shows it (ADR-0055). Nothing is limited yet. ADR-0046 and ADR-0059
 supersede older source and edit-handling descriptions below.
@@ -72,6 +72,20 @@ label lacks, or that fails the dose-advice or diagnosis check; that medicine the
 own words. A fixed footer says a label lists all uses and the care team can say which is theirs.
 Switch `LABEL_PURPOSES` (on; needs `FDA_LABEL_LOOKUP`). Full live evaluation not yet run.
 
+**A model reads each question; the agent writes list and purpose answers (ADR-0070, user-directed
+2026-12-11; it supersedes the phrase lists of ADR-0047/0061 and makes the ADR-0048/0069 replies
+fallbacks in model mode):** the router (prompt v3, v4 with `SPECIALIST_AGENTS`) or the planner (v2)
+returns `ask` (LIST, NEW, PURPOSE, OTHER), `focus_medicine` and `unclear_medicine`; no phrase list
+decides what a question asks. Code checks the reading (`app/agents/understanding.py`): a medicine
+the message does not name must be the only one in the latest turn that mentions any, else the app
+asks which one; a plan may not add words. For a PURPOSE reading the agent (answer prompt **v13**)
+also gets `read_label_purposes` and may write "In general, X is used to ... [L#]"; the last gate
+accepts a label only in such sentences (that medicine only, no "you"/"your", no number, no
+condition word the label lacks), the claims check judges them against the label (paper support
+v2), a list/purposes answer missing a medicine is retried, and a fixed note follows. When the agent
+fails, the old code-written replies are the fallback; in excerpt mode they stay first. Live Haiku
+checks only (see the ADR); the safety gate and every limit are unchanged.
+
 
 **Common list questions (ADR-0047, ADR-0061):** In model mode (the default) the agent words the two
 explicit list intents too, with `read_original_medicine_entries` as a third read-only tool. Code
@@ -87,7 +101,7 @@ Assignment 4 evidence and current diagrams are in docs/assignment/.
 
 Read this whole file before doing anything. It records decisions already made with the team. Don't reverse them without asking.
 
-**Where the project stands:** read [`docs/handoff.md`](docs/handoff.md) next. It lists what is built, what remains (in build order), the decisions waiting for a teammate, and the known limits. **The answer prompt in use is v11** (`answer_prompt_version` in `app/config.py`). v7 is the original baseline and v8 an unadopted draft. None of v7, v8 or v11 has a full real-model before/after comparison yet, so run `python -m tests.eval.run_eval` (section 8) before changing `answer_prompt_version`. There is no v9. The **extraction** prompt (what reads the uploaded PDF) has its own versions; see section 7.
+**Where the project stands:** read [`docs/handoff.md`](docs/handoff.md) next. It lists what is built, what remains (in build order), the decisions waiting for a teammate, and the known limits. **The answer prompt in use is v13** (`answer_prompt_version` in `app/config.py`; v11 plus ADR-0070's label purposes). v7 is the original baseline and v8 an unadopted draft. None of v7, v8, v11 or v13 has a full three-run real-model before/after comparison yet, so run `python -m tests.eval.run_eval` (section 8) before changing `answer_prompt_version`. There is no v9. The **extraction** prompt (what reads the uploaded PDF) has its own versions; see section 7.
 
 ## 1. What we're building
 
@@ -226,9 +240,9 @@ Implementation:
 - Tier 2 answers include the care team contact.
 - On failure: regenerate once with the reason given. On a second failure: the safe fallback ("I can't answer that safely. Please call your pharmacist at …").
 
-## 7. The prompts (answer prompt current: v11; extraction prompt current: v3)
+## 7. The prompts (answer prompt current: v13; extraction prompt current: v3)
 
-**The answer prompt** (what writes Ask's answers). The default is `prompts/answer_agent_system_prompt_v11.txt` (ADR-0045, ADR-0046). The behaviors below were chosen when testing v1 to v7 with the team; v7 is `prompts/answer_agent_system_prompt_v7.txt`. Where v11 differs, v11 and ADR-0046 win: it cites only `[D#]` and never `[L#]`, `[T#]` or an outside source. Like v7, it's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
+**The answer prompt** (what writes Ask's answers). The default is `prompts/answer_agent_system_prompt_v13.txt`: v11 (ADR-0045, ADR-0046) with one idea added, a drug label's general use for a question read as "what is it for", cited `[L#]` under ADR-0070's checks. The behaviors below were chosen when testing v1 to v7 with the team; v7 is `prompts/answer_agent_system_prompt_v7.txt`. Where v11 differs, v11 and ADR-0046 win: it cites only `[D#]` and never `[L#]`, `[T#]` or an outside source. Like v7, it's a **template** with three placeholders that code fills on every call: `{patient_profile}`, `{retrieved_sources}`, and `{user_question}`. Key behaviors, all chosen after testing v1 to v7 with the team:
 - A hidden 5-step workflow inside `<analysis>` tags: safety check → split into parts → find sources → draft → self-check. **Strip `<analysis>` before display and do not store it** (it can contain patient text); keep it only behind the developer flag in ADR-0031.
 - **Answer only what was asked**, under 40 words, with at most one safety line tied to that medicine.
 - Plain-language attribution: "Your discharge papers say…" / "The [medicine] label says…". The `[D#]` and `[L#]` IDs stay in the text; **the UI turns them into small "From your papers" / "From the drug label" tags**, so patients never see codes.
@@ -291,7 +305,7 @@ aftercare/
 │   ├── qa/                # chunker.py, retriever.py (hybrid), embeddings.py, aliases.py, validators.py
 │   ├── agents/            # orchestrator.py, medication.py, schedule.py, summary.py, runner.py
 │   └── tools/             # profile_tools.py, label_tools.py, schedule_tools.py, memory_tools.py (read-only)
-├── prompts/               # answer prompts (v7, v8, v11), extraction (v1 to v3), router, classifier, PROMPT_LOG.md
+├── prompts/               # answer prompts (v7, v8, v11, v13), extraction (v1 to v3), router (v1 to v4), planner, classifier, PROMPT_LOG.md
 ├── ui/                    # NiceGUI web app (separate process)
 │   ├── main.py            # starts the UI, page routes
 │   ├── api_client.py      # the only file in ui/ that calls the backend

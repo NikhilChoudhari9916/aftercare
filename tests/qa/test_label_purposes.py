@@ -2,8 +2,10 @@
 
 import pytest
 
+from app.agents.question_graph import Route
 from app.config import Settings
 from app.enrichment.openfda import LabelText
+from app.llm import LLMUnavailable
 from app.qa.label_purposes import (
     LabelFound,
     PlainUse,
@@ -194,6 +196,15 @@ def settings(tmp_path) -> Settings:
     return make_settings(storage_dir=tmp_path / "storage", fda_label_lookup=True)
 
 
+def read_purposes(llm: FakeLLM) -> None:
+    """The router's reading of "What is each of my medicines for?" (ADR-0070). The agent answers
+    first; this code-written reply is its fallback, so the agent's call fails here."""
+    llm.queue_extraction(
+        Route(route="MEDICINE", rewritten_question="q", focus_medicine=None, ask="PURPOSE")
+    )
+    llm.queue_reply(LLMUnavailable("down"))
+
+
 def test_ask_explains_each_medicine_from_its_label_and_quotes_the_papers_first(
     client,
     confirmed_patient,
@@ -202,6 +213,7 @@ def test_ask_explains_each_medicine_from_its_label_and_quotes_the_papers_first(
 ):
     openfda = labels_by_name(PURPOSES)
     safe_gate(llm)
+    read_purposes(llm)
     # Patient 1: furosemide, metoprolol, potassium chloride and lisinopril need the label (L1-L4);
     # acetaminophen's papers say "as needed for pain"; amlodipine is stopped.
     llm.queue_extraction(
@@ -240,13 +252,14 @@ def test_one_label_answering_for_two_medicines_never_gets_a_reworded_phrase(
 ):
     fda(LabelText(found=True, medicine="x", purpose=FUROSEMIDE_PURPOSE))  # same label for all
     safe_gate(llm)
+    read_purposes(llm)
 
     response = ask(client, confirmed_patient, "What is each of my medicines for?")
 
     answer = response.json()["answer"]
     assert "In general," not in answer
     assert answer.count("the FDA drug label says, in its own words") == 4
-    assert not [c for c in llm.calls[3:] if c["kind"] == "extract"]  # nothing to reword
+    assert not [c for c in llm.calls if c.get("schema") is PlainUses]  # nothing to reword
 
 
 def test_if_the_explainer_fails_every_medicine_shows_its_labels_own_words(
@@ -259,6 +272,7 @@ def test_if_the_explainer_fails_every_medicine_shows_its_labels_own_words(
 
     labels_by_name(PURPOSES)
     safe_gate(llm)
+    read_purposes(llm)
     llm.queue_extraction(LLMUnavailable("down"))
 
     response = ask(client, confirmed_patient, "What is each of my medicines for?")
@@ -281,6 +295,7 @@ def test_label_lookups_stop_when_their_time_is_up(
         update={"label_lookup_seconds": 0.0}
     )
     safe_gate(llm)
+    read_purposes(llm)
 
     response = ask(client, confirmed_patient, "What is each of my medicines for?")
 

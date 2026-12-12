@@ -3,24 +3,17 @@
 Everything here is plain code. The model never writes any of this reply, so a purpose can only
 come from the patient's own papers or, word for word, from the official label's "indications
 and usage" part, which is shown as general information and never as the patient's own reason.
+Whether a question asks this, and about which medicine, is the router's or the planner's reading,
+checked by code (ADR-0070).
 """
 
 import re
 
 from app.enrichment.openfda import LabelText
-from app.memory.session import Recall
-from app.qa.references import resolve_reference
 from app.safety.messages import NO_CARE_TEAM_LINE
 from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 from app.tools.paper_medicines import MedicineEntry
-
-# Only direct questions about one medicine. Anything else keeps the regular workflow.
-_PURPOSE_QUESTIONS = (
-    r"what (?:does|do) .+ do",
-    r"what(?: is|'s|’s| are) .+ (?:used |prescribed |taken )?for",
-    r"why (?:am i|do i) (?:taking|take|on) .+",
-)
 
 LABEL_EXCERPT_CHARS = 450  # about two sentences: enough to read, short enough to stay clear
 _SHORTEST_SENTENCE_CUT = 120  # do not stop after a stub such as "Edema."
@@ -31,21 +24,6 @@ _HEADING = re.compile(
 _SECTION_NUMBER = re.compile(r"^\d+(?:\.\d+)*\s+")
 _CROSS_REFERENCE = re.compile(r"\(\s*\d+(?:\.\d+)*(?:\s*,\s*\d+(?:\.\d+)*)*\s*\)")
 _MARKUP = re.compile(r"[\[\]*]")  # square brackets could fake a [D1] tag; asterisks make bold
-
-
-def purpose_medicine(profile: ConfirmedProfile, question: str, recall: Recall) -> str | None:
-    """The one confirmed medicine a plain purpose question is about, or None.
-
-    "What is Lasix for?" and "What is it for?" (after a question that named the medicine) work.
-    A question that names no medicine, or two, keeps the regular workflow.
-    """
-    rewritten, focus = resolve_reference(profile, question, recall)
-    if focus is None:
-        return None
-    text = " ".join(rewritten.casefold().strip(' \t\r\n?!.‘’“”"').split())
-    if any(re.fullmatch(pattern, text) for pattern in _PURPOSE_QUESTIONS):
-        return focus
-    return None
 
 
 def entry_for(entries: list[MedicineEntry], profile: ConfirmedProfile, medicine: str):

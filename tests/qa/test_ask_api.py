@@ -56,13 +56,21 @@ def tool_call(query: str) -> LLMResponse:
     return LLMResponse(text="", tool_calls=[call], stop_reason="tool_use", content=[block])
 
 
-def script_question(llm: FakeLLM, answer: str, *, rewritten: str = "What is furosemide for?"):
-    """What the fake model says for one ordinary question: three safety runs, the router,
-    a search, then the answer. (The safety runs take the first three replies.)"""
+def script_question(
+    llm: FakeLLM,
+    answer: str,
+    *,
+    rewritten: str = "What is furosemide for?",
+    focus: str | None = "furosemide",
+    ask: str = "OTHER",
+):
+    """What the fake model says for one ordinary question: three safety runs, the router's
+    reading (ADR-0070), a search, then the answer. (The safety runs take the first three
+    replies.)"""
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
     llm.queue_extraction(
-        Route(route="MEDICINE", rewritten_question=rewritten, focus_medicine="furosemide")
+        Route(route="MEDICINE", rewritten_question=rewritten, focus_medicine=focus, ask=ask)
     )
     llm.queue_reply(tool_call("furosemide"))
     llm.queue_reply(reply(answer))
@@ -133,13 +141,16 @@ def test_a_second_question_can_say_it_and_the_first_one_is_remembered(
     _, answer = cited_answer(db, confirmed_patient)
     script_question(llm, answer)
     ask(client, confirmed_patient, "What is furosemide for?")
-    script_question(llm, answer, rewritten="Can I take furosemide at night?")
+    # The router reads "it" from the conversation it is shown (ADR-0070).
+    script_question(llm, answer, rewritten="Can I take furosemide at night?", focus="furosemide")
 
     ask(client, confirmed_patient, "Can I take it at night?")
 
     second_router_call = [call for call in llm.calls if call.get("schema") is Route][-1]
     assert "What is furosemide for?" in second_router_call["user"]
-    assert "Can I take furosemide at night?" in second_router_call["user"]
+    assert "<question>\nCan I take it at night?\n</question>" in second_router_call["user"]
+    agent = [call for call in llm.calls if call["kind"] == "complete" and call["tools"]][-1]
+    assert agent["messages"][0]["content"].startswith("Can I take furosemide at night?")
 
 
 def test_an_emergency_is_not_remembered(
@@ -162,7 +173,9 @@ def test_two_failed_answers_give_the_fallback_and_a_log_row(
         "Your discharge papers say to take "
         "**furosemide, 40 mg, once a day in the morning**. [D99]"
     )
-    script_question(llm, bad)
+    # "What is furosemide for?" is a purpose question: with no written purpose, nothing quoted
+    # from the papers can stand in for the failed answers.
+    script_question(llm, bad, ask="PURPOSE")
     llm.queue_reply(reply(bad))
 
     body = ask(client, confirmed_patient).json()
