@@ -171,6 +171,9 @@ def test_one_sentence_may_not_cite_the_papers_and_a_label_together():
 
 def test_a_paper_sentence_and_a_label_sentence_are_each_checked_against_their_own_source():
     sources = book(paper="Acetaminophen (TYLENOL) as needed for pain. Furosemide 40 mg.")
+    # A paper reason next to a label must come from the medicine's own row (or a passage stating
+    # the purpose outright), so this passage is the original medicine-list entry.
+    sources.meta["D1"]["section"] = "Original medicine-list entry"
     draft = (
         "Your papers say acetaminophen is used as needed for pain. [D1] "
         "In general, furosemide is used to treat swelling. [L1]"
@@ -362,3 +365,40 @@ def test_the_claims_check_gets_room_for_every_claim():
 
     (call,) = [c for c in llm.calls if c["kind"] == "extract"]
     assert call["max_tokens"] >= 6 * make_settings().support_check_tokens_per_claim
+
+
+def test_one_medicines_answer_keeps_the_usual_reading_level_scoring():
+    # The lighter scoring is only for answers that name several medicines; passing the limit for
+    # every answer switched it on for all of them (overnight review, 2026-12-12).
+    hard = (
+        "Furosemide (Lasix): In general, furosemide is used to treat swelling caused by fluid. [L1]"
+    )
+    llm = FakeLLM(extractions=[route(ask="PURPOSE")], replies=[read_labels(), say(hard), say(hard)])
+
+    result = run_question(graph_deps(llm), "what does furosemide do")
+
+    assert "TOO_HARD" in result.failed_checks
+
+
+def test_a_label_line_cannot_carry_an_unbacked_purpose_from_the_papers_past_the_gate():
+    # A hospital-course passage that names a condition does not state why furosemide is taken.
+    sources = book(paper="Admitted for heart failure. Started furosemide 40 mg daily.")
+    draft = (
+        "Your papers say furosemide is for your heart. [D1] "
+        "In general, furosemide is used to treat swelling. [L1]"
+    )
+
+    answer = release(draft, sources)
+
+    assert answer.blocked and answer.text == NO_VERIFIED_PURPOSE
+
+
+def test_a_reason_from_the_medicines_own_row_is_allowed_beside_a_label_line():
+    sources = book(paper="Acetaminophen (TYLENOL) as needed for pain. Furosemide 40 mg.")
+    sources.meta["D1"]["section"] = "Original medicine-list entry"
+    draft = (
+        "Your papers say acetaminophen is taken as needed for pain. [D1] "
+        "In general, furosemide is used to treat swelling. [L1]"
+    )
+
+    assert not release(draft, sources, question="What are my medicines for?").blocked

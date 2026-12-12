@@ -123,10 +123,19 @@ def test_plan_rejected_when_a_named_medicine_is_dropped():
     assert result is None
 
 
+def test_the_orchestrator_and_the_specialist_agents_are_on_by_default():
+    # ADR-0074 (user-directed 2026-12-12): they are what the project is.
+    settings = make_settings()
+
+    assert settings.orchestrator and settings.specialist_agents
+    assert settings.router_prompt_version == "v4"
+    assert orchestrator_on(settings)
+
+
 def test_orchestrator_needs_specialist_agents():
-    assert not orchestrator_on(make_settings())
-    assert not orchestrator_on(make_settings(orchestrator=True))
-    assert not orchestrator_on(make_settings(specialist_agents=True))
+    assert not orchestrator_on(make_settings(orchestrator=True, specialist_agents=False))
+    assert not orchestrator_on(make_settings(orchestrator=False, specialist_agents=True))
+    assert not orchestrator_on(make_settings(orchestrator=False, specialist_agents=False))
     assert orchestrator_on(make_settings(orchestrator=True, specialist_agents=True))
 
 

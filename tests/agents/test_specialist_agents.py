@@ -106,11 +106,11 @@ def test_off_a_schedule_question_still_gets_the_fixed_reply():
 
 
 def test_off_no_specialist_prompt_is_loaded():
-    assert specialist_templates(make_settings()) == {}
+    assert specialist_templates(make_settings(specialist_agents=False)) == {}
 
 
 def test_on_both_specialist_prompts_are_loaded():
-    templates = specialist_templates(make_settings(specialist_agents=True))
+    templates = specialist_templates(make_settings(specialist_agents=True, orchestrator=False))
 
     assert templates == {"summary_template": SUMMARY_PROMPT, "schedule_template": SCHEDULE_PROMPT}
 

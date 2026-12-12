@@ -172,3 +172,32 @@ def test_a_paused_medicine_cannot_be_given_times_but_one_with_no_stated_status_c
 
     assert not is_plannable(paused)
     assert is_plannable(unlabelled)
+
+
+def test_a_finished_course_or_one_with_no_last_day_does_not_block_saving_the_plan():
+    # The Schedule page offers times only for its plan medicines; the check asked for these too,
+    # so a patient with such a course could never save (overnight review, 2026-12-12).
+    from app.extraction.schema import MedStatus
+    from app.summary.choices import Plan
+    from app.summary.schedule import build_schedule
+    from tests.samples import medicine
+
+    profile = confirmed()
+    ended = medicine(
+        "cefalexin", [], "500 mg", "twice daily", MedStatus.NEW, "cefalexin 500 mg twice daily"
+    ).model_copy(update={"end_date": "2026-11-01"})
+    open_ended = medicine(
+        "prednisone", [], "20 mg", "once daily", MedStatus.NEW, "prednisone 20 mg daily for 5 days"
+    )
+    profile = profile.model_copy(
+        update={
+            "medicines": [*profile.medicines, ended, open_ended],
+            "medicine_ids": [*profile.medicine_ids, "med-ended", "med-open"],
+        }
+    )
+    offered = {m.item_id for m in build_schedule(profile, Plan(), TODAY).plan_medicines}
+    assert "med-ended" not in offered and "med-open" not in offered
+
+    plan = check(profile)  # times only for the medicines the page offers
+
+    assert set(plan.medicines) == offered

@@ -226,6 +226,31 @@ def general_label_sentences(
     return True
 
 
+MEDICINE_ROW_SECTION = "Original medicine-list entry"  # app/tools/paper_medicines.py
+
+
+def _paper_purposes_backed(
+    visible: str, labels: list[str], backed: list[str], sources: SourceBook
+) -> bool:
+    """In a purpose answer that also cites a drug label, a sentence citing the papers that uses a
+    condition word must cite a passage stating the purpose outright, or the medicine's own row in
+    the papers' medicine list. Otherwise a label line would let an unsupported paper purpose
+    ("furosemide is for your heart", from a hospital-course passage) through (ADR-0070)."""
+    for sentence in _sentences(visible):
+        ids = set(cited_ids(sentence))
+        if not ids or ids & set(labels):
+            continue
+        text = plain_text(sentence)
+        if not any(re.search(rf"\b(?:{term})", text, re.I) for term in CONDITION_TERMS):
+            continue
+        if not any(
+            cid in backed or sources.meta.get(cid, {}).get("section") == MEDICINE_ROW_SECTION
+            for cid in ids
+        ):
+            return False
+    return True
+
+
 def new_condition_terms(answer: str, passages: str) -> list[str]:
     """Condition words in the answer that none of the cited passages use."""
     return [
@@ -269,6 +294,8 @@ def release_answer(
             cid for cid in verified if _explicit_purpose(sources.texts[cid], profile, requested)
         ]
         if not backed and not labels:
+            return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
+        if labels and not _paper_purposes_backed(visible, labels, backed, sources):
             return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
     if ids and len(verified) + len(labels) != len(ids):
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)

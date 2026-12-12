@@ -89,19 +89,18 @@ class Settings(BaseModel):
     # Every model call in one question must end by then: the safety check's 10 seconds plus
     # the agent's 30. A call that would run past it is cut short, and no new one starts.
     question_deadline_seconds: float = 40.0
-    # prompts/router_system_prompt_{version}.txt. v3 is v1 plus the reading of what a message
-    # asks (ADR-0070), which decides the list and purpose replies.
-    router_prompt_version: str = "v3"
-    # The summary and schedule agents (ADR-0063). Off until their prompts have had the real-model
-    # eval; turn on with SPECIALIST_AGENTS=1 and ROUTER_PROMPT_VERSION=v4 (v4 is v2's SUMMARY
-    # route plus the same reading). Off, a schedule question gets the fixed Schedule-page reply.
-    specialist_agents: bool = False
+    # prompts/router_system_prompt_{version}.txt. v4 is v2's SUMMARY and SCHEDULE routes plus
+    # the reading of what a message asks (ADR-0070); v3 (one medication agent) is kept.
+    router_prompt_version: str = "v4"
+    # The summary and schedule agents (ADR-0063), on by default since ADR-0074 (user-directed
+    # 2026-12-12): the specialist agents and the orchestrator are what the project is.
+    specialist_agents: bool = True
     summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
     schedule_prompt_version: str = "v1"  # prompts/schedule_agent_system_prompt_{version}.txt
-    # The orchestrator (ADR-0065, Proposed): a planner splits a question into 1-3 parts, each
-    # answered by the code paths or a specialist, then code merges them. Off until its live eval;
-    # it needs SPECIALIST_AGENTS=1 too, and without it nothing changes.
-    orchestrator: bool = False
+    # The orchestrator (ADR-0065), on by default since ADR-0074: a planner splits a question into
+    # 1-3 parts, each answered by the code paths or a specialist, then code merges them. It needs
+    # SPECIALIST_AGENTS too.
+    orchestrator: bool = True
     # prompts/planner_system_prompt_{version}.txt; v2 adds the same reading to each part.
     planner_prompt_version: str = "v2"
     planner_max_tokens: int = 600

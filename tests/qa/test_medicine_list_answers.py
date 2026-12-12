@@ -50,6 +50,11 @@ def router_calls(calls) -> list:
     return [c for c in calls if c["kind"] == "extract" and c["schema"] is Route]
 
 
+def planner_calls(calls) -> list:
+    """The orchestrator's planner reads every question first (ADR-0074)."""
+    return [c for c in calls if c["kind"] == "extract" and c["schema"].__name__ == "Plan"]
+
+
 def test_new_status_and_purpose_are_read_from_original_rows(db, confirmed_patient):
     result = rows(db, confirmed_patient)
     assert result["ok"]
@@ -88,10 +93,11 @@ def test_the_reported_questions_work_without_an_answering_or_review_model(
     assert body["outcome"] == "answered" and body["tier"] == 3
     assert "I can't answer that safely" not in body["answer"]
     calls = llm.calls[before:]
-    # The three safety readings and the router's reading; no model wrote any of the reply.
+    # The three safety readings, the planner's and the router's readings; no model wrote any of
+    # the reply.
     answering = [c for c in calls if c["kind"] == "complete"]
     assert len(answering) == 3 and not any(c["tools"] for c in answering)
-    assert len(router_calls(calls)) == 1 and len(calls) == 4
+    assert len(router_calls(calls)) == 1 and len(planner_calls(calls)) == 1 and len(calls) == 5
     assert body["citations"] and all(c["kind"] == "paper" for c in body["citations"])
     if "new" in question:
         assert "metoprolol succinate ER" in body["answer"]
@@ -205,7 +211,8 @@ def test_a_pronoun_without_a_medicine_identity_asks_for_clarification_without_gu
     assert body["outcome"] == "answered" and body["answer"] == CLARIFY_MEDICINE
     assert body["citations"] == []
     calls = llm.calls[before:]
-    assert len(calls) == 4 and len(router_calls(calls)) == 1  # no answering model
+    # No answering model: the safety readings, the planner and the router only.
+    assert len(calls) == 5 and len(router_calls(calls)) == 1 and len(planner_calls(calls)) == 1
 
 
 def test_the_original_medicine_entry_tool_cannot_cross_patient_boundaries(db, confirmed_patient):

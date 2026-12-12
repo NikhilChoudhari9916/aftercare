@@ -275,9 +275,9 @@ def test_ask_answers_what_a_medicine_does_from_the_label_when_the_papers_do_not(
     assert body["citations"][0]["label"] == "From the drug label"
     # Only the medicine's own names went out: nothing from the patient or the question.
     assert openfda.lookups == [["furosemide", "LASIX"]]
-    # The safety readings, the router's reading and the agent's failed call: the model wrote
-    # none of this reply.
-    assert sorted(model_calls(llm, setup_calls)) == ["complete"] * 4 + ["extract"]
+    # The safety readings, the planner's and the router's readings and the agent's failed call:
+    # the model wrote none of this reply.
+    assert sorted(model_calls(llm, setup_calls)) == ["complete"] * 4 + ["extract"] * 2
     assert body["outcome"] == "answered"
 
 
@@ -364,7 +364,7 @@ def test_in_excerpt_mode_this_reply_comes_first_with_no_answering_model(
 
     assert "General information from the FDA drug label" in body["answer"]
     assert openfda.lookups == [["furosemide", "LASIX"]]
-    assert sorted(model_calls(llm, setup_calls)) == ["complete"] * 3 + ["extract"]
+    assert sorted(model_calls(llm, setup_calls)) == ["complete"] * 3 + ["extract"] * 2
 
 
 # --- model mode: the agent answers first, this reply is its fallback (ADR-0070) ---
