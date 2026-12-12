@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AfterCare top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="background: #FAF9F6; border-bottom: 1px solid #E7E3DB; font-family: Geist, system-ui, sans-serif; color: #191C1B">
+<div style="max-width: 1280px; margin: 0 auto; padding: 8px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; min-height: 64px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 48px; color: #191C1B; text-decoration: none; font-weight: 600; font-size: 18px; letter-spacing: -0.01em">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3.5h9.5L19 8v12.5H5z" stroke="#191C1B" stroke-width="1.8" stroke-linejoin="round"></path><path d="M14.5 3.5V8H19" stroke="#191C1B" stroke-width="1.8" stroke-linejoin="round"></path><rect x="8" y="12" width="8" height="3" rx="1" fill="#F2D865"></rect></svg>AfterCare</a>
+<sc-if value="{{ isIn }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+<sc-for list="{{ links }}" as="l" hint-placeholder-count="6">
+<sc-if value="{{ l.on }}" hint-placeholder-val="{{ false }}"><a href="{{ l.href }}" aria-current="page" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: #191C1B; font-weight: 600; font-size: 16px; text-decoration: none; box-shadow: inset 0 -2px 0 #1A5D4C">{{ l.label }}</a></sc-if>
+<sc-if value="{{ l.off }}" hint-placeholder-val="{{ true }}"><a href="{{ l.href }}" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: #5B615E; font-weight: 500; font-size: 16px; text-decoration: none">{{ l.label }}</a></sc-if>
+</sc-for>
+</nav>
+<button type="button" aria-label="Account menu for Alex" aria-haspopup="menu" style="margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; padding: 0">
+<span style="width: 36px; height: 36px; border-radius: 50%; background: #1A5D4C; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font: 600 15px Geist, system-ui, sans-serif">{{ initial }}</span>
+</button>
+</sc-if>
+<sc-if value="{{ isOut }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Main" style="display: flex; flex: 1 1 auto">
+<a href="Main.dc.html#how" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: #5B615E; font-weight: 500; font-size: 16px; text-decoration: none">How it works</a>
+</nav>
+<a href="Setup.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 999px; background: #191C1B; color: #FFFFFF; font-weight: 600; font-size: 16px; text-decoration: none">Sign in</a>
+</sc-if>
+</div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"role":{"editor":"enum","options":["owner","aide","out"],"default":"owner"},"active":{"editor":"enum","options":["ask","summary","schedule","food","visit","people","home","none"],"default":"ask"},"$preview":{"width":1440,"height":65}}'>
+class Component extends DCLogic {
+renderVals() {
+const role = this.props.role ?? 'owner';
+const active = this.props.active ?? 'ask';
+const owner = [
+{ k: 'ask', label: 'Ask', href: 'AskHome.dc.html' },
+{ k: 'summary', label: 'Summary', href: '#' },
+{ k: 'schedule', label: 'Schedule', href: 'Schedule.dc.html' },
+{ k: 'food', label: 'Food and drink', href: '#' },
+{ k: 'visit', label: 'Visit prep', href: '#' },
+{ k: 'people', label: 'People', href: '#' }
+];
+const aide = [
+{ k: 'home', label: 'Home', href: '#' },
+{ k: 'schedule', label: 'Alex’s schedule', href: '#' }
+];
+const list = role === 'aide' ? aide : owner;
+return {
+links: list.map((l) => ({ ...l, on: l.k === active, off: l.k !== active })),
+isIn: role !== 'out',
+isOut: role === 'out',
+initial: role === 'aide' ? 'J' : 'A'
+};
+}
+}
+</script>
+</body>
+</html>

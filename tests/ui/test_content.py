@@ -337,3 +337,29 @@ def test_a_finished_course_reads_ended_on_its_last_day():
     assert ended_note("2026-11-21") == "Ended on Nov 21, 2026"
     assert ended_note(None) is None
     assert ended_note("soon") is None
+
+
+def test_what_changed_lists_only_the_papers_marked_changes_in_a_fixed_order():
+    from types import SimpleNamespace
+
+    from ui.content import what_changed
+
+    def medicine(name, status, note=None):
+        return SimpleNamespace(name=name, status=status, note=note)
+
+    rows = what_changed(
+        [
+            medicine("amlodipine", "STOPPED"),
+            medicine("aspirin", "CONTINUED"),
+            medicine("furosemide", "CHANGED", "Dose increased"),
+            medicine("metoprolol", "NEW"),
+            medicine("lisinopril", "PAUSED"),
+        ]
+    )
+
+    assert rows == [
+        ("metoprolol", "NEW", None),
+        ("furosemide", "CHANGED", "Dose increased"),
+        ("amlodipine", "STOPPED", None),
+        ("lisinopril", "PAUSED", None),
+    ]

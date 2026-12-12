@@ -1,4 +1,6 @@
+import asyncio
 import re
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Any
 from uuid import uuid4
 
@@ -326,16 +328,31 @@ class BackendClient:
         self._base_url = base_url
         self._transport = transport
         self._timeout = timeout
+        self._http: httpx.AsyncClient | None = None
+        self._http_loop: asyncio.AbstractEventLoop | None = None
 
-    async def google_available(self) -> bool:
-        try:
-            async with httpx.AsyncClient(
+    def _client(self) -> httpx.AsyncClient:
+        """One pooled connection client per event loop. A page that needs several answers then
+        pays for one connection, not one per call (on Windows a new "localhost" connection
+        costs about 0.7 s, enough to push a page past NiceGUI's 3-second limit).
+
+        The client stores no cookies: every request carries the signed-in person's own session
+        cookie in its header, so nothing the backend sends back can reach another person."""
+        loop = asyncio.get_running_loop()
+        if self._http is None or self._http.is_closed or self._http_loop is not loop:
+            self._http = httpx.AsyncClient(
                 base_url=self._base_url,
                 transport=self._transport,
                 timeout=self._timeout,
                 event_hooks=REQUEST_ID_HOOKS,
-            ) as http:
-                response = await http.get("/auth/options")
+                cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),
+            )
+            self._http_loop = loop
+        return self._http
+
+    async def google_available(self) -> bool:
+        try:
+            response = await self._client().get("/auth/options")
         except httpx.HTTPError as error:
             raise BackendUnavailable(type(error).__name__) from error
         if response.status_code != 200:
@@ -353,15 +370,9 @@ class BackendClient:
         if not session_token or not TOKEN_PATTERN.match(session_token):
             return None
         try:
-            async with httpx.AsyncClient(
-                base_url=self._base_url,
-                transport=self._transport,
-                timeout=self._timeout,
-                event_hooks=REQUEST_ID_HOOKS,
-            ) as http:
-                response = await http.get(
-                    "/me", headers={"Cookie": f"{COOKIE_NAME}={session_token}"}
-                )
+            response = await self._client().get(
+                "/me", headers={"Cookie": f"{COOKIE_NAME}={session_token}"}
+            )
         except httpx.HTTPError as error:
             raise BackendUnavailable(type(error).__name__) from error
 
@@ -386,15 +397,13 @@ class BackendClient:
         if not session_token or not TOKEN_PATTERN.match(session_token):
             raise NotSignedIn
         try:
-            async with httpx.AsyncClient(
-                base_url=self._base_url,
-                transport=self._transport,
+            response = await self._client().request(
+                method,
+                path,
+                headers={"Cookie": f"{COOKIE_NAME}={session_token}"},
                 timeout=timeout or self._timeout,
-                event_hooks=REQUEST_ID_HOOKS,
-            ) as http:
-                response = await http.request(
-                    method, path, headers={"Cookie": f"{COOKIE_NAME}={session_token}"}, **kwargs
-                )
+                **kwargs,
+            )
         except httpx.HTTPError as error:
             raise BackendUnavailable(type(error).__name__) from error
         if response.status_code == 401:

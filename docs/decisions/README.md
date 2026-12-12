@@ -52,7 +52,7 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0036](0036-assignment-slice.md) | A thin end-to-end slice for the assignment, with deliberate deferrals | Accepted |
 | [0037](0037-dev-only-test-login.md) | A development-only test login until a Google test client exists | Accepted |
 | [0038](0038-warm-friendly-design-system.md) | A warm, friendly design system on NiceGUI, with no new libraries | Partly superseded by 0039 |
-| [0039](0039-midnight-glass-theme.md) | A dark "midnight glass" theme, replacing the cream palette | Accepted |
+| [0039](0039-midnight-glass-theme.md) | A dark "midnight glass" theme, replacing the cream palette | Superseded in part by 0068 (the look; its accessibility rules still hold) |
 | [0040](0040-summary-schedule-calendar-from-code.md) | The summary, schedule and calendar are built by plain code from the confirmed profile | Accepted |
 | [0041](0041-safety-gate-design.md) | How the safety gate is built | Accepted |
 | [0042](0042-patient-plan-for-times-and-visits.md) | The patient's own plan for reminder times and visits, kept apart from the papers | Accepted |
@@ -80,5 +80,6 @@ Every important project decision is recorded here as an **Architecture Decision 
 | [0064](0064-request-ids-step-traces-and-an-ask-limit.md) | Request IDs, step traces with no patient text, and a limit on simultaneous questions | Proposed (traces being built; the Ask limit needs the team's OK) |
 | [0065](0065-orchestrator-for-multi-part-questions.md) | An orchestrator splits a multi-part question into up to three parts, runs each through the same checks, and code merges them, behind a switch until its live evaluation | Proposed (built behind a switch, off; live evaluation run once 2026-12-10, team review pending) |
 | [0066](0066-ask-keeps-answering-after-an-edit.md) | Ask keeps answering after an edit: the edited item is left out of the profile and search, and a fixed note follows the answer | Accepted (user instruction 2026-12-10; team review pending) |
+| [0068](0068-ask-first-home-and-paper-theme.md) | Ask is the home screen, with a Today rail, the cited lines beside each answer, and a light "paper" look from the approved mockup | Accepted (user-directed 2026-12-11; team review pending) |
 | [0069](0069-label-purposes-in-plain-words.md) | "What is each of my medicines for?" gets each label's purpose in plain words, every phrase checked by code (label's own words if a check fails), and a turn over the tool limit runs the calls that fit | Accepted (user instruction 2026-12-11; team review pending, full live evaluation not yet run) |
 | [0070](0070-semantic-reading-and-agent-written-purposes.md) | A model reads what each question asks (no phrase lists); the agent writes list and purpose answers, may cite a drug label's general use under code checks, and the code-written replies become its fallback | Accepted (user instruction 2026-12-11; team review pending, live Haiku checks only) |

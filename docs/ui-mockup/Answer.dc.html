@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AfterCare — Ask, with sources in the margin</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F6}
+a{color:#1A5D4C}a:hover{color:#123F34}
+:focus-visible{outline:2px solid #1A5D4C;outline-offset:3px}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;font:600 15px/1 Geist,system-ui,sans-serif;text-decoration:none;cursor:pointer;box-sizing:border-box;border:1px solid transparent}
+.btn-line,.btn-line:hover{background:#FFFFFF;color:#191C1B;border-color:#D4CFC4}
+.btn-quiet,.btn-quiet:hover{background:transparent;color:#191C1B;padding:0 12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font:600 13px/1.6 Geist,system-ui,sans-serif}
+.cite,.cite:hover{display:inline-flex;align-items:center;padding:0 8px;margin:0 2px;border-radius:6px;background:#F8EBA8;color:#3D3208;font:600 14px/1.65 Geist,system-ui,sans-serif;text-decoration:none;vertical-align:baseline}
+.label,.label:hover{display:inline-flex;align-items:center;padding:0 8px;margin:0 2px;border-radius:6px;background:transparent;border:1px solid #B9B2A3;color:#41463F;font:600 14px/1.55 Geist,system-ui,sans-serif;text-decoration:none}
+.follow{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid #D4CFC4;background:#FFFFFF;color:#191C1B;font:500 15px Geist,system-ui,sans-serif;cursor:pointer}
+.q{align-self:flex-end;max-width:76%;margin:0;padding:12px 18px;border-radius:20px 20px 6px 20px;background:#191C1B;color:#FFFFFF;font-size:17px}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #FAF9F6; color: #191C1B; font-family: Geist, system-ui, sans-serif; font-size: 17px; line-height: 1.55">
+<dc-import name="TopBar" role="owner" active="ask" hint-size="100%,65px"></dc-import>
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div role="note" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 8px 8px 18px; border-radius: 999px; background: #FCEDEB; color: #8C1D15">
+<span style="display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B3261E" aria-hidden="true"></span>If this might be an emergency, call 911 now.</span>
+<a href="tel:911" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: #B3261E; color: #FFFFFF; font-weight: 600; font-size: 15px; text-decoration: none">Call 911</a>
+</div>
+
+<div aria-live="polite" style="display: flex; flex-direction: column; gap: 20px">
+<p class="q">What is each of my medicines for?</p>
+<article style="display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 24px">
+<p style="margin: 0">Your papers give a reason for two of your medicines:</p>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 8px">
+<li><strong>Furosemide 40 mg</strong> helps your body get rid of extra fluid.<a href="#page" class="cite" aria-current="true" style="box-shadow: 0 0 0 2px #191C1B">From your papers, page 2</a></li>
+<li><strong>Metoprolol 25 mg</strong> is new. It is to help your heart.<a href="#page" class="cite">From your papers, page 2</a></li>
+<li><strong>Aspirin 81 mg</strong>: your papers don’t give a reason. In general, aspirin at this dose is used to help prevent blood clots.<a href="#" class="label">From the drug label</a></li>
+</ul>
+<details style="border-top: 1px solid #F0EDE6; padding-top: 4px">
+<summary style="display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; font-weight: 600; font-size: 15px; list-style: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>From your papers, page 2</summary>
+</details>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="follow">Which medicine is new?</button>
+<button type="button" class="follow">What do I take today?</button>
+</div>
+<button type="button" class="btn btn-quiet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path d="M16 9a4 4 0 0 1 0 6"></path></svg>Read aloud</button>
+</div>
+</article>
+
+<p class="q">Can I have a glass of wine with dinner?</p>
+<article style="display: flex; flex-direction: column; gap: 14px; padding: 24px; background: #FFF6E0; border: 1px solid #E8C877; border-radius: 24px">
+<span class="chip" style="align-self: flex-start; background: #F6DC94; color: #4A3600">Not answered from your papers</span>
+<p style="margin: 0">Your papers don’t say anything about alcohol.</p>
+<p style="margin: 0; color: #4A3D1A">Try asking about one medicine by name, or look through your Summary and Schedule. Your pharmacist or care team can answer anything your papers don’t cover.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a href="#" class="btn btn-line">Open Summary</a>
+<a href="Schedule.dc.html" class="btn btn-line">Open Schedule</a>
+</div>
+</article>
+
+<p class="q">My ankles look more swollen today than yesterday.</p>
+<article style="display: flex; flex-direction: column; gap: 14px; padding: 24px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 24px">
+<span class="chip" style="align-self: flex-start; background: #F6DC94; color: #4A3600">Call your care team</span>
+<p style="margin: 0">Your papers say to call your heart clinic if your feet or ankles swell more than before.<a href="#page" class="cite">From your papers, page 3</a></p>
+<a href="tel:5550100142" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px 0 8px; border-radius: 999px; background: #E6F0EC; color: #123F34; font-weight: 600; text-decoration: none">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1A5D4C; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></span>
+Maple Grove Heart Clinic · <span class="mono">(555) 010-0142</span></a>
+<details style="border-top: 1px solid #F0EDE6; padding-top: 4px">
+<summary style="display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; font-weight: 600; font-size: 15px; list-style: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>From your papers, page 3</summary>
+</details>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="follow">What else should I call about?</button>
+</div>
+<button type="button" class="btn btn-quiet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path d="M16 9a4 4 0 0 1 0 6"></path></svg>Read aloud</button>
+</div>
+</article>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 8px">
+<div style="display: flex; align-items: flex-end; gap: 12px; padding: 12px 12px 12px 22px; border-radius: 28px; background: #FFFFFF; border: 1px solid #D4CFC4; box-shadow: 0 16px 40px -28px rgba(25,28,27,0.35)">
+<label for="ask2" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Your question</label>
+<textarea id="ask2" rows="1" maxlength="500" placeholder="Ask about your papers, medicines or visits" style="flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; color: #191C1B; font: 18px/1.5 Geist, system-ui, sans-serif; padding: 10px 0"></textarea>
+<button type="button" aria-label="Send question" style="width: 48px; height: 48px; border-radius: 50%; border: 0; background: #191C1B; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+</div>
+<p style="margin: 0; text-align: center; font-size: 14px; color: #5B615E">AfterCare explains your papers. It is not medical advice and cannot diagnose.</p>
+</div>
+</main>
+
+<aside id="page" aria-label="Your papers, page 2" style="flex: 1 1 380px; max-width: 440px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<a href="AskHome.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 48px; font-weight: 600; font-size: 15px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Back to Today</a>
+<div style="display: flex; align-items: center; gap: 4px">
+<button type="button" aria-label="Previous page" style="width: 48px; height: 48px; border-radius: 50%; border: 1px solid #E7E3DB; background: #FFFFFF; color: #191C1B; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<span class="mono" style="font-size: 13px; color: #5B615E; padding: 0 6px">2 / 4</span>
+<button type="button" aria-label="Next page" style="width: 48px; height: 48px; border-radius: 50%; border: 1px solid #E7E3DB; background: #FFFFFF; color: #191C1B; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</div>
+
+<figure style="margin: 0; padding: 32px 28px 36px; background: #FFFFFF; border: 1px solid #E7E3DB; border-radius: 6px; box-shadow: 0 24px 48px -32px rgba(25,28,27,0.3); display: flex; flex-direction: column; gap: 14px; font-size: 14px; line-height: 1.6; color: #41463F">
+<figcaption class="mono" style="font-size: 12px; color: #5B615E">FROM YOUR PAPERS · PAGE 2</figcaption>
+<span style="font-size: 16px; font-weight: 700; color: #191C1B">Discharge medications</span>
+<p style="margin: 0">Please take the following medicines as listed. Bring this list to every visit.</p>
+<p style="margin: 0; padding: 8px 10px; border-radius: 4px; background: #F8EBA8; color: #3D3208; box-shadow: inset 3px 0 0 #191C1B">Furosemide 40 mg by mouth every morning. Dose CHANGED (was 20 mg). Removes extra fluid from the body.</p>
+<p style="margin: 0; padding: 8px 10px; border-radius: 4px; background: #FBF3CC; color: #3D3208">Metoprolol succinate 25 mg by mouth every evening. NEW. For your heart.</p>
+<p style="margin: 0">Aspirin 81 mg by mouth every morning. Continue.</p>
+<p style="margin: 0">Acetaminophen 500 mg by mouth every 6 hours as needed for pain.</p>
+<span style="height: 8px; width: 86%; border-radius: 3px; background: #EFECE5"></span>
+<span style="height: 8px; width: 72%; border-radius: 3px; background: #EFECE5"></span>
+<span style="height: 8px; width: 80%; border-radius: 3px; background: #EFECE5"></span>
+</figure>
+<p style="margin: 0; font-size: 14px; color: #5B615E">Highlighted lines are the ones this answer used. The darker one matches the pill you selected.</p>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1650}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
