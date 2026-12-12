@@ -32,6 +32,8 @@ SUPPORT_PROMPT = "paper_support_system_prompt_v1.txt"
 # v2 adds how to judge a sentence that cites a drug label's general use (ADR-0070); it is used
 # only when a claim cites one, so a papers-only answer is judged exactly as before.
 LABEL_SUPPORT_PROMPT = "paper_support_system_prompt_v2.txt"
+# v2 plus the patient's own schedule as a source (ADR-0076).
+SCHEDULE_SUPPORT_PROMPT = "paper_support_system_prompt_v3.txt"
 SAFE_FOLLOWUPS = frozenset(
     {
         "What changed?",
@@ -82,6 +84,7 @@ def check_paper_support(
     settings: Settings,
     searched_papers: bool | None = None,
     label_ids: frozenset[str] = frozenset(),
+    schedule_ids: frozenset[str] = frozenset(),
 ) -> ValidationResult:
     """Judge only the supplied paper evidence; never use memory or outside references.
 
@@ -90,10 +93,13 @@ def check_paper_support(
     An unavailable reviewer, malformed verdict, missing quote or unsupported claim fails closed.
     `label_ids` are drug-label passages this answer may cite for a medicine's general use (a
     purpose question, ADR-0070); they are judged the same way, against their own label text.
+    `schedule_ids` are the patient's own schedule (ADR-0076), judged against its own text.
     """
 
     def citable(cid: str) -> bool:
-        return cid in retrieved and (bool(PAPER_ID.fullmatch(cid)) or cid in label_ids)
+        return cid in retrieved and (
+            bool(PAPER_ID.fullmatch(cid)) or cid in label_ids or cid in schedule_ids
+        )
 
     visible = parse_answer(raw).visible
     if any(not citable(cid) for cid in cited_ids(visible)):
@@ -132,16 +138,22 @@ def check_paper_support(
         return _failure("Use a supported paper fact or the exact not-stated response.")
     ids = {cid for claim in claims for cid in claim["source_ids"]}
     labels = sorted(ids & label_ids)
+    schedules = sorted(ids & schedule_ids)
     request: dict = {
         "claims": claims,
-        "paper_passages": {cid: retrieved[cid] for cid in sorted(ids - label_ids)},
+        "paper_passages": {cid: retrieved[cid] for cid in sorted(ids - label_ids - schedule_ids)},
     }
     if labels:
         request["label_passages"] = {cid: retrieved[cid] for cid in labels}
+    if schedules:
+        request["schedule_passages"] = {cid: retrieved[cid] for cid in schedules}
+        prompt = SCHEDULE_SUPPORT_PROMPT
+    else:
+        prompt = LABEL_SUPPORT_PROMPT if labels else SUPPORT_PROMPT
     try:
         report = llm.extract(
             model=settings.model_fast,
-            system=load_prompt(LABEL_SUPPORT_PROMPT if labels else SUPPORT_PROMPT),
+            system=load_prompt(prompt),
             user=json.dumps(request),
             schema=GroundingVerdict,
             # Each claim needs its own verdict and quotes: an answer about several medicines has

@@ -21,6 +21,12 @@ Broad paper-treatment answers still require an explicitly written medicine purpo
 Malformed model clock proposals are rejected before reminder rounding. Prompts/classifier policy
 are unchanged; no production quota, encryption or cleanup-policy change is implied.
 
+**The patient's schedule is a source (ADR-0076):** `get_schedule` returns a code-written summary
+cited as [S1], "From your schedule"; schedule agent prompt v2 answers "what do I take today / at
+night / when are my reminders" from it, while the papers' own timing is still cited as [D#]. The
+claims check (support prompt v3) judges schedule sentences against the schedule and refuses one
+that credits a reminder time to the papers.
+
 **Visit preparation implementation (2026-12-03, existing ADR-0029/0030/0031/0060/0062):**
 `/visit-prep` is an owner-only screen with exact original-page visit quotations and separately
 labelled confirmed patient reports. `PatientMemoryEntry` stores symptom, taken/missed-dose and

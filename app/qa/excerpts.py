@@ -18,7 +18,7 @@ from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_REPLIES
 from app.qa.references import named_medicines
-from app.qa.sources import LABEL, PAPERS, SourceBook
+from app.qa.sources import LABEL, PAPERS, SCHEDULE, SourceBook
 from app.qa.text import tokens
 from app.qa.validators import _sentences
 from app.safety.rules import Tier
@@ -297,7 +297,9 @@ def release_answer(
             return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
         if labels and not _paper_purposes_backed(visible, labels, backed, sources):
             return ExcerptAnswer(_lead(NO_VERIFIED_PURPOSE, tier, profile), [], blocked=True)
-    if ids and len(verified) + len(labels) != len(ids):
+    # The patient's own schedule, which code wrote, may back a sentence too (ADR-0076).
+    schedules = [cid for cid in ids if sources.meta.get(cid, {}).get("kind") == SCHEDULE]
+    if ids and len(verified) + len(labels) + len(schedules) != len(ids):
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     if not ids:
         policy = plain_text(visible).replace("\u2019", "'")
@@ -308,18 +310,29 @@ def release_answer(
             return ExcerptAnswer(visible, [])
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     # Sentences that cite the papers may use only condition words the papers use; the label
-    # sentences were checked against their own labels above.
+    # sentences were checked against their own labels above. A schedule sentence may use only
+    # the schedule's own words, which name no condition.
+    general = set(labels) | set(schedules)
     paper_part = " ".join(
-        sentence for sentence in _sentences(visible) if not set(cited_ids(sentence)) & set(labels)
+        sentence for sentence in _sentences(visible) if not set(cited_ids(sentence)) & general
     )
     passages = " ".join(sources.texts[cid] for cid in verified)
     if new_condition_terms(plain_text(paper_part), passages):
+        return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
+    schedule_part = " ".join(
+        sentence
+        for sentence in _sentences(visible)
+        if set(cited_ids(sentence)) & set(schedules) and not set(cited_ids(sentence)) & set(labels)
+    )
+    # A sentence citing the schedule and the papers together may use the papers' words too.
+    schedule_text = " ".join([*(sources.texts[cid] for cid in schedules), passages])
+    if schedule_part and new_condition_terms(plain_text(schedule_part), schedule_text):
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     evidence = [
         Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=sources.texts[cid])
         for cid in verified
     ]
-    return ExcerptAnswer(visible, [*verified, *labels], evidence=evidence)
+    return ExcerptAnswer(visible, [*verified, *labels, *schedules], evidence=evidence)
 
 
 def release_excerpts(

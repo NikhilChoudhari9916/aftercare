@@ -1099,7 +1099,10 @@ def answer_html(text: str, labels: dict[str, str], kinds: dict[str, str] | None 
         label = labels.get(source_id)
         if not label:
             return ""
-        if (kinds or {}).get(source_id) == "label":
+        kind = (kinds or {}).get(source_id)
+        if kind is not None and kind != "paper":
+            # A drug label, a term definition or the patient's own schedule never looks like
+            # the patient's papers (ADR-0048, ADR-0076).
             return f'<span class="ac-cite-label">{escape(label)}</span>'
         return (
             f'<span class="ac-cite" role="button" tabindex="0" data-cite="{source_id}">'

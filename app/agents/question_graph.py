@@ -80,7 +80,7 @@ from app.qa.medicine_answers import (
 )
 from app.qa.prompts import fill_prompt
 from app.qa.references import REFERENCE, named_medicines, resolve_reference
-from app.qa.sources import LABEL, PAPERS, SourceBook
+from app.qa.sources import LABEL, PAPERS, SCHEDULE, SourceBook
 from app.qa.validators import (
     Check,
     Failure,
@@ -161,7 +161,7 @@ class Route(BaseModel):
 
 class Citation(BaseModel):
     id: str  # such as "D1"
-    kind: Literal["paper", "label", "term"]
+    kind: Literal["paper", "label", "term", "schedule"]
     page: int | None = None
     label: str  # the words the tag shows: "From your papers, page 1"
 
@@ -1128,6 +1128,9 @@ def build_question_graph(
                 settings=settings,
                 searched_papers=sources.paper_search_completed,
                 label_ids=labels,
+                schedule_ids=frozenset(
+                    cid for cid, meta in sources.meta.items() if meta["kind"] == SCHEDULE
+                ),
             )
         return {
             "validation": result,
@@ -1487,6 +1490,9 @@ def _citations(sources: SourceBook, cited: list[str]) -> list[Citation]:
             found.append(Citation(id=cid, kind="paper", page=meta["page"], label=label))
         elif meta["kind"] == "term":
             found.append(Citation(id=cid, kind="term", label=meta["label"]))
+        elif meta["kind"] == SCHEDULE:
+            # The patient's own schedule, never styled as their papers (ADR-0076).
+            found.append(Citation(id=cid, kind="schedule", label="From your schedule"))
         else:
             found.append(Citation(id=cid, kind="label", label="From the drug label"))
     return found
