@@ -145,7 +145,7 @@ def test_unknown_patient_does_not_borrow_another_patients_purposes(original_pati
     assert paper_purposes(db, "unknown-patient") == []
 
 
-def test_disputed_edit_withholds_purposes_instead_of_treating_edits_as_paper(original_patient2):
+def test_an_edit_keeps_the_papers_own_purposes(original_patient2):
     from app.models import ProfileChange
 
     db, patient, _ = original_patient2
@@ -161,7 +161,10 @@ def test_disputed_edit_withholds_purposes_instead_of_treating_edits_as_paper(ori
         )
     )
     db.commit()
-    assert paper_purposes(db, patient) == []
+    # An edit is the patient's truth (ADR-0075), and the purposes are still the papers' own
+    # words, quoted from the original PDF, so they stay.
+    purposes = paper_purposes(db, patient)
+    assert any(p.quote for p in purposes)
 
 
 def test_unconfirmed_and_different_patients_medicines_cannot_supply_purposes(original_patient2):

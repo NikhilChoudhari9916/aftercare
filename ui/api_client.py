@@ -211,6 +211,7 @@ class FollowUpLine(BaseModel):
 
 class Schedule(BaseModel):
     review_notices: list[str] = []
+    edit_notes: list[str] = []  # the patient's own changes, in plain words (ADR-0075)
     version: int
     daily: list[DoseTime]
     needs_timing: list[MedicineLine]

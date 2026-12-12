@@ -40,10 +40,11 @@ def index_patient(db: Session, patient_id: str) -> int:
     ).first()
     if unconfirmed is not None:
         state.include_document_text = False
-    edited = bool(profile.review_notices) and not profile.review_blocks_answers
+    edited = bool(profile.edit_notes)
     if unconfirmed is None and (state.include_document_text or edited):
-        # With a recorded edit the original papers stay searchable, minus every passage that
-        # names an edited or removed item (ADR-0066). The stored flag keeps its old meaning.
+        # With a recorded edit the original papers stay searchable, minus the passages that name
+        # a removed item or state a value the patient replaced (ADR-0066, ADR-0075). The stored
+        # flag keeps its old meaning.
         markers = edited_item_markers(db, version) if edited else []
         chunks = [c for c in chunk_pages(pages) if not mentions_any(c.text, markers)]
     else:

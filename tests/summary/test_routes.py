@@ -71,12 +71,15 @@ def test_removed_items_never_reach_the_summary_schedule_or_calendar(
     schedule = client.get(f"/patients/{patient_id}/schedule").json()
     calendar = client.get(f"/patients/{patient_id}/schedule.ics", params={"titles": "detailed"})
 
-    clinical = [section for section in summary["sections"] if section["key"] != "document_changes"]
+    clinical = [section for section in summary["sections"] if section["key"] != "your_changes"]
     assert "lisinopril" not in str(clinical)
-    assert "lisinopril" not in str({k: v for k, v in schedule.items() if k != "review_notices"})
+    assert "lisinopril" not in str({k: v for k, v in schedule.items() if k != "edit_notes"})
     assert "furosemide" in str(clinical)
-    assert "item removed" in str(schedule["review_notices"])
-    assert calendar.status_code == 409 and "BEGIN:VCALENDAR" not in calendar.text
+    assert "You removed lisinopril." in str(schedule["edit_notes"])
+    # The patient's own change no longer blocks the calendar (ADR-0075); the removed medicine
+    # is simply not in it.
+    assert calendar.status_code == 200 and "BEGIN:VCALENDAR" in calendar.text
+    assert "lisinopril" not in calendar.text.casefold()
 
 
 def test_a_patients_edit_in_the_confirmation_screen_shows_up(
@@ -95,10 +98,18 @@ def test_a_patients_edit_in_the_confirmation_screen_shows_up(
         json=decide_all(extraction, **{furosemide["id"]: {"data": edited}}),
     )
 
-    summary = client.get(f"/patients/{patient_id}/summary").text
-    assert "Your edited dose" in summary and "user-entered, not document evidence" in summary
-    assert "Now: 20 mg" not in summary
-    assert "Please check your documents or call your healthcare provider." in summary
+    summary = client.get(f"/patients/{patient_id}/summary").json()
+    sections = {section["key"]: section for section in summary["sections"]}
+    # What the patient entered is used (ADR-0075), and the change is said in plain words with
+    # the papers' own wording beside it.
+    medicines = str(sections["medicines"]) + str(summary["medicines"])
+    assert "20 mg" in medicines and "40 mg" not in medicines
+    [note] = [line["text"] for line in sections["your_changes"]["lines"]]
+    assert note.startswith(
+        "furosemide: you changed the dose from 40 mg (as AfterCare read it) to 20 mg."
+    )
+    assert "Your papers say: “" in note and "(page 1)" in note
+    assert "document_changes" not in sections  # nothing is waiting for review
 
 
 def test_an_aide_can_read_the_schedule_and_nothing_else(

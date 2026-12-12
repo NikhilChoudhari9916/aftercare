@@ -27,6 +27,12 @@ class MedicineOption(BaseModel):
     name: str
 
 
+UNMATCHED_VISITS = (
+    "Some visit details could not be matched word for word to your papers, so they are not "
+    "quoted here. They are still on your Schedule page; check your papers for the full details."
+)
+
+
 class VisitPrep(BaseModel):
     profile_version_id: str
     paper_visits: list[PaperVisit]
@@ -42,15 +48,16 @@ def build_visit_prep(db: Session, patient_id: str, profile: ConfirmedProfile) ->
     rows = {row.item_id: row for row in original_visits(db, patient_id, profile)}
     visits = []
     notices = list(profile.review_notices)
+    unmatched = 0
     for item_id in profile.follow_up_ids:
         if item_id in rows:
             row = rows[item_id]
             visits.append(PaperVisit(item_id=item_id, text=row.text, page=row.page))
         else:
-            notices.append(
-                "A complete visit instruction could not be verified against your original papers. "
-                "Please check your documents or call your healthcare provider."
-            )
+            unmatched += 1
+    if unmatched:
+        # One calm line, not one alarm per visit: the visit is still on the Schedule page.
+        notices.append(UNMATCHED_VISITS)
     entries = read_entries(db, patient_id, version_id=profile.version_id)
     plan = load_plan(db, patient_id, profile)
     return VisitPrep(

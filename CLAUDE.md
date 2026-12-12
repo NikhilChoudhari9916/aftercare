@@ -56,9 +56,11 @@ ADR-0046: retrieval verifies the current patient, document version, page and act
 D ID or synthesized profile passage is not proof. FDA, RxNorm, MedlinePlus, general model knowledge
 and conversation answers are not evidence. Memory may identify a medicine reference only.
 Confirmation edits/removals retain separate before/after history and visible original-page,
-originally-extracted and user-edited comparisons. Disputed values are withheld from clinical
-instructions; calendar export stops for review. Ask keeps answering without the edited item
-(left out of the profile and search) and adds a fixed note (ADR-0066); only a profile whose edit
+originally-extracted and user-edited comparisons. **What the patient enters is taken as the truth (ADR-0075,
+superseding ADR-0066's withholding):** an edited item is used everywhere (profile, schedule,
+calendar, tools) with the patient's values, labelled in plain words beside the papers' wording;
+nothing is blocked by an edit, and no answer may credit an edit to the papers. Only a removed
+item, or a paper value the patient replaced, stays out of search; only a profile whose edit
 history is missing still stops Ask. Missing historical metadata is disclosed,
 never invented. Fixed emergency handling still runs first. Answer prompt v13 (ADR-0070: v11 plus a drug label's general use for purpose questions) is the
 default; its full live benchmark remains pending under the user's maximum $2 spending limit. Every model call is

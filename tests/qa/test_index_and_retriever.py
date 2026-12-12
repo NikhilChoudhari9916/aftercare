@@ -61,7 +61,7 @@ def test_a_medicine_the_patient_removed_is_not_in_the_medicine_chunks(client, db
     assert chunks  # the rest of the papers stays searchable (ADR-0066)
     assert all("amlodipine" not in c.text.casefold() for c in chunks)
     assert response.json()["review_notices"]
-    assert "item removed" in response.json()["review_notices"][0]
+    assert response.json()["review_notices"][0].startswith("You removed amlodipine.")
 
 
 def test_indexing_again_replaces_the_old_chunks(db, confirmed_patient):
@@ -196,16 +196,20 @@ def test_edited_dose_does_not_reappear_from_the_original_quote_or_pdf(client, db
         == 200
     )
 
+    # The papers' replaced value never comes back as evidence: the passages stating it are
+    # hidden, and the papers never said 37 mg.
     passages = search(db, patient_id, "metoprolol", 50)
     text = " ".join(p.text for p in passages)
     assert "37 mg" not in text and "25 mg" not in text
+    # What the patient entered is taken as the truth (ADR-0075): the medicine stays, with the
+    # new dose, and the change is noted in plain words. Nothing waits for review.
     profile = load_confirmed_profile(db, patient_id)
-    assert all(m.name_as_written != "metoprolol succinate ER" for m in profile.medicines)
-    assert (
-        'Originally extracted dose (check against the document): "25 mg"'
-        in profile.review_notices[0]
+    [metoprolol] = [m for m in profile.medicines if m.name_as_written == "metoprolol succinate ER"]
+    assert metoprolol.dose == "37 mg"
+    assert profile.review_notices == [] and not profile.review_blocks_answers
+    assert profile.edit_notes[0].startswith(
+        "metoprolol succinate ER: you changed the dose from 25 mg (as AfterCare read it) to 37 mg."
     )
-    assert 'Your edited dose: "37 mg"' in profile.review_notices[0]
 
 
 @pytest.mark.parametrize(

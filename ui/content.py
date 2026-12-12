@@ -939,6 +939,11 @@ RECOMMENDATIONS_LEAD = (
     "AfterCare does not add to them."
 )
 FOOD_AND_DRINK_TITLE = "Food and drink"
+# The patient's own changes (ADR-0075): used everywhere, shown calmly next to the papers' words.
+YOUR_CHANGES_TITLE = "Your changes"
+YOUR_CHANGES_LEAD = (
+    "AfterCare uses what you entered. Your papers' own words are shown next to each change."
+)
 RECOMMENDATIONS_EMPTY = "Your papers do not list any food or drink limits."
 SUMMARY_FOOD_LINK = (
     "Your food and drink limits are on the Recommendations page, to read whenever you like."

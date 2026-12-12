@@ -143,6 +143,7 @@ class FollowUpLine(BaseModel):
 
 class Schedule(BaseModel):
     review_notices: list[str] = []
+    edit_notes: list[str] = []  # what the patient changed, in plain words; never blocks (ADR-0075)
     version: int
     daily: list[DoseTime]
     needs_timing: list[MedicineLine]
@@ -367,6 +368,7 @@ def build_schedule(
     ]
     return Schedule(
         review_notices=profile.review_notices,
+        edit_notes=profile.edit_notes,
         version=profile.version,
         daily=daily,
         needs_timing=needs_timing,

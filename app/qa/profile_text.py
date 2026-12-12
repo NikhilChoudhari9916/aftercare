@@ -86,4 +86,14 @@ def render_profile_text(profile: ConfirmedProfile) -> str:
             hours = f" ({contact.hours})" if contact.hours else ""
             contacts.append(f"{contact.name}, {contact.phone}{hours}")
         lines += ["", "Care team: " + "; ".join(contacts)]
+
+    if profile.edit_notes:
+        # The values above already carry these changes (ADR-0075). Said here so an answer never
+        # claims the papers state something the patient entered.
+        lines += [
+            "",
+            "The patient changed these themselves; the values above are theirs, not the papers' "
+            "words. Never say the papers state them:",
+            *(f"- {note}" for note in profile.edit_notes),
+        ]
     return "\n".join(lines)

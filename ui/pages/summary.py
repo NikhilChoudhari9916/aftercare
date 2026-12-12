@@ -14,6 +14,7 @@ from ui.content import (
     SUMMARY_FOOD_LINK,
     WHAT_CHANGED_NONE,
     WHAT_CHANGED_TITLE,
+    YOUR_CHANGES_LEAD,
     confirmed_note,
     ended_note,
     medicine_card_chip,
@@ -119,6 +120,8 @@ async def summary_page(request: Request) -> None:
                     ui.link(
                         "You edited some details. Review them below.", "#document-changes"
                     ).classes("ac-rail-link")
+                elif any(section.key == "your_changes" for section in summary.sections):
+                    ui.link("See the details you changed.", "#your-changes").classes("ac-rail-link")
 
         if summary.abbreviation_notes:
             with ui.expansion("Words in your papers", icon="menu_book").classes("ac-card w-full"):
@@ -183,12 +186,19 @@ async def summary_page(request: Request) -> None:
             card = ui.column().classes("ac-card fade-up")
             if section.key == "document_changes":
                 card.props("id=document-changes")
+            if section.key == "your_changes":
+                card.props("id=your-changes")
             with card:
                 with ui.row().classes("w-full items-center justify-between no-wrap gap-3"):
                     ui.label(section.title).classes("ac-h2")
                     label = SECTION_CHIPS.get(section.key)
                     if label:
                         chip(*label)
+                if section.key == "your_changes":
+                    ui.label(YOUR_CHANGES_LEAD).classes("ac-soft")
+                    for line in section.lines:
+                        ui.label(line.text)
+                    continue
                 if section.key == "document_changes":
                     ui.label(
                         "Edited details need review. Open an item to compare the original "
