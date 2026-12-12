@@ -34,6 +34,8 @@ SUPPORT_PROMPT = "paper_support_system_prompt_v1.txt"
 LABEL_SUPPORT_PROMPT = "paper_support_system_prompt_v2.txt"
 # v2 plus the patient's own schedule as a source (ADR-0076).
 SCHEDULE_SUPPORT_PROMPT = "paper_support_system_prompt_v3.txt"
+# v3 plus general diet guidance and label warnings in a diet answer (ADR-0073).
+GUIDANCE_SUPPORT_PROMPT = "paper_support_system_prompt_v4.txt"
 SAFE_FOLLOWUPS = frozenset(
     {
         "What changed?",
@@ -85,6 +87,8 @@ def check_paper_support(
     searched_papers: bool | None = None,
     label_ids: frozenset[str] = frozenset(),
     schedule_ids: frozenset[str] = frozenset(),
+    guidance_ids: frozenset[str] = frozenset(),
+    code_checked_ids: frozenset[str] = frozenset(),
 ) -> ValidationResult:
     """Judge only the supplied paper evidence; never use memory or outside references.
 
@@ -94,11 +98,18 @@ def check_paper_support(
     `label_ids` are drug-label passages this answer may cite for a medicine's general use (a
     purpose question, ADR-0070); they are judged the same way, against their own label text.
     `schedule_ids` are the patient's own schedule (ADR-0076), judged against its own text.
+    `guidance_ids` are general diet guidance items and cautions a diet answer may cite (ADR-0073),
+    judged against their own text. A sentence that cites only `code_checked_ids` (a diet answer's
+    general guidance and cautions, whose fixed, code-written text code has already checked the
+    sentence against, ADR-0073) is not sent to the model.
     """
 
     def citable(cid: str) -> bool:
         return cid in retrieved and (
-            bool(PAPER_ID.fullmatch(cid)) or cid in label_ids or cid in schedule_ids
+            bool(PAPER_ID.fullmatch(cid))
+            or cid in label_ids
+            or cid in schedule_ids
+            or cid in guidance_ids
         )
 
     visible = parse_answer(raw).visible
@@ -115,6 +126,7 @@ def check_paper_support(
     lead = _care_team_lead(plain_text(visible), profile)
     claims = []
     abstained = False
+    code_checked = False
     for sentence in _sentences(visible):
         text = plain_text(sentence)
         if lead and text == lead:
@@ -131,22 +143,33 @@ def check_paper_support(
             return _failure(
                 "Every factual sentence needs a retrieved paper citation, such as [D1]."
             )
+        if ids <= code_checked_ids:
+            code_checked = True
+            continue
         claims.append({"id": len(claims), "text": text, "source_ids": sorted(ids)})
-    if not claims and abstained:
+    if not claims and (abstained or code_checked):
         return ValidationResult()
     if not claims:
         return _failure("Use a supported paper fact or the exact not-stated response.")
     ids = {cid for claim in claims for cid in claim["source_ids"]}
     labels = sorted(ids & label_ids)
     schedules = sorted(ids & schedule_ids)
+    guidance = sorted(ids & guidance_ids)
     request: dict = {
         "claims": claims,
-        "paper_passages": {cid: retrieved[cid] for cid in sorted(ids - label_ids - schedule_ids)},
+        "paper_passages": {
+            cid: retrieved[cid] for cid in sorted(ids - label_ids - schedule_ids - guidance_ids)
+        },
     }
     if labels:
         request["label_passages"] = {cid: retrieved[cid] for cid in labels}
     if schedules:
         request["schedule_passages"] = {cid: retrieved[cid] for cid in schedules}
+    if guidance:
+        request["guidance_passages"] = {cid: retrieved[cid] for cid in guidance}
+    if guidance_ids:
+        prompt = GUIDANCE_SUPPORT_PROMPT  # it knows schedules and labels too
+    elif schedules:
         prompt = SCHEDULE_SUPPORT_PROMPT
     else:
         prompt = LABEL_SUPPORT_PROMPT if labels else SUPPORT_PROMPT

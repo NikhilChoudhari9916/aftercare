@@ -58,10 +58,10 @@ def fake_tool(name: str) -> Tool:
     return Tool(name=name, description=name, input_model=NoInput, handler=_nothing)
 
 
-# Every tool any agent may have, plus one no agent may have, so each test can see the narrowing.
+# Every tool any agent may have (search_fda_label belongs to the diet agent only, ADR-0073), so
+# each test can see the narrowing.
 ALL_TOOLS = ToolRegistry(
     [SEARCH, *(fake_tool(name) for name in ALL_AGENT_TOOLS if name != SEARCH.name)]
-    + [fake_tool("search_fda_label")]
 )
 
 
@@ -110,7 +110,9 @@ def test_off_no_specialist_prompt_is_loaded():
 
 
 def test_on_both_specialist_prompts_are_loaded():
-    templates = specialist_templates(make_settings(specialist_agents=True, orchestrator=False))
+    templates = specialist_templates(
+        make_settings(specialist_agents=True, orchestrator=False, diet_agent=False)
+    )
 
     assert templates == {"summary_template": SUMMARY_PROMPT, "schedule_template": SCHEDULE_PROMPT}
 

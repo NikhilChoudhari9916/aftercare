@@ -67,6 +67,7 @@ class FakeLLM:
                 **request["paper_passages"],
                 **request.get("label_passages", {}),
                 **request.get("schedule_passages", {}),
+                **request.get("guidance_passages", {}),
             }
             return schema.model_validate(
                 {

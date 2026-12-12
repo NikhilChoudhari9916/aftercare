@@ -33,6 +33,7 @@ class PatientRef(BaseModel):
 class Me(BaseModel):
     user: UserInfo
     patients: list[PatientRef]
+    diet_agent: bool = False  # whether Ask can answer "what should I eat?" (ADR-0073)
 
 
 class NotSignedIn(Exception):
@@ -588,14 +589,24 @@ class BackendClient:
             raise BackendUnavailable(f"status {response.status_code}")
         return response.json().get("time")
 
-    async def ask(self, session_token: str | None, patient_id: str, question: str) -> Answer:
-        """Ask one question about the confirmed papers. Owners and aides may both ask."""
+    async def ask(
+        self,
+        session_token: str | None,
+        patient_id: str,
+        question: str,
+        topic: str | None = None,
+    ) -> Answer:
+        """Ask one question about the confirmed papers. Owners and aides may both ask. `topic`
+        is for one of the app's own fixed questions, such as "diet" (ADR-0073)."""
+        body: dict[str, str] = {"question": question}
+        if topic is not None:
+            body["topic"] = topic
         response = await self._send(
             "POST",
             f"/patients/{patient_id}/ask",
             session_token,
             timeout=ASK_TIMEOUT_SECONDS,
-            json={"question": question},
+            json=body,
         )
         if response.status_code in (403, 404, 422, 503):
             raise Rejected(_rejection_message(response))

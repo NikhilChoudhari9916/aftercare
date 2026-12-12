@@ -43,6 +43,7 @@ class Check(StrEnum):
     TOO_HARD = "TOO_HARD"
     NO_CARE_TEAM = "NO_CARE_TEAM"
     INCOMPLETE_LIST = "INCOMPLETE_LIST"  # a list or purposes answer leaves a medicine out
+    DIET_CAUTION = "DIET_CAUTION"  # a diet answer breaks one of its cautions (ADR-0073)
 
 
 class Failure(BaseModel):
@@ -186,7 +187,7 @@ def _sentences(visible: str) -> list[str]:
     # Split after a sentence end, unless a [D1] tag follows (it belongs to that sentence), and
     # after a tag that is followed by a new sentence ("... pill. [D1] Take it daily.").
     # A citation may wrap onto its own line without becoming a separate sentence.
-    flat = re.sub(r"\n+(?=\s*\[[DLTS]\d+\])", " ", flat)
+    flat = re.sub(r"\n+(?=\s*\[[DLTSG]\d+\])", " ", flat)
     pieces = re.split(r"(?<=[.!?])\s+(?=[^\[])|(?<=\])\s+(?=[A-Z])|\n+", flat)
     return [" ".join(piece.split()) for piece in pieces if piece.strip()]
 
