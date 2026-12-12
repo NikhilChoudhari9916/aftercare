@@ -109,12 +109,20 @@ def test_visit_details_are_exact_original_quotes_not_generated_profile_facts(
             DocumentPage.number == fields["source_page"],
         )
     ).one()
-    page.text = "Header. Cardiology visit:\nTuesday at 10:30 a.m. End."
+    # Paragraph boundaries establish the complete prose instruction, not just a matched fragment.
+    page.text = "Header.\n\nCardiology visit:\nTuesday at 10:30 a.m.\n\nEnd."
     db.add(page)
     db.commit()
     data = client.get(f"/patients/{confirmed_patient}/visit-prep").json()
     assert data["paper_visits"][0]["text"] == "Cardiology visit:\nTuesday at 10:30 a.m."
     assert "Invented diagnosis" not in str(data)
+    page.text = (
+        "Header.\n\nCardiology visit:\nTuesday at 10:30 a.m. " "Call first before coming.\n\nEnd."
+    )
+    db.add(page)
+    db.commit()
+    data = client.get(f"/patients/{confirmed_patient}/visit-prep").json()
+    assert "Call first before coming." in data["paper_visits"][0]["text"]
     page.text = "No appointment stated here."
     db.add(page)
     db.commit()

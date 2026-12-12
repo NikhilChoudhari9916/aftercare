@@ -88,6 +88,7 @@ from app.qa.validators import (
     preferred_reader_name,
     validate_answer,
 )
+from app.qa.visit_fallback import visit_fallback
 from app.safety.gate import GateResult
 from app.safety.messages import TIER1_MESSAGE
 from app.safety.rules import Tier
@@ -1172,7 +1173,18 @@ def build_question_graph(
                 "search_patient_document",
                 {"ok": True, "data": {"passages": [p.model_dump() for p in selected]}},
             )
-            quoted = verified_fallback(
+            with db_lock():
+                quoted = visit_fallback(
+                    deps.tools.db,
+                    deps.tools.patient_id,
+                    deps.profile,
+                    state["question"],
+                    fresh,
+                    state["tier"],
+                    state.get("ask", "OTHER"),
+                    focus=state.get("understood_focus"),
+                )
+            quoted = quoted or verified_fallback(
                 question=state["question"],
                 sources=fresh,
                 profile=deps.profile,

@@ -34,6 +34,15 @@ prevent used previews restoring reports after deletion or correction; they conta
 data only: field encryption and deployment security are not established by this feature. No new
 model prompt or dependency. Implementation/tests: `docs/assignment5/visit-preparation.md`.
 
+**Local walkthrough corrections (ADR-0072):** Summary distinguishes extracted strength from
+the complete original medicine instruction. Verified original medicine rows supply the visible
+tablet range, limits and qualifications; missing evidence asks the person to check their papers.
+Visit prep restores bounded original table rows, including continuation lines, or complete prose
+paragraphs. Edited/removed rows delimit neighbours but are not evidence. After rejected drafts,
+a uniquely matched visit row may replace a broad excerpt only when that complete row is already
+in the current verified retrieved passage. Daily weighing appears under Other care instructions,
+not food and drink. No prompt, model, safety-tier, schedule or calendar rule changes.
+
 # AfterCare: project context for Claude Code
 
 **Current answer policy (ADR-0059, user-directed 2026-11-30; it replaces the release rule of ADR-0046):**

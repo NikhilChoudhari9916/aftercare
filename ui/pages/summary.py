@@ -46,9 +46,16 @@ def _medicine_card(index: int, medicine: SummaryMedicine) -> None:
                 chip(*words)
         inactive = medicine.status in ("STOPPED", "PAUSED")  # nothing to take, so no how-to
         if not inactive:
-            facts = [part for part in (medicine.dose, medicine.how_often) if part]
-            if facts:
-                ui.label(", ".join(facts)).classes("ac-lead")
+            if medicine.dose:
+                ui.label(f"Strength listed: {medicine.dose}").classes("ac-lead")
+            if medicine.instruction_quote:
+                ui.label("Your papers' full medicine entry:").classes("ac-small")
+                ui.label(medicine.instruction_quote).classes("whitespace-pre-wrap")
+            else:
+                ui.label(
+                    "The full original instructions could not be verified here. "
+                    "Please check your papers or ask your pharmacist."
+                ).classes("ac-small")
             if medicine.course == "ended":
                 alert(ended_note(medicine.end_date) or FINISHED_NOTE)
             elif medicine.end_date:

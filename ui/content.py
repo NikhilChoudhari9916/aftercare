@@ -81,7 +81,7 @@ SECTION_TITLES = {
     "warning_signs": "Warning signs",
     "follow_ups": "Follow-up visits",
     "care_team": "Who to call",
-    "diet_limits": "Food and drink limits",
+    "diet_limits": "Food, drink and other care instructions",
     "allergies": "Allergies",
     "pending_results": "Tests still waiting for results",
     "alerts": "Special notes",
@@ -900,7 +900,7 @@ GROUP_INTRO = {
         "These are the people your papers say to call. Check each name and phone number "
         "against your papers."
     ),
-    "diet_limits": "Your papers list these food and drink limits. Check each one against them.",
+    "diet_limits": "Your papers list these care instructions. Check each one against them.",
     "alerts": "Your papers include these notes. Read each one and check it matches.",
 }
 GROUP_ICONS = {
