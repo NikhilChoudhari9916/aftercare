@@ -573,6 +573,18 @@ a.ac-rail-link:hover { text-decoration: underline; }
 .ac-test-people .ac-nbtn { padding: 0 18px; border-style: dashed; white-space: nowrap; }
 .ac-landing-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 22px 26px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
 
+/* The schedule's week: one calm card per day, the patient's own times inside */
+.ac-week { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: start; }
+.ac-week-day { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-rail); min-width: 0; }
+.ac-week-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.ac-week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ac-week-name { font-weight: 600; }
+.ac-week-date { font-size: 0.85rem; color: var(--ink-soft); }
+.ac-week-slot { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-dark); line-height: 1.35; }
+.ac-week-time { font-family: var(--mono); font-size: 0.74rem; opacity: 0.85; white-space: nowrap; }
+.ac-week-visit { padding: 8px 10px; border-radius: 12px; background: var(--note); color: var(--note-ink); font-size: 0.9rem; }
+.ac-week-empty { font-size: 0.85rem; color: var(--ink-muted); }
+
 /* The schedule's day strip */
 .ac-day-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; align-items: start; }
 .ac-day-col { display: flex; flex-direction: column; gap: 10px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-rail); min-width: 0; }

@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import Request
 from nicegui import ui
 
@@ -12,18 +14,19 @@ from ui.content import (
     NEEDS_LAST_DAY_NOTE,
     NEEDS_TIMING_NOTE,
     SCHEDULE_TIP,
-    STATUS_WORDS,
+    WEEK_EMPTY_DAY,
+    WEEK_LEAD,
+    WEEK_TITLE,
     YOUR_CHANGES_LEAD,
     YOUR_CHANGES_TITLE,
     aide_banner,
     also_called,
     calendar_url,
-    clock_label,
     date_tile,
-    end_date_note,
     ended_note,
     medicine_title,
     visit_when_text,
+    week_days,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_member
 
@@ -79,20 +82,6 @@ def _your_changes(notes: list[str]) -> None:
             ui.label(note).classes("ac-small")
 
 
-def _day_column(dose_time) -> None:
-    with ui.element("div").classes("ac-day-col"):
-        ui.label(dose_time.label).classes("font-semibold")
-        ui.label(clock_label(dose_time.time)).classes("ac-day-time")
-        for line in dose_time.medicines:
-            with ui.element("div").classes("ac-day-med"):
-                ui.label(medicine_title(line.name, line.dose)).classes("font-semibold")
-                details = [line.how_often or None, end_date_note(line.end_date)]
-                if line.status in ("NEW", "CHANGED"):
-                    details.insert(0, STATUS_WORDS[line.status])
-                for detail in filter(None, details):
-                    ui.label(detail).style("font-size:0.85rem")
-
-
 def _other_row(line: MedicineLine, kind: str, words: str, detail: str | None) -> None:
     with ui.element("div").classes("ac-list-row"):
         with ui.column().classes("gap-0").style("min-width:0"):
@@ -129,18 +118,45 @@ def _visit_card(visit) -> None:
             ).classes("ac-small")
 
 
+def _week(schedule: Schedule) -> None:
+    """This week, day by day, at the patient's own times: one calm card per day."""
+    with (
+        ui.element("section")
+        .classes("flex flex-col gap-3 w-full")
+        .props(f'aria-label="{WEEK_TITLE}"')
+    ):
+        ui.label(WEEK_TITLE).classes("ac-eyebrow")
+        ui.label(WEEK_LEAD).classes("ac-soft")
+        with ui.element("div").classes("ac-week"):
+            for day in week_days(schedule, date.today()):
+                with ui.element("div").classes("ac-week-day" + (" is-today" if day.today else "")):
+                    with ui.element("div").classes("ac-week-head"):
+                        ui.label("Today" if day.today else day.name).classes("ac-week-name")
+                        ui.label(day.short).classes("ac-week-date")
+                    for slot in day.slots:
+                        with ui.element("div").classes("ac-week-slot"):
+                            ui.label(f"{slot.label} · {slot.time}").classes("ac-week-time")
+                            for name in slot.medicines:
+                                ui.label(name)
+                    for visit in day.visits:
+                        ui.label(visit).classes("ac-week-visit")
+                    if not day.slots and not day.visits:
+                        ui.label(WEEK_EMPTY_DAY).classes("ac-week-empty")
+
+
 def show_schedule(schedule: Schedule) -> None:
     for notice in schedule.review_notices:
         ui.label(notice).classes("ac-note whitespace-pre-wrap")
-    with (
-        ui.element("section").classes("flex flex-col gap-3 w-full").props('aria-label="Every day"')
-    ):
-        ui.label("Every day").classes("ac-eyebrow")
-        if schedule.daily:
-            with ui.element("div").classes("ac-day-strip"):
-                for dose_time in schedule.daily:
-                    _day_column(dose_time)
-        else:
+    if schedule.daily or any(v.date for v in schedule.follow_ups):
+        # The week shows every daily dose at its time, day by day, so it replaces the strip.
+        _week(schedule)
+    if not schedule.daily:
+        with (
+            ui.element("section")
+            .classes("flex flex-col gap-3 w-full")
+            .props('aria-label="Every day"')
+        ):
+            ui.label("Every day").classes("ac-eyebrow")
             ui.label("No daily reminder times yet.").classes("ac-soft")
 
     others = [

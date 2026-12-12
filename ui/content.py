@@ -587,7 +587,7 @@ SCHEDULE_TIP = (
 )
 NEEDS_TIMING_NOTE = (
     "Your papers don't say a clear time of day for these, so they are not in the calendar yet. "
-    "The patient chooses their times in “Set up your reminders”."
+    "Their times are chosen in “Set up your reminders” below."
 )
 CALENDAR_REDOWNLOAD = "If you change your papers, download the calendar file again."
 
@@ -597,6 +597,72 @@ def clock_label(hhmm: str) -> str:
     hour, minute = (int(part) for part in hhmm.split(":"))
     suffix = "AM" if hour < 12 else "PM"
     return f"{hour % 12 or 12}:{minute:02d} {suffix}"
+
+
+# --- this week, day by day (the owner's calendar view) -----------------------------------
+
+WEEK_TITLE = "This week"
+WEEK_LEAD = "Each day at your own times. Courses stop on their last day."
+WEEK_EMPTY_DAY = "Nothing at a set time"
+
+
+@dataclass(frozen=True)
+class WeekSlot:
+    label: str  # "Morning"
+    time: str  # "8:00 AM"
+    medicines: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class WeekDay:
+    day: date
+    name: str  # "Saturday"
+    short: str  # "Dec 12"
+    today: bool
+    slots: tuple[WeekSlot, ...]
+    visits: tuple[str, ...]
+
+
+def _runs_on(medicine, day: date) -> bool:
+    """A medicine with a last day is not shown after it; one without runs every day."""
+    if not medicine.end_date:
+        return True
+    try:
+        return date.fromisoformat(medicine.end_date) >= day
+    except ValueError:
+        return True  # an unreadable date is shown rather than hidden
+
+
+def week_days(schedule, today: date, count: int = 7) -> list[WeekDay]:
+    """The next `count` days from the schedule code built: each time of day with the
+    medicines due then, and any visit on that date. Nothing is worked out here but which
+    days a course with a last day still runs."""
+    days = []
+    for offset in range(count):
+        day = today + timedelta(days=offset)
+        slots = []
+        for dose in sorted(schedule.daily, key=lambda d: d.time):
+            names = tuple(
+                medicine_title(m.name, m.dose) for m in dose.medicines if _runs_on(m, day)
+            )
+            if names:
+                slots.append(WeekSlot(dose.label, clock_label(dose.time), names))
+        visits = tuple(
+            v.what + (f", {clock_label(v.time)}" if v.time else "")
+            for v in schedule.follow_ups
+            if v.date == day.isoformat()
+        )
+        days.append(
+            WeekDay(
+                day=day,
+                name=f"{day:%A}",
+                short=f"{day:%b} {day.day}",
+                today=offset == 0,
+                slots=tuple(slots),
+                visits=visits,
+            )
+        )
+    return days
 
 
 # --- planning (ADR-0042) -----------------------------------------------------------------
