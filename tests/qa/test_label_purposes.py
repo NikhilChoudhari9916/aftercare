@@ -5,6 +5,7 @@ import pytest
 from app.agents.question_graph import Route
 from app.config import Settings
 from app.enrichment.openfda import LabelText
+from app.llm import LLMUnavailable
 from app.qa.label_purposes import (
     LabelFound,
     PlainUse,
@@ -196,10 +197,12 @@ def settings(tmp_path) -> Settings:
 
 
 def read_purposes(llm: FakeLLM) -> None:
-    """The router's reading of "What is each of my medicines for?" (ADR-0070)."""
+    """The router's reading of "What is each of my medicines for?" (ADR-0070). The agent answers
+    first; this code-written reply is its fallback, so the agent's call fails here."""
     llm.queue_extraction(
         Route(route="MEDICINE", rewritten_question="q", focus_medicine=None, ask="PURPOSE")
     )
+    llm.queue_reply(LLMUnavailable("down"))
 
 
 def test_ask_explains_each_medicine_from_its_label_and_quotes_the_papers_first(

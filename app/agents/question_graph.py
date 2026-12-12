@@ -771,6 +771,33 @@ def build_question_graph(
             "tool_names": used,
         }
 
+    def written_by_code(state: QuestionState) -> dict[str, Any] | None:
+        """The code-written reply for a list or purpose question, when the agent's own answer
+        failed its checks, could not be released or ran out of time (ADR-0070). None means no
+        such reply applies. After a timeout no drug label is looked up: there is no time left."""
+        intent = list_intent(state)
+        has_time = state.get("stop") != "timeout"
+        lookups = deps.tools.openfda is not None and deps.tools.db is not None and has_time
+        if intent == "purposes" and lookups and deps.label_explainer_prompt:
+            explained = label_purposes(state)
+            if explained:
+                return explained
+        if intent is not None:
+            listed = code_list(state, None)
+            if listed is not None:
+                return {
+                    "outcome": "answered",
+                    "route": "PAPER_LIST",
+                    "reply": listed[0],
+                    "followups": [],
+                    "cited": listed[1],
+                    "evidence": listed[2],
+                }
+            return None
+        if state.get("ask") == "PURPOSE" and state.get("understood_focus") and lookups:
+            return label_purpose(state)
+        return None
+
     def after_paper_list(state: QuestionState) -> str:
         return END if state.get("outcome") == "answered" else "agent"
 
@@ -897,20 +924,18 @@ def build_question_graph(
     def after_router(state: QuestionState) -> str:
         if state["unclear_medicine"]:
             return "clarify_reference"
-        if state["route"] == "MEDICINE" and deps.tools.db is not None:
+        if (
+            settings.answer_release == "excerpts"
+            and state["route"] == "MEDICINE"
+            and deps.tools.db is not None
+        ):
+            # Excerpt mode shows only code-written text and the papers' own words (ADR-0046). In
+            # model mode the agent answers these too, and these replies are its fallback.
             focus = state["understood_focus"]
             if state["ask"] == "PURPOSE" and focus and deps.tools.openfda is not None:
                 return "label_purpose"  # the papers, else the label's own words (ADR-0048)
-            if (
-                state["ask"] == "PURPOSE"
-                and not focus
-                and deps.label_explainer_prompt
-                and settings.answer_release == "model"
-                and deps.tools.openfda is not None
-            ):
-                return "label_purposes"  # papers first, then each label in plain words (ADR-0069)
-            if settings.answer_release == "excerpts" and list_intent(state):
-                return "paper_list"  # in model mode the agent words a list (ADR-0061)
+            if list_intent(state):
+                return "paper_list"
         if state["route"] in agent_routes:
             return "agent"
         return {"SCHEDULE": "schedule_reply", "OUT_OF_SCOPE": "out_of_scope_reply"}.get(
@@ -1111,17 +1136,11 @@ def build_question_graph(
         return {"messages": messages}
 
     def fallback(state: QuestionState) -> dict[str, Any]:
-        # A plain list question never needed the model: the original rows answer it (ADR-0061).
-        listed = code_list(state, None) if settings.answer_release == "model" else None
-        if listed is not None:
-            return {
-                "outcome": "answered",
-                "route": "PAPER_LIST",
-                "reply": listed[0],
-                "followups": [],
-                "cited": listed[1],
-                "evidence": listed[2],
-            }
+        # A list or purpose question still gets its code-written reply from the original rows
+        # and the drug label (ADR-0061, ADR-0048, ADR-0069, ADR-0070).
+        coded = written_by_code(state) if settings.answer_release == "model" else None
+        if coded is not None:
+            return coded
         # Exact original text is a useful safe response when generated wording fails.
         # No rejected claim is shown, and emergency/limit handling still comes first.
         quoted = None
@@ -1188,6 +1207,17 @@ def build_question_graph(
             else None
         )
         listed = None
+        if excerpt is not None and excerpt.blocked and settings.answer_release == "model":
+            # The checks passed but the last gate held the answer back: a list or purpose question
+            # still gets its code-written reply instead of "could not verify" (ADR-0070).
+            coded = written_by_code(state)
+            if coded is not None:
+                return {
+                    "followups": [],
+                    **coded,
+                    "code_written": True,
+                    "failed_checks": [*state["failed_checks"], Check.UNSUPPORTED_CLAIM.value],
+                }
         if excerpt is not None and settings.answer_release == "model":
             # A list question: keep the model's wording only if it names every medicine.
             listed = code_list(state, None if excerpt.blocked else plain_text(parsed.visible))
@@ -1332,7 +1362,6 @@ def build_question_graph(
         *(whole_only if part_prefix is None else (("part_start", part_start),)),
         ("paper_list", paper_list),
         ("label_purpose", label_purpose),
-        ("label_purposes", label_purposes),
         ("clarify_reference", clarify_reference),
         ("router", router),
         ("schedule_reply", schedule_reply),
@@ -1377,7 +1406,6 @@ def build_question_graph(
     graph.add_edge("label_purpose", END)
     # Rows that cannot be read hand the question to the agent; the router already wrote its
     # first message.
-    graph.add_conditional_edges("label_purposes", after_paper_list, {END: END, "agent": "agent"})
     graph.add_conditional_edges("paper_list", after_paper_list, {END: END, "agent": "agent"})
     graph.add_conditional_edges(
         "router",
@@ -1385,7 +1413,6 @@ def build_question_graph(
         {
             "clarify_reference": "clarify_reference",
             "label_purpose": "label_purpose",
-            "label_purposes": "label_purposes",
             "paper_list": "paper_list",
             "agent": "agent",
             "schedule_reply": "schedule_reply",
