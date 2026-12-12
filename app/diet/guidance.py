@@ -38,6 +38,17 @@ FALLBACK_LEAD = "Here is general healthy-eating guidance. It is not from your pa
 FALLBACK_INCLUDE = "Foods to include:"
 FALLBACK_ASK_FIRST = "Ask your care team first:"
 
+# How a caution's foods relate to it, said in its own passage: by caution ID ("<tag>_<kind>")
+# first, else by kind.
+FOOD_LEADS = {
+    "potassium_medicine": "Foods high in potassium include:",
+    "vitamin_k_medicine": "Foods with vitamin K include:",
+    "dairy_medicine": "Dairy foods include:",
+    "medicine": "Foods this concerns include:",
+    "allergy": "Foods that may contain it include:",
+    "paper_limit": "Foods this limit may affect include:",
+    "special_diet": "It covers every food, including:",
+}
 # Allergy, paper-limit and special-diet cautions are hard rules: a food they concern is never
 # suggested on its own. A medicine caution must be mentioned; the agent decides how.
 HARD_CAUTIONS = frozenset({"allergy", "paper_limit", "special_diet"})
@@ -168,26 +179,27 @@ def build_guidance(profile: ConfirmedProfile, path: Path = GUIDANCE_FILE) -> Die
     cautions = list(by_text.values())
     names = {item.id: item.name for item in items}
     for caution in cautions:
-        # The caution's own passage names its foods, so a claim about them can be checked
-        # against it alone.
-        caution.text = f"{caution.text} It concerns: {'; '.join(names[f] for f in caution.foods)}."
+        # The caution's own passage names its foods and how they relate to it, so a line about
+        # them ("foods high in potassium, such as beans") can be checked against it alone.
+        lead = FOOD_LEADS.get(caution.id, FOOD_LEADS[caution.kind])
+        caution.text = f"{caution.text} {lead} {'; '.join(names[f] for f in caution.foods)}."
     return DietGuidance(items=items, cautions=cautions)
 
 
 def diet_list_reply(profile: ConfirmedProfile) -> str:
     """The code-written list, shown only when the diet agent's answer failed its checks. A food
-    any caution concerns goes under "Ask your care team first", with the caution."""
+    any caution concerns goes under "Ask your care team first": one line per caution, naming its
+    foods once, so one reason is never repeated food after food."""
     guidance = build_guidance(profile)
-    concerned: dict[str, list[str]] = {}
-    for caution in guidance.cautions:
-        for food in caution.foods:
-            concerned.setdefault(food, []).append(caution.text.split(" It concerns:")[0])
+    concerned = {food for caution in guidance.cautions for food in caution.foods}
+    names = {item.id: item.name for item in guidance.items}
     include = [f"- {item.text}" for item in guidance.items if item.id not in concerned]
-    ask_first = [
-        f"- {item.text} {' '.join(dict.fromkeys(concerned[item.id]))}"
-        for item in guidance.items
-        if item.id in concerned
-    ]
+    ask_first = []
+    for caution in guidance.cautions:
+        foods = [names[food] for food in caution.foods]
+        listed = ", ".join(foods[:-1]) + f" and {foods[-1]}" if len(foods) > 1 else foods[0]
+        reason = caution.text.split(FOOD_LEADS.get(caution.id, FOOD_LEADS[caution.kind]))[0].strip()
+        ask_first.append(f"- {listed[0].upper()}{listed[1:]}. {reason}")
     parts = [FALLBACK_LEAD]
     if include:
         parts.append("\n".join([FALLBACK_INCLUDE, *include]))
@@ -196,10 +208,19 @@ def diet_list_reply(profile: ConfirmedProfile) -> str:
     return "\n\n".join(parts)
 
 
+# A weighing instruction sits with the diet lines in the papers but is not food (ADR-0072).
+WEIGHING = re.compile(r"\bweigh\b|\bdaily weights?\b", re.IGNORECASE)
+
+
+def food_limits(profile: ConfirmedProfile) -> list[str]:
+    """The papers' own food and drink limits, word for word, without weighing instructions."""
+    return [limit.text for limit in profile.diet_limits if not WEIGHING.search(limit.text)]
+
+
 def diet_footer(profile: ConfirmedProfile) -> str:
     """What code adds under every diet answer: the papers' own limits, word for word, then the
     note that the rest is general guidance."""
-    if not profile.diet_limits:
+    limits = " ".join(f"“{text}”" for text in food_limits(profile))
+    if not limits:
         return DIET_NOTE
-    limits = " ".join(f"“{limit.text}”" for limit in profile.diet_limits)
     return f"{PAPER_LIMITS_LEAD} {limits}\n\n{DIET_NOTE}"

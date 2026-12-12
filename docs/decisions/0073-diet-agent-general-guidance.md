@@ -1,7 +1,7 @@
 # ADR-0073: A diet agent under the orchestrator answers "what should I eat?" from the papers, sourced general guidance and this patient's cautions
 
-- **Status:** Proposed (built on a local branch at the owner's request, 2026-12-12; off by default
-  behind `DIET_AGENT`; not pushed or merged; clinician and team review needed)
+- **Status:** Accepted by the owner's instruction, 2026-12-12: switched on by default, with a
+  "Dietary choices" section on Recommendations. Clinician review of the guidance list still pending
 - **Date:** 2026-12-12
 - **Deciders:** Nikhil (user-directed), built with Claude; Vinaya and Tirth to review
 - **Supersedes:** this ADR's own first version (a code-built list that a model only reworded)
@@ -57,17 +57,28 @@ warfarin, water with a fluid limit, or nuts with a nut allergy.
    - a line citing the papers uses only condition words the papers use;
    - the usual validators run on the diet answer, with a 120-word limit for the list: citations,
      no medicine-change advice, no diagnosis, reading level;
-   - the claims check (support prompt v3) judges each line against its own passage, and the last
-     gate accepts only verified originals, guidance and labels the agent read.
+   - lines backed only by the guidance and cautions are checked by code, against their fixed,
+     code-written text, using the checks above plus the validators. Lines citing the papers or a
+     drug label go to the claims check (support prompt v4). The last gate accepts only verified
+     originals, guidance and labels the agent read.
+   - Why the split: in live Haiku runs on 2026-12-12, the model checker rejected faithful
+     guidance lines, for example "ask before using one" judged as not supporting "ask your care
+     team before using a salt substitute". Nearly every diet answer fell back. With the split, 5
+     of 6 runs gave the agent's own answer.
 4. **The papers win.** Under every diet answer, code adds the papers' own food and drink limits,
    word for word, and a fixed note: general guidance for adults, not from the papers, ask the care
    team or a dietitian before changing what you eat. Citations show "General guidance: <source>"
    or "Diet caution", outlined so they never look like the papers.
 5. **Fallback.** The code-written list (`diet_list_reply`) puts every food a caution concerns
    under "Ask your care team first", with the caution.
-6. **Switch.** `DIET_AGENT`, off. It runs only with `SPECIALIST_AGENTS` on. On, the router and
-   planner use v5 and v3. Recommendations shows an "Ask the diet agent" button (`/me` says whether
-   it is on), which opens Ask with one fixed question. No address text is ever sent as a question.
+6. **Switch and place.** `DIET_AGENT`, on by default since 2026-12-12 (owner's instruction). It
+   runs only with `SPECIALIST_AGENTS` on, and then the router and planner use v5 and v3.
+   - **Recommendations** has its own **"Dietary choices"** section, below the papers' limits. Its
+     button sends Ask's fixed `topic: "diet"`. The server then asks its own fixed question,
+     straight to the diet agent (no planner or router model), and the safety gate, checks, limits
+     and logging run as for any question. The answer shows in place, with its source tags.
+   - **Ask** answers diet questions through the planner and router like any other.
+   - `/me` says whether the agent is on, so the page offers it only then.
 
 ## Alternatives considered
 

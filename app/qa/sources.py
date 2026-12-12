@@ -103,7 +103,11 @@ class SourceBook:
             items = []
             for item in data.get("items", []):
                 gid = self._guidance_id(f"item:{item['id']}")
-                self.texts[gid] = f"{item['text']} {item['why']}"
+                # Said as the advice itself, so "Include beans …" can be checked against it.
+                food = item["text"][:1].lower() + item["text"][1:]
+                self.texts[gid] = (
+                    f"General healthy-eating advice for adults: include {food} {item['why']}"
+                )
                 self.meta[gid] = {
                     "kind": GUIDANCE,
                     "page": None,

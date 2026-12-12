@@ -110,7 +110,9 @@ def test_off_no_specialist_prompt_is_loaded():
 
 
 def test_on_both_specialist_prompts_are_loaded():
-    templates = specialist_templates(make_settings(specialist_agents=True, orchestrator=False))
+    templates = specialist_templates(
+        make_settings(specialist_agents=True, orchestrator=False, diet_agent=False)
+    )
 
     assert templates == {"summary_template": SUMMARY_PROMPT, "schedule_template": SCHEDULE_PROMPT}
 

@@ -111,15 +111,17 @@ GOOD_DIET = (
 def test_off_a_diet_reading_is_answered_by_the_medication_agent():
     llm = scripted(routes=[route("DIET", QUESTION, None)], replies=[use_tool(), say(GOOD)])
 
-    result = run_question(make_deps(llm, answer_release="excerpts"), QUESTION)
+    deps = make_deps(llm, answer_release="excerpts", diet_agent=False)
+    result = run_question(deps, QUESTION)
 
     assert result.task == "MEDICINE"
     assert not agent_calls(llm)[0]["system"].startswith("You are AfterCare's diet agent")
 
 
 def test_the_diet_prompts_load_only_when_it_is_on_with_the_other_agents():
-    off = make_settings()
+    off = make_settings(diet_agent=False)
     on = make_settings(diet_agent=True)
+    assert make_settings().diet_agent  # on by default (owner's instruction, 2026-12-12)
     alone = make_settings(diet_agent=True, specialist_agents=False)
 
     assert "diet_template" not in specialist_templates(off)

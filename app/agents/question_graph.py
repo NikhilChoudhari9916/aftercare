@@ -1176,6 +1176,9 @@ def build_question_graph(
                     cid for cid, meta in sources.meta.items() if meta["kind"] == SCHEDULE
                 ),
                 guidance_ids=guidance_ids(sources) if diet else frozenset(),
+                # Lines backed only by the guidance and cautions were checked by code just above
+                # (diet_failures); lines citing the papers or a label still go to the model.
+                code_checked_ids=guidance_ids(sources) if diet else frozenset(),
             )
         return {
             "validation": result,

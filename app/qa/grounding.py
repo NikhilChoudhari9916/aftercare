@@ -88,6 +88,7 @@ def check_paper_support(
     label_ids: frozenset[str] = frozenset(),
     schedule_ids: frozenset[str] = frozenset(),
     guidance_ids: frozenset[str] = frozenset(),
+    code_checked_ids: frozenset[str] = frozenset(),
 ) -> ValidationResult:
     """Judge only the supplied paper evidence; never use memory or outside references.
 
@@ -98,7 +99,9 @@ def check_paper_support(
     purpose question, ADR-0070); they are judged the same way, against their own label text.
     `schedule_ids` are the patient's own schedule (ADR-0076), judged against its own text.
     `guidance_ids` are general diet guidance items and cautions a diet answer may cite (ADR-0073),
-    judged against their own text.
+    judged against their own text. A sentence that cites only `code_checked_ids` (a diet answer's
+    general guidance and cautions, whose fixed, code-written text code has already checked the
+    sentence against, ADR-0073) is not sent to the model.
     """
 
     def citable(cid: str) -> bool:
@@ -123,6 +126,7 @@ def check_paper_support(
     lead = _care_team_lead(plain_text(visible), profile)
     claims = []
     abstained = False
+    code_checked = False
     for sentence in _sentences(visible):
         text = plain_text(sentence)
         if lead and text == lead:
@@ -139,8 +143,11 @@ def check_paper_support(
             return _failure(
                 "Every factual sentence needs a retrieved paper citation, such as [D1]."
             )
+        if ids <= code_checked_ids:
+            code_checked = True
+            continue
         claims.append({"id": len(claims), "text": text, "source_ids": sorted(ids)})
-    if not claims and abstained:
+    if not claims and (abstained or code_checked):
         return ValidationResult()
     if not claims:
         return _failure("Use a supported paper fact or the exact not-stated response.")
@@ -151,8 +158,7 @@ def check_paper_support(
     request: dict = {
         "claims": claims,
         "paper_passages": {
-            cid: retrieved[cid]
-            for cid in sorted(ids - label_ids - schedule_ids - guidance_ids)
+            cid: retrieved[cid] for cid in sorted(ids - label_ids - schedule_ids - guidance_ids)
         },
     }
     if labels:

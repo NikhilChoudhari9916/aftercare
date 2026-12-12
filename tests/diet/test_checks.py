@@ -194,3 +194,44 @@ def test_a_paper_line_may_not_add_a_condition_word_the_papers_lack():
     )
 
     assert release_diet(answer, sources).blocked
+
+
+def test_guidance_only_lines_are_checked_by_code_and_paper_lines_by_the_model():
+    from app.qa.grounding import check_paper_support
+    from tests.auth.helpers import make_settings
+    from tests.fakes import FakeLLM
+
+    sources = book(PATIENT1)
+    general = frozenset(ids(sources).values())
+    g = ids(sources)
+    answer = (
+        f"Your papers say to limit sodium to less than 2,000 mg per day. [D1]\n"
+        f"- Include vegetables of different colours. [{g['vegetables']}]"
+    )
+    llm = FakeLLM()
+
+    result = check_paper_support(
+        answer,
+        profile=PATIENT1,
+        retrieved=sources.texts,
+        llm=llm,
+        settings=make_settings(),
+        guidance_ids=general,
+        code_checked_ids=general,
+    )
+
+    assert result.passed
+    [call] = llm.calls
+    assert "limit sodium" in call["user"] and "vegetables" not in call["user"]
+
+    only_guidance = FakeLLM()
+    passed = check_paper_support(
+        f"- Include vegetables of different colours. [{g['vegetables']}]",
+        profile=PATIENT1,
+        retrieved=sources.texts,
+        llm=only_guidance,
+        settings=make_settings(),
+        guidance_ids=general,
+        code_checked_ids=general,
+    )
+    assert passed.passed and only_guidance.calls == []

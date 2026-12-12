@@ -58,7 +58,7 @@ def test_lisinopril_and_potassium_pills_give_one_medicine_caution_naming_both():
     assert "raise" not in caution.text  # the answer checks refuse it next to a medicine
     assert caution.foods == ["leafy_greens", "beans", "dairy", "nuts"]
     # The passage names its foods, so a claim about them can be checked against it alone.
-    assert "It concerns: leafy greens; beans, peas and lentils" in caution.text
+    assert "Foods high in potassium include: leafy greens; beans, peas and lentils" in caution.text
 
 
 def test_an_allergy_in_the_papers_is_quoted_and_concerns_the_foods_that_may_contain_it():
@@ -102,7 +102,7 @@ def test_the_code_written_list_puts_every_concerned_food_under_ask_first():
     include, ask_first = reply.split(FALLBACK_ASK_FIRST)
     assert FALLBACK_INCLUDE in include
     assert "Unsalted nuts" not in include
-    assert "Unsalted nuts and seeds, in small amounts. Your papers list an allergy" in ask_first
+    assert "- Unsalted nuts and seeds. Your papers list an allergy: “Peanuts (hives)”" in ask_first
 
 
 def test_the_footer_quotes_the_papers_limits_first_then_the_note():
@@ -111,3 +111,25 @@ def test_the_footer_quotes_the_papers_limits_first_then_the_note():
     assert footer.startswith(f"{PAPER_LIMITS_LEAD} “Limit sodium to 2,000 mg a day.”")
     assert footer.endswith(DIET_NOTE)
     assert diet_footer(plain()) == DIET_NOTE
+
+
+def test_the_code_written_list_gives_each_caution_once_with_all_its_foods():
+    # Patient 1: lisinopril and potassium pills concern four foods, which share one line.
+    reply = diet_list_reply(confirmed(diet_limits=[], allergies=[]))
+
+    _, ask_first = reply.split(FALLBACK_ASK_FIRST)
+    assert ask_first.count("Your medicine list includes") == 1
+    assert (
+        "- Leafy greens, beans, peas and lentils, low-fat dairy and unsalted nuts and seeds. "
+        "Your medicine list includes potassium chloride ER and lisinopril."
+    ) in ask_first
+
+
+def test_a_weighing_instruction_is_not_quoted_as_a_food_limit():
+    profile = plain(
+        diet_limits=[limit("Limit fluids to 2 liters a day."), limit("Weigh every morning.")]
+    )
+
+    footer = diet_footer(profile)
+
+    assert "“Limit fluids to 2 liters a day.”" in footer and "Weigh every morning" not in footer

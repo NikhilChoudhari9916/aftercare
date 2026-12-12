@@ -151,7 +151,8 @@ class Settings(BaseModel):
     diet_agent_prompt_version: str = "v2"  # prompts/diet_agent_system_prompt_{version}.txt
     diet_router_prompt_version: str = "v5"  # router v4 plus the DIET route
     diet_planner_prompt_version: str = "v3"  # planner v2 plus the DIET route
-    diet_answer_words: int = 120  # a short list of foods, each with its own citation
+    # A list of foods, one cited line each; a live check gave about 140 words (2026-12-12).
+    diet_answer_words: int = 180
     external_timeout_seconds: float = 5.0
     # One drug-label lookup may try several names and fields; all of it stops by then.
     external_total_seconds: float = 10.0

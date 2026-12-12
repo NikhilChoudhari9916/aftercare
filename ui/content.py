@@ -945,13 +945,20 @@ YOUR_CHANGES_LEAD = (
     "AfterCare uses what you entered. Your papers' own words are shown next to each change."
 )
 RECOMMENDATIONS_EMPTY = "Your papers do not list any food or drink limits."
-# The diet agent (ADR-0073), below the papers' own limits: it answers in Ask, with its sources.
-DIET_GUIDANCE_TITLE = "What else to eat"
+# The diet agent (ADR-0073): its own section on Recommendations, below the papers' own limits.
+DIET_GUIDANCE_TITLE = "Dietary choices"
 DIET_GUIDANCE_LEAD = (
     "The diet agent reads your papers, your medicines and general healthy-eating guidance, and "
     "suggests foods to include and what to ask your care team about first."
 )
-DIET_ASK_BUTTON = "Ask the diet agent"
+DIET_SHOW_BUTTON = "Show my dietary choices"
+DIET_AGAIN_BUTTON = "Ask again"
+DIET_WORKING = "The diet agent is reading your papers, your medicines and the guidance…"
+DIET_UNAVAILABLE = (
+    "The diet agent could not answer just now. Please try again in a minute. Your papers' own "
+    "food and drink limits are above."
+)
+DIET_ASK_BUTTON = "Ask a follow-up in Ask"
 DIET_QUESTION = "What foods should I include in my diet?"
 # The fixed questions an Ask link may send (no text from the address is ever sent).
 ASK_TOPICS = {"diet": DIET_QUESTION}
