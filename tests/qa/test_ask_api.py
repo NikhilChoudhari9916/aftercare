@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app.agents.plan import Plan, PlanPart
 from app.agents.question_graph import Route
 from app.auth.dependencies import DbSession
 from app.auth.session import COOKIE_NAME, hash_token
@@ -63,15 +64,21 @@ def script_question(
     rewritten: str = "What is furosemide for?",
     focus: str | None = "furosemide",
     ask: str = "OTHER",
+    planned: bool = False,
 ):
     """What the fake model says for one ordinary question: three safety runs, the router's
     reading (ADR-0070), a search, then the answer. (The safety runs take the first three
-    replies.)"""
+    replies.) With `planned`, the planner reads it as one part instead (ADR-0065, ADR-0074), so
+    the router makes no model call."""
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
-    llm.queue_extraction(
-        Route(route="MEDICINE", rewritten_question=rewritten, focus_medicine=focus, ask=ask)
-    )
+    if planned:
+        part = PlanPart(route="MEDICINE", question=rewritten, focus_medicine=focus, ask=ask)
+        llm.queue_extraction(Plan(parts=[part]))
+    else:
+        llm.queue_extraction(
+            Route(route="MEDICINE", rewritten_question=rewritten, focus_medicine=focus, ask=ask)
+        )
     llm.queue_reply(tool_call("furosemide"))
     llm.queue_reply(reply(answer))
 

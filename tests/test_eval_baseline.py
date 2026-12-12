@@ -52,7 +52,7 @@ def test_source_changes_including_untracked_files_are_refused(frozen, change):
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("answer_release", "excerpts"), ("fda_label_lookup", False), ("specialist_agents", True)],
+    [("answer_release", "excerpts"), ("fda_label_lookup", False), ("specialist_agents", False)],
 )
 def test_behavior_settings_cannot_silently_change(frozen, field, value):
     root, manifest, settings = frozen

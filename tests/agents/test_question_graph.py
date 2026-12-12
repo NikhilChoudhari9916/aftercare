@@ -174,10 +174,13 @@ def test_an_emergency_gets_the_fixed_words_and_nothing_else_runs():
 # --- routing: action versus response ---
 
 
-def test_a_schedule_question_gets_a_fixed_reply_and_never_reaches_the_agent():
+def test_with_the_specialist_agents_off_a_schedule_question_gets_a_fixed_reply():
+    # They are on by default (ADR-0074); the schedule agent's own tests are in
+    # tests/agents/test_specialist_agents.py.
     llm = scripted(routes=[route("SCHEDULE", "when are my reminders", None)])
 
-    result = run_question(make_deps(llm), "when are my reminders")
+    deps = make_deps(llm, specialist_agents=False, orchestrator=False)
+    result = run_question(deps, "when are my reminders")
 
     assert result.outcome == "redirect"
     assert result.reply == SCHEDULE_REPLY
@@ -243,7 +246,11 @@ def test_the_router_sees_the_recent_conversation_and_the_focus_is_remembered():
 
     result = run_question(make_deps(llm, recall=recall), "can I take it at night")
 
-    router_call = next(call for call in llm.calls if call["kind"] == "extract")
+    router_call = next(
+        call
+        for call in llm.calls
+        if call["kind"] == "extract" and call["schema"].__name__ == "Route"
+    )
     assert "what is furosemide" in router_call["user"]
     # The router reads the patient's own words and works out "it" itself (ADR-0070); code
     # checked its medicine against the conversation, then filled it in for the agent.

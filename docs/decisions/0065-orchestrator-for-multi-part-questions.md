@@ -1,6 +1,6 @@
 # ADR-0065: An orchestrator for multi-part questions, behind a switch until its live evaluation
 
-- **Status:** Proposed (built behind `ORCHESTRATOR`, which is off; live evaluation run once on 2026-12-10, awaiting the team's review)
+- **Status:** Accepted: on by default since ADR-0074 (user-directed 2026-12-12). Live evaluation run once on 2026-12-10
 - **Date:** 2026-12-10
 - **Deciders:** Tirth, drafted with Claude; needs the team's review
 - **Supersedes:** none (extends ADR-0063, which said "there is no orchestrator yet"; changes

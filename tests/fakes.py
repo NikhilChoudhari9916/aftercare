@@ -4,7 +4,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from app.extraction.schema import ExtractedProfile, ExtractionResult, from_profile
-from app.llm import LLMResponse, Usage
+from app.llm import LLMResponse, LLMUnavailable, Usage
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -79,6 +79,16 @@ class FakeLLM:
                     ]
                 }
             )
+        if (
+            schema.__name__ == "Plan"
+            and self._extractions
+            and type(self._extractions[0]).__name__ != "Plan"
+        ):
+            # The orchestrator is on by default (ADR-0074), so the planner reads every question
+            # first. A test that scripts only the router's reply gets the planner's documented
+            # fallback, the router (ADR-0065); the queued reply (or error) is left for it.
+            # Planner tests queue a Plan.
+            raise LLMUnavailable("no plan scripted")
         item = self._extractions.pop(0)
         if isinstance(item, Exception):
             raise item

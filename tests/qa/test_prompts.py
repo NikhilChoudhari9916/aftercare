@@ -131,14 +131,16 @@ def test_the_planner_prompt_names_the_four_routes():
 
 
 def test_the_planner_prompt_is_loaded_only_when_the_orchestrator_can_run():
-    assert "planner_prompt" not in specialist_templates(make_settings(specialist_agents=True))
-    assert "planner_prompt" not in specialist_templates(make_settings(orchestrator=True))
+    alone = make_settings(specialist_agents=True, orchestrator=False)
+    assert "planner_prompt" not in specialist_templates(alone)
+    without = make_settings(orchestrator=True, specialist_agents=False)
+    assert "planner_prompt" not in specialist_templates(without)
     both = specialist_templates(make_settings(orchestrator=True, specialist_agents=True))
     assert both["planner_prompt"].startswith("<role>\nYou are the planner for AfterCare")
 
 
 def test_turning_on_the_orchestrator_alone_logs_a_warning(caplog):
-    warn_if_orchestrator_cannot_run(make_settings(orchestrator=True))
+    warn_if_orchestrator_cannot_run(make_settings(orchestrator=True, specialist_agents=False))
     warn_if_orchestrator_cannot_run(make_settings(orchestrator=True, specialist_agents=True))
 
     warnings = [r for r in caplog.records if r.levelname == "WARNING"]
