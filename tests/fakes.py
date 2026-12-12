@@ -63,7 +63,11 @@ class FakeLLM:
                     raise result
                 return result
             request = json.loads(user)
-            passages = {**request["paper_passages"], **request.get("label_passages", {})}
+            passages = {
+                **request["paper_passages"],
+                **request.get("label_passages", {}),
+                **request.get("schedule_passages", {}),
+            }
             return schema.model_validate(
                 {
                     "claims": [

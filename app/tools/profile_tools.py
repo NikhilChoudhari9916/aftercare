@@ -4,6 +4,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.extraction.schema import ExtractedMedication
+from app.qa.sources import SCHEDULE_SOURCE_ID
 from app.summary.plan import load_plan
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.schedule import DoseTime, FollowUpLine, MedicineLine, build_schedule
@@ -58,23 +59,73 @@ class ScheduleAnswer(BaseModel):
     finished: list[MedicineLine]
     needs_last_day: list[MedicineLine]
     follow_ups: list[FollowUpLine]
+    # The same schedule in plain sentences, citable as "From your schedule" (ADR-0076).
+    id: str = SCHEDULE_SOURCE_ID
+    summary: str = ""
+
+
+def _clock(text: str) -> str:
+    """ "21:00" -> "9:00 PM"."""
+    hour, minute = (int(part) for part in text.split(":"))
+    return f"{(hour % 12) or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+
+
+def _day(value: date) -> str:
+    return f"{value:%A}, {value:%B} {value.day}, {value.year}"
+
+
+def _medicine(line: MedicineLine) -> str:
+    words = " ".join(part for part in (line.name, line.dose) if part)
+    if line.how_often:
+        words += f", {line.how_often}"
+    if line.end_date:
+        words += f", last day {_day(line.end_date)}"
+    return words
+
+
+def schedule_summary(answer: ScheduleAnswer, today: date) -> str:
+    """The patient's schedule as plain sentences. Code writes every word from the schedule that
+    code built; the times are the patient's own choices or the app's defaults."""
+    lines = [f"Today is {_day(today)}. This is the patient's own schedule in AfterCare."]
+    for dose in answer.daily:
+        names = "; ".join(_medicine(m) for m in dose.medicines)
+        lines.append(f"Every day at {_clock(dose.time)} ({dose.label.lower()}): {names}.")
+    groups = [
+        ("Only when needed, no set time", answer.as_needed),
+        ("No reminder time chosen yet", answer.needs_timing),
+        ("Stopped or paused, no reminders", answer.stopped),
+        ("Course finished, no reminders", answer.finished),
+        ("Course length given but no last day yet, no reminders", answer.needs_last_day),
+    ]
+    for title, medicines in groups:
+        if medicines:
+            lines.append(f"{title}: " + "; ".join(_medicine(m) for m in medicines) + ".")
+    for visit in answer.follow_ups:
+        when = visit.when
+        if visit.date:
+            when = _day(visit.date) + (f" at {_clock(visit.time)}" if visit.time else "")
+        who = f" with {visit.with_whom}" if visit.with_whom else ""
+        lines.append(f"Visit: {visit.what}, {when}{who}.")
+    return "\n".join(lines)
 
 
 def _get_schedule(context: ToolContext, _arguments: NoInput) -> ScheduleAnswer:
     profile = confirmed_profile(context)
-    schedule = build_schedule(
-        profile, load_plan(context.db, context.patient_id, profile), date.today()
-    )
+    today = date.today()
+    schedule = build_schedule(profile, load_plan(context.db, context.patient_id, profile), today)
     # `chosen` marks a time the patient picked themselves, as opposed to the papers' words.
-    return ScheduleAnswer(**schedule.model_dump(include=set(ScheduleAnswer.model_fields)))
+    answer = ScheduleAnswer(**schedule.model_dump(include=set(ScheduleAnswer.model_fields)))
+    return answer.model_copy(update={"summary": schedule_summary(answer, today)})
 
 
 GET_SCHEDULE = Tool(
     name="get_schedule",
     description=(
-        "The medicine schedule and follow-up visits, built by code from the confirmed papers and "
-        "the patient's own reminder choices. Times with chosen=true were picked by the patient; "
-        "how_often is always the papers' own words. Use this for questions about when."
+        "The patient's own schedule: medicines by time of day and follow-up visits, built by code "
+        "from the confirmed papers and the patient's reminder choices. `summary` says it in plain "
+        "sentences; cite it as [S1] ('Your schedule has ...'). Times with chosen=true were picked "
+        "by the patient; how_often is always the papers' own words. Use this for questions about "
+        "what to take today or at a time of day, and about reminders."
     ),
     input_model=NoInput,
     handler=_get_schedule,

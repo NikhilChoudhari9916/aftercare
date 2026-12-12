@@ -38,7 +38,7 @@ from tests.agents.test_question_graph import (
 from tests.auth.helpers import make_settings
 
 SUMMARY_PROMPT = load_answer_prompt("v1", "summary")
-SCHEDULE_PROMPT = load_answer_prompt("v1", "schedule")
+SCHEDULE_PROMPT = load_answer_prompt("v2", "schedule")  # may cite the schedule (ADR-0076)
 VISIT_GOOD = (
     "<analysis>checked</analysis>\n"
     "Your discharge papers say to call if you gain more than 2 pounds in one day. [D4]\n"

@@ -10,6 +10,9 @@ from typing import Any
 
 PAPERS = "paper"
 LABEL = "label"
+# The patient's own schedule, built by code (ADR-0076): cited as "From your schedule".
+SCHEDULE = "schedule"
+SCHEDULE_SOURCE_ID = "S1"
 
 
 class SourceBook:
@@ -75,6 +78,10 @@ class SourceBook:
                 labels.append({**item, "id": label_id})
             return {**result, "data": {**data, "labels": labels}}
 
+        if name == "get_schedule" and data.get("summary"):
+            # Code wrote every word, so the schedule is a source an answer may cite (ADR-0076).
+            self.texts[SCHEDULE_SOURCE_ID] = data["summary"]
+            self.meta[SCHEDULE_SOURCE_ID] = {"kind": SCHEDULE, "page": None}
         if name in ("get_schedule", "lookup_rxnorm"):
             self.evidence.append(json.dumps(data))
         return result

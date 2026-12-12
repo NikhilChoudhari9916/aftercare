@@ -226,7 +226,7 @@ class Schedule(BaseModel):
 
 class Citation(BaseModel):
     id: str
-    kind: str  # "paper" or "label"
+    kind: str  # "paper", "label", "term" or "schedule"
     page: int | None = None
     label: str  # the words the little tag shows, such as "From your papers, page 1"
 
