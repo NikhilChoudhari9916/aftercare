@@ -426,3 +426,36 @@ def test_a_part_that_ends_in_code_written_text_is_marked_so():
 
     assert final["reply"] == "I couldn't verify an answer in the original document text."
     assert final["code_written"] is True
+
+
+def test_a_part_that_fails_twice_with_a_real_database_finishes_instead_of_hanging(db):
+    # The fallback step runs under the parts' lock and takes it again for its database read
+    # (#100). With a plain Lock that waited on itself forever (overnight review, 2026-12-12).
+    from tests.agents.test_question_graph import BAD
+
+    class Originals:
+        """Stands in for the retriever's re-check of the original passages."""
+
+        @staticmethod
+        def verified_passages(_patient_id):
+            return []
+
+    llm = KeyedLLM(
+        plan=TWO_PARTS,
+        replies={
+            MED_Q: [use_tool(), say(BAD), say(BAD)],
+            SUM_Q: [use_tool(call_id="t2"), say(VISIT_GOOD)],
+        },
+    )
+    built = deps(llm)
+    built = replace(built, tools=replace(built.tools, db=db, search=Originals()))
+    done = []
+    worker = threading.Thread(
+        target=lambda: done.append(run_question(built, QUESTION)), daemon=True
+    )
+
+    worker.start()
+    worker.join(timeout=30)
+
+    assert done, "the question never finished: the parts deadlocked"
+    assert done[0].outcome == "answered"  # the summary part still answers

@@ -330,7 +330,7 @@ def build_question_graph(
     deps: QuestionDeps,
     *,
     part_prefix: str | None = None,
-    part_lock: "threading.Lock | None" = None,
+    part_lock: "threading.RLock | None" = None,
 ):
     """The whole-question graph, or with `part_prefix` the graph for one orchestrator part: it
     starts after the gate and context (they ran once for the whole question) and its route was
@@ -1079,7 +1079,9 @@ def build_question_graph(
             settings=settings,
             evidence=sources.evidence,
             reader_name=preferred_reader_name(state.get("original_question") or state["question"]),
-            max_words=limit,
+            # Only an answer about several medicines gets the larger limit and the lighter
+            # reading-level scoring of their repeated names (ADR-0070); one medicine keeps both.
+            max_words=limit if list_intent(state) else None,
         )
         if result.passed and tier != Tier.EMERGENCY and list_intent(state):
             # A list or purposes answer must name every medicine it asks about (ADR-0061,
@@ -1328,7 +1330,9 @@ def build_question_graph(
 
         Model calls overlap; every other step holds one lock, because the parts share the
         request's database session (ADR-0065)."""
-        lock = threading.Lock()
+        # Re-entrant: a locked step (such as the fallback) may take it again for its own database
+        # read; a plain Lock would wait on itself forever and hang the whole question.
+        lock = threading.RLock()
         planned = state["plan"]
         with ThreadPoolExecutor(max_workers=len(planned)) as pool:
             futures = [
