@@ -213,3 +213,29 @@ def test_what_do_i_take_today_is_answered_from_the_schedule():
         ("S1", "schedule", "From your schedule")
     ]
     assert agent_calls(llm)[0]["system"].startswith("You are AfterCare's schedule agent.")
+
+
+def test_the_papers_abbreviations_are_spelled_out_so_plain_words_stay_backed():
+    answer = answer_for_today().model_copy(
+        update={"as_needed": [medicine("Albuterol HFA", "90 mcg", "every 4 hours for wheeze/SOB")]}
+    )
+    summary = schedule_summary(answer, TODAY)
+
+    assert summary.splitlines()[-1] == (
+        "SOB means shortness of breath (MedlinePlus abbreviation key)."
+    )
+    sources = SourceBook()
+    sources.add_tool_result(
+        "get_schedule",
+        {
+            "ok": True,
+            "data": answer.model_copy(update={"summary": summary}).model_dump(mode="json"),
+        },
+    )
+    released = release(
+        "Your schedule has Albuterol HFA 90 mcg every 4 hours for wheezing or shortness of "
+        "breath. [S1]",
+        sources,
+    )
+    assert not released.blocked
+    assert "SOB means" not in SUMMARY  # only when the papers use it
