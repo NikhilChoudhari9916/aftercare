@@ -57,6 +57,34 @@ def has_length_without_last_day(medicine: ExtractedMedication) -> bool:
     )
 
 
+_WORD_NUMBERS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "fourteen": 14,
+}  # fmt: skip
+
+
+def course_days(medicine: ExtractedMedication) -> int | None:
+    """How many days a course with no last day lasts, as the papers write it ("x 5 more days"
+    is 5, "for 2 weeks" is 14), or None if there is no such course or the papers give more
+    than one length. The patient's first day at home turns this into a last day (ADR-0078);
+    code never guesses that first day."""
+    if not has_length_without_last_day(medicine):
+        return None
+    lengths = {_days(match.group(0)) for match in _LENGTH.finditer(_words(medicine))} - {None}
+    return lengths.pop() if len(lengths) == 1 else None
+
+
+def _days(text: str) -> int | None:
+    match = re.search(rf"({_NUMBER})[\s-]+(?:more\s+)?(days?|weeks?)", text, re.IGNORECASE)
+    if match is None:
+        return None
+    raw = match.group(1).lower()
+    number = int(raw) if raw.isdigit() else _WORD_NUMBERS.get(raw)
+    if not number:
+        return None
+    return number * (7 if match.group(2).lower().startswith("week") else 1)
+
+
 def course_ended(medicine: ExtractedMedication, today: date) -> bool:
     """The papers' last day is before today."""
     last_day = parse_last_day(medicine.end_date)

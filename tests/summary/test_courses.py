@@ -255,3 +255,32 @@ def test_the_schedule_and_calendar_leave_out_a_finished_course_after_confirming(
     assert [m["course"] for m in summary["medicines"]][0] == "ended"
     ics = client.get(f"/patients/{patient_id}/schedule.ics").text
     assert ics.count("BEGIN:VEVENT") >= 1  # the other medicines still have reminders
+
+
+# --- the course's length in days, for the patient's first day at home (ADR-0078) ---
+
+
+@pytest.mark.parametrize(
+    ("words", "days"),
+    [
+        ({"change_note": "4 more days"}, 4),
+        ({"change_note": "Take for 3 days"}, 3),
+        ({"frequency": "once a day for 7 days"}, 7),
+        ({"timing": "with breakfast for the next 2 weeks"}, 14),
+        ({"source_quote": "Prednisone 40 mg PO daily x 5 more days"}, 5),
+        ({"change_note": "a 5-day course"}, 5),
+        ({"change_note": "for three days"}, 3),
+    ],
+)
+def test_a_course_reports_its_length_in_days(words, days):
+    from app.summary.courses import course_days
+
+    assert course_days(pill(**words)) == days
+
+
+def test_no_length_is_given_for_a_course_with_a_last_day_or_two_different_lengths():
+    from app.summary.courses import course_days
+
+    assert course_days(pill(change_note="4 more days", end_date="2026-12-01")) is None
+    assert course_days(pill(change_note="4 more days, then for 2 weeks")) is None
+    assert course_days(pill()) is None

@@ -92,6 +92,7 @@ class DraftItem(BaseModel):
     quote_status: str
     confirmed: bool
     course: str | None = None  # "ended" or "needs_last_day" (medicines only)
+    course_days: int | None = None  # the course's length when it has no last day (ADR-0078)
 
 
 class InjectionFlag(BaseModel):

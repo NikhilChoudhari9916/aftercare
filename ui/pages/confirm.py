@@ -18,6 +18,7 @@ from ui.content import (
     DATE_PICKER_LABEL,
     EDIT_FIELDS,
     FIELD_PLACEHOLDERS,
+    FIRST_DAY_LABEL,
     FIX_PROBLEM,
     FLAGGED_CHIP,
     GROUP_ICONS,
@@ -30,6 +31,7 @@ from ui.content import (
     MISSED_INTRO,
     MISSED_TICK,
     MISSED_TITLE,
+    NEEDS_FIRST_DAY_CONFIRM,
     NEEDS_LAST_DAY_CONFIRM,
     QUICK_ALL_BUTTON,
     QUICK_REVIEW_LEAD,
@@ -46,7 +48,9 @@ from ui.content import (
     apply_edits,
     build_steps,
     change_line,
+    course_last_day,
     field_problem,
+    first_day_question,
     group_ok_label,
     hours_text,
     injection_notice,
@@ -54,6 +58,7 @@ from ui.content import (
     item_headline,
     item_lines,
     keep_label,
+    last_day_sentence,
     medicine_facts,
     medicine_name_line,
     medicine_page_line,
@@ -399,9 +404,12 @@ def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
             ui.label(line)
     course_note = None
     if item.course:
-        course_note = alert(
-            COURSE_ENDED_CONFIRM if item.course == "ended" else NEEDS_LAST_DAY_CONFIRM
-        )
+        if item.course == "ended":
+            course_note = alert(COURSE_ENDED_CONFIRM)
+        elif item.course_days:
+            course_note = alert(NEEDS_FIRST_DAY_CONFIRM)
+        else:
+            course_note = alert(NEEDS_LAST_DAY_CONFIRM)
     page = data.get("source_page", "?")
     page_line = medicine_page_line(page) if is_medicine else f"From your papers, page {page}"
     ui.label(page_line).classes("ac-small")
@@ -571,6 +579,8 @@ def item_card(item: DraftItem, choices: dict, editors: dict, decide, panels: dic
             with ui.row().classes("w-full items-center justify-between no-wrap"):
                 ui.label(MEDICINE_QUESTION).classes("font-bold")
                 remove_info_button()
+        if is_medicine and item.course == "needs_last_day" and item.course_days:
+            _first_day_box(item, editors)
         choices[item.id] = Decision(
             lambda value, i=item.id, c=card: decide(i, c, value),
             keep_label=keep_label(item.section),
@@ -585,6 +595,28 @@ def item_card(item: DraftItem, choices: dict, editors: dict, decide, panels: dic
             course_note=course_note,
             panels=panels,
         )
+
+
+def _first_day_box(item: DraftItem, editors: dict) -> None:
+    """Ask for the first day at home; code works out the last day and fills it in (ADR-0078)."""
+    with ui.column().classes("ac-quote gap-2 w-full"):
+        ui.label(first_day_question(item.course_days))
+        first = ui.input(FIRST_DAY_LABEL).props(
+            'outlined stack-label hide-bottom-space placeholder="YYYY-MM-DD"'
+        )
+        date_picker(first)
+        result = ui.label("").classes("font-bold")
+
+        def changed() -> None:
+            last = course_last_day(first.value, item.course_days)
+            end_date = editors.get(item.id, {}).get("end_date")
+            if last is None or end_date is None:
+                result.set_text("")
+                return
+            end_date.set_value(last.isoformat())  # the last-day box below, which is saved
+            result.set_text(last_day_sentence(last))
+
+        first.on_value_change(changed)
 
 
 def group_card(

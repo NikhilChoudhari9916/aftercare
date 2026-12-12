@@ -426,3 +426,21 @@ def test_the_quick_setup_lead_counts_what_is_ready_and_what_needs_a_look():
         quick_kept_note(11)
         == "Confirm also keeps the 11 items that match your papers word for word."
     )
+
+
+# --- a course's first day at home gives its last day (ADR-0078) ---
+
+
+def test_the_last_day_is_the_first_day_plus_the_length_less_one():
+    from datetime import date
+
+    from ui.content import course_last_day, first_day_question, last_day_sentence
+
+    assert course_last_day("2026-12-13", 5) == date(2026, 12, 17)
+    assert course_last_day("2026-12-13", 1) == date(2026, 12, 13)
+    assert course_last_day("", 5) is None and course_last_day("next Tuesday", 5) is None
+    assert first_day_question(5).startswith("Your papers say this course lasts 5 days.")
+    assert first_day_question(1).startswith("Your papers say this course lasts 1 day.")
+    assert last_day_sentence(date(2026, 12, 17)).startswith(
+        "Your last dose would be Thursday, December 17, 2026."
+    )
