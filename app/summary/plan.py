@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 from app.extraction.schema import MedStatus
 from app.models import MedicinePlan, VisitPlan, VisitStatus, utc_now
 from app.summary.choices import Day, Plan, VisitChoice
+from app.summary.courses import course_ended, has_length_without_last_day
 from app.summary.profile import ConfirmedProfile
 from app.summary.schedule import is_as_needed, parse_slots
 
@@ -77,10 +78,14 @@ def _check_ids(given: list[str], expected: list[str], what: str) -> None:
 
 def validate_plan(profile: ConfirmedProfile, plan: PlanIn, *, today: date) -> Plan:
     """Return the checked plan, or raise PlanError. Every rule here is plain code."""
+    # The same medicines the Schedule page offers times for: a finished course, or one whose
+    # length has no last day yet, is left out there (ADR-0054), so it is not required here either.
     plannable = {
         item_id: medicine
         for item_id, medicine in zip(profile.medicine_ids, profile.medicines, strict=False)
         if is_plannable(medicine)
+        and not course_ended(medicine, today)
+        and not has_length_without_last_day(medicine)
     }
     _check_ids([m.item_id for m in plan.medicines], list(plannable), "medicine")
     _check_ids([v.item_id for v in plan.visits], profile.follow_up_ids, "visit")
