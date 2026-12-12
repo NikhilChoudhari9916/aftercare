@@ -8,6 +8,7 @@ from sqlmodel import select
 from app.agents.question_graph import Route
 from app.extraction.schema import ExtractedDietLimit, ExtractedFollowUp
 from app.ingestion.pdf_reader import read_pdf
+from app.memory.visit_prep import UNMATCHED_VISITS
 from app.models import DocumentPage, ProfileChange, ProfileItem
 from app.qa.factory import build_retriever
 from app.qa.sources import SourceBook
@@ -171,9 +172,7 @@ def test_a_still_incomplete_visit_is_withheld_with_a_review_notice(client, walkt
     db.commit()
     prep = client.get(f"/patients/{walkthrough}/visit-prep").json()
     assert not any("Cardiology follow-up" in row["text"] for row in prep["paper_visits"])
-    assert any(
-        "complete visit instruction could not be verified" in n for n in prep["review_notices"]
-    )
+    assert UNMATCHED_VISITS in prep["review_notices"]
 
 
 def test_changed_visit_still_delimits_its_neighbour_but_is_not_evidence(walkthrough, db):

@@ -1,7 +1,13 @@
-"""Patient-visible edit history. Extracted values are never called original document facts."""
+"""Patient-visible edit history, in plain words (ADR-0075).
+
+What the patient enters is taken as the truth: an edited item is used everywhere, with its new
+values, and labelled as the patient's own change beside the papers' original wording. Only a
+profile whose edit history is missing still stops answers, because nothing can be trusted there.
+"""
 
 import json
 import re
+from datetime import date
 
 from sqlmodel import Session, select
 
@@ -18,6 +24,28 @@ EDITED_ITEMS_NOTE = (
     "You changed some details from your papers. Those changed details are not used in this "
     "answer. Open Summary to review them."
 )
+# Fields the patient sees by these names; any other field is shown with its own words.
+FIELD_WORDS = {
+    "name_as_written": "name",
+    "other_names": "other names",
+    "dose": "dose",
+    "frequency": "how often",
+    "timing": "when to take it",
+    "status": "status",
+    "as_needed": "only when needed",
+    "change_note": "what changed",
+    "end_date": "last day",
+    "what": "visit",
+    "when": "when",
+    "with_whom": "with whom",
+    "phone": "phone number",
+    "hours": "hours",
+    "text": "wording",
+    "tier": "urgency",
+}
+# Where a value came from, not something the patient chose: never listed as a change, and never
+# treated as the papers being contradicted.
+SOURCE_FIELDS = frozenset({"source_quote", "source_page"})
 # A before-value shorter than this ("1", "PO") would hide too much unrelated paper text.
 MIN_MARKER_CHARS = 4
 
@@ -63,6 +91,78 @@ def original_excerpt(original: str, before: dict) -> str:
     return "Relevant original wording could not be located. Please check this page in your PDF."
 
 
+# Stored as code words ("NOT_STATED", "CALL_CARE_TEAM"); shown as "not stated".
+CODE_WORD_FIELDS = frozenset({"status", "tier"})
+
+
+def _shown(value: object, key: str = "") -> str:
+    """A stored value in everyday words: a date as "Wednesday, December 17, 2026"."""
+    if value is None or value == "" or value == []:
+        return "nothing"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, list):
+        return ", ".join(str(part) for part in value)
+    text = str(value)
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            day = date.fromisoformat(text)
+        except ValueError:
+            return text
+        return f"{day:%A}, {day:%B} {day.day}, {day.year}"
+    return text.replace("_", " ").lower() if key in CODE_WORD_FIELDS else text
+
+
+def _identity(section: str, before: dict) -> str:
+    return str(
+        before.get("name_as_written")
+        or before.get("what")
+        or before.get("name")
+        or before.get("text")
+        or section
+    )
+
+
+def _plain_change(
+    section: str, before: dict, after: dict | None, original: str, page: int | None
+) -> str:
+    """One change as the patient reads it: what they did, then what their papers say."""
+    name = _identity(section, before)
+    if after is None:
+        sentences = [f"You removed {name}."]
+    else:
+        sentences = []
+        for key in sorted((set(before) | set(after)) - SOURCE_FIELDS):
+            old, new = before.get(key), after.get(key)
+            if old == new:
+                continue
+            label = FIELD_WORDS.get(key, key.replace("_", " "))
+            if old in (None, "", []):
+                sentences.append(f"{name}: you added the {label}, {_shown(new, key)}.")
+            else:
+                # "As AfterCare read it": the old value is the extraction's reading, which can be
+                # wrong; the papers' own words follow, so the patient can compare.
+                sentences.append(
+                    f"{name}: you changed the {label} from {_shown(old, key)} (as AfterCare "
+                    f"read it) to {_shown(new, key)}."
+                )
+        if not sentences:
+            sentences = [f"{name}: you changed it."]
+    if original and page:
+        excerpt = original_excerpt(original, before)
+        if not excerpt.startswith("Relevant original wording could not be located"):
+            sentences.append(f"Your papers say: “{excerpt}” (page {page}).")
+    return " ".join(sentences)
+
+
+def contradicts_papers(before: dict, after: dict) -> bool:
+    """True when the patient replaced something the papers stated, not just filled in a gap."""
+    return any(
+        before.get(key) not in (None, "", []) and before.get(key) != after.get(key)
+        for key in set(before) - SOURCE_FIELDS
+    )
+
+
 def change_notices(db: Session, version: ProfileVersion) -> tuple[list[str], set[str]]:
     changes = db.exec(
         select(ProfileChange)
@@ -101,51 +201,17 @@ def change_notices(db: Session, version: ProfileVersion) -> tuple[list[str], set
         after = json.loads(change.after_data) if change.after_data is not None else None
         number = before.get("source_page")
         original = pages.get(number, "")
-        identity = (
-            before.get("name_as_written")
-            or before.get("what")
-            or before.get("name")
-            or before.get("text")
-            or change.section
-        )
-        lines = [f"Edited item (as originally extracted): {identity}"]
-        if after is None:
-            lines += [
-                "Originally extracted item (check against the document): "
-                + json.dumps(before, ensure_ascii=False),
-                "Your edit: item removed (user-entered change, not document evidence).",
-            ]
-        else:
-            for key in sorted(set(before) | set(after)):
-                if before.get(key) == after.get(key):
-                    continue
-                label = key.replace("_", " ")
-                lines += [
-                    f"Originally extracted {label} (check against the document): "
-                    + json.dumps(before.get(key), ensure_ascii=False),
-                    f"Your edited {label}: "
-                    + json.dumps(after.get(key), ensure_ascii=False)
-                    + " (user-entered, not document evidence).",
-                ]
-        lines.append(CHECK_DOCUMENTS)
-        lines.append(
-            f"Original document (page {number}): "
-            + (
-                original_excerpt(original, before)
-                if original
-                else "Original text unavailable; no original value verified."
-            )
-        )
-        notices.append("\n\n".join(lines))
+        notices.append(_plain_change(change.section, before, after, original, number))
     return notices, {change.item_id for change in changes}
 
 
 def edited_item_markers(db: Session, version: ProfileVersion) -> list[str]:
-    """Words that identify an edited or removed item in the original papers (ADR-0066).
+    """Words that identify, in the original papers, what the patient removed or contradicted.
 
-    Any original passage holding one of them stays out of search, so neither the disputed
-    original value nor the item itself can become answer evidence. Broad on purpose: a passage
-    about an unrelated item is lost rather than an edited one kept.
+    Any original passage holding one of them stays out of search (ADR-0066, narrowed by
+    ADR-0075): a removed item wherever it is named, and an edited item only where the papers
+    state the value the patient replaced. A gap the patient filled in (a last day the papers did
+    not give) hides nothing, so that medicine's own lines stay searchable.
     """
     markers: set[str] = set()
     for change in db.exec(
@@ -155,22 +221,24 @@ def edited_item_markers(db: Session, version: ProfileVersion) -> list[str]:
         )
     ).all():
         before = json.loads(change.before_data)
-        after = json.loads(change.after_data) if change.after_data is not None else {}
-        if before.get("source_quote"):
-            markers.add(str(before["source_quote"]))
-        if change.after_data is None or change.section == "medicines":
-            # A removed item, or a medicine whose dose may sit next to its name in any row,
-            # is hidden wherever it is named. An edited contact or visit is hidden only where
-            # its disputed old value appears, so "call the nurse line" passages stay.
+        after = json.loads(change.after_data) if change.after_data is not None else None
+        if after is None:
+            if before.get("source_quote"):
+                markers.add(str(before["source_quote"]))
             for key in ("name_as_written", "what", "name", "text"):
                 if before.get(key):
                     markers.add(str(before[key]))
             markers.update(str(name) for name in before.get("other_names") or [])
-        if change.section == "medicines" and before.get("name_as_written"):
-            # Papers often shorten "metoprolol succinate ER" to "metoprolol".
-            markers.add(str(before["name_as_written"]).split()[0])
+            if change.section == "medicines" and before.get("name_as_written"):
+                # Papers often shorten "metoprolol succinate ER" to "metoprolol".
+                markers.add(str(before["name_as_written"]).split()[0])
+            continue
+        if not contradicts_papers(before, after):
+            continue
+        if before.get("source_quote"):
+            markers.add(str(before["source_quote"]))
         for key, value in before.items():
-            if after.get(key) != value and isinstance(value, str):
+            if key not in SOURCE_FIELDS and after.get(key) != value and isinstance(value, str):
                 markers.add(value)
     return sorted(m for m in (" ".join(m.split()) for m in markers) if len(m) >= MIN_MARKER_CHARS)
 

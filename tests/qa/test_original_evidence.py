@@ -240,15 +240,17 @@ def test_an_edit_preserves_the_original_page_and_before_after_history(client, db
     ]
     assert after_pages == before_pages
     notice = response.json()["review_notices"][0]
-    assert "25 mg" in notice and "37 mg" in notice
-    assert "Originally extracted dose" in notice and "Your edited dose" in notice
-    assert "user-entered, not document evidence" in notice
-    assert "Please check your documents or call your healthcare provider." in notice
+    # The history is said in plain words, with the papers' own wording beside it (ADR-0075).
+    assert notice.startswith(
+        "metoprolol succinate ER: you changed the dose from 25 mg (as AfterCare read it) to 37 mg."
+    )
+    assert "Your papers say: “" in notice and "(page 1)" in notice
     assert client.get(f"/patients/{patient_id}/extraction").json()["review_notices"] == [notice]
+    # What the patient entered is used everywhere and blocks nothing.
     schedule = client.get(f"/patients/{patient_id}/schedule").json()
-    assert schedule["review_notices"] == [notice]
-    assert all(m["name"] != "metoprolol succinate ER" for m in schedule["plan_medicines"])
-    assert client.get(f"/patients/{patient_id}/schedule.ics").status_code == 409
+    assert schedule["review_notices"] == [] and schedule["edit_notes"] == [notice]
+    assert any(m["name"] == "metoprolol succinate ER" for m in schedule["plan_medicines"])
+    assert client.get(f"/patients/{patient_id}/schedule.ics").status_code == 200
 
 
 def test_a_bad_edit_does_not_partly_save_history_or_modify_items(client, db, ready):
@@ -292,11 +294,10 @@ def test_a_legitimate_extraction_correction_is_labelled_without_rewriting_the_pd
     )
     assert response.status_code == 200
     notice = response.json()["review_notices"][0]
-    assert 'Originally extracted dose (check against the document): "250 mg"' in notice
-    assert 'Your edited dose: "25 mg"' in notice
-    rest, original = notice.split("Original document (page 1):", 1)
+    # The extraction's mistake is never presented as the papers' words (ADR-0075 wording).
+    rest, original = notice.split("Your papers say:", 1)
+    assert "you changed the dose from 250 mg (as AfterCare read it) to 25 mg." in rest
     assert "25 mg" in original and "250 mg" not in original
-    assert "user-entered, not document evidence" in rest
 
 
 def test_old_edits_are_not_given_an_invented_original_value(db, confirmed_patient):

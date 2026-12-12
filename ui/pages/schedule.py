@@ -13,6 +13,8 @@ from ui.content import (
     NEEDS_TIMING_NOTE,
     SCHEDULE_TIP,
     STATUS_WORDS,
+    YOUR_CHANGES_LEAD,
+    YOUR_CHANGES_TITLE,
     aide_banner,
     also_called,
     calendar_url,
@@ -64,6 +66,17 @@ async def schedule_page(request: Request, patient: str | None = None) -> None:
             tip("The patient chooses the reminder times and what to do about each visit.")
         if not schedule.review_notices and not is_aide:
             calendar_card(patient.id)
+        if schedule.edit_notes and not is_aide:
+            _your_changes(schedule.edit_notes)
+
+
+def _your_changes(notes: list[str]) -> None:
+    """The patient's own changes, last and calm: they are used above, not waiting for review."""
+    with ui.column().classes("ac-card fade-up gap-2"):
+        ui.label(YOUR_CHANGES_TITLE).classes("ac-h2")
+        ui.label(YOUR_CHANGES_LEAD).classes("ac-soft")
+        for note in notes:
+            ui.label(note).classes("ac-small")
 
 
 def _day_column(dose_time) -> None:

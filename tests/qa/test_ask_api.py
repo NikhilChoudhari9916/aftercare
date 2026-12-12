@@ -542,9 +542,7 @@ def test_a_stranger_still_gets_404_for_an_emergency_question(
     assert ask(stranger, confirmed_patient, "my chest hurts really badly").status_code == 404
 
 
-def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instruction(
-    client, db, ready, llm
-):
+def test_an_edited_dose_is_used_but_never_attributed_to_the_papers(client, db, ready, llm):
     from app.tools import ToolContext, default_registry
     from tests.documents.test_upload_api import decide_all
 
@@ -560,7 +558,8 @@ def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instructio
         json=decide_all(extraction, **{item["id"]: {"data": edited}}),
     )
     assert confirmed.status_code == 200
-    # Ask goes on (ADR-0066). The model even tries to state the edited dose: it must not pass.
+    # Ask goes on (ADR-0066). The model claims the papers say the patient's own 37 mg: that
+    # false attribution must not pass, whatever the patient entered.
     for _ in range(3):
         llm.queue_reply(reply("TIER 3"))
     llm.queue_extraction(
@@ -572,14 +571,15 @@ def test_an_edited_dose_is_disclosed_and_never_released_as_a_document_instructio
     body = ask(client, patient_id, "What dose of metoprolol is listed?").json()
 
     assert body["outcome"] != "conflict"
-    assert body["answer"].endswith(EDITED_ITEMS_NOTE)
+    assert EDITED_ITEMS_NOTE not in body["answer"]  # the edit is used, not set aside (ADR-0075)
     shown = body["answer"] + str(body["evidence"]) + str(body["citations"])
-    assert "37 mg" not in shown  # the edit is never released as a document instruction
-    assert "25 mg" not in shown  # nor the disputed original value
+    assert "37 mg" not in shown  # never released as something the papers say
+    assert "25 mg" not in shown  # nor the papers' value the patient replaced
     result = default_registry().run(
         "get_confirmed_medicines", {}, ToolContext(db=db, patient_id=patient_id)
     )
-    assert "37 mg" not in str(result)
+    # The patient's own value is what the app now works with (ADR-0075).
+    assert "37 mg" in str(result) and "25 mg" not in str(result)
     row = db.exec(select(QALog).where(QALog.patient_id == patient_id)).one()
     assert "37 mg" not in str(row.model_dump()) and "25 mg" not in str(row.model_dump())
     session_key = hash_token(client.cookies.get(COOKIE_NAME))

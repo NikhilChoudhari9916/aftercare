@@ -11,6 +11,7 @@ from sqlmodel import select
 from app.jobs.cleanup import delete_patient_data, expire_old_patients
 from app.llm import LLMUnavailable
 from app.memory import confirmation
+from app.memory.visit_prep import UNMATCHED_VISITS
 from app.models import (
     AccessStatus,
     Chunk,
@@ -128,7 +129,8 @@ def test_visit_details_are_exact_original_quotes_not_generated_profile_facts(
     db.commit()
     data = client.get(f"/patients/{confirmed_patient}/visit-prep").json()
     assert data["paper_visits"] == []
-    assert any("could not be verified" in notice for notice in data["review_notices"])
+    # One calm line, not one alarm per visit (ADR-0075).
+    assert data["review_notices"] == [UNMATCHED_VISITS]
 
 
 def test_vp02_three_report_types_stay_separate_and_do_not_change_papers_or_search(

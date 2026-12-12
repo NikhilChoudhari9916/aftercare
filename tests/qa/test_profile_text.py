@@ -64,3 +64,12 @@ def test_a_paused_medicine_shows_the_papers_words_and_an_unlabelled_one_says_not
 
     assert "1. lisinopril 10 mg | PAUSED: HOLD until seen by PCP" in lines(text)
     assert "2. testol 5 mg | NOT STATED" in lines(text)
+
+
+def test_the_patients_own_changes_are_named_so_no_answer_credits_them_to_the_papers():
+    note = "Prednisone: you added the last day, Thursday, December 17, 2026."
+    text = render_profile_text(confirmed(edit_notes=[note]))
+
+    assert "Never say the papers state them:" in text
+    assert f"- {note}" in lines(text)
+    assert "changed these themselves" not in render_profile_text(confirmed())

@@ -84,9 +84,9 @@ class Retriever:
             .order_by(Chunk.position)
         )
         chunks = list(self._db.exec(chunk_query).all())
-        if not chunks and profile.review_notices and profile.version_id not in _REBUILT_AFTER_EDIT:
-            # Indexed before ADR-0066 dropped every passage after an edit: rebuild it once,
-            # now keeping the papers minus the edited items. If the edits hide every passage,
+        if profile.edit_notes and profile.version_id not in _REBUILT_AFTER_EDIT:
+            # Indexed under an older rule that hid more after an edit (ADR-0066 before ADR-0075):
+            # rebuild it once per process with today's rule. If the edits hide every passage,
             # the rebuilt index is empty too, and later searches must not rebuild it again.
             index_patient(self._db, patient_id)
             _REBUILT_AFTER_EDIT.add(profile.version_id)

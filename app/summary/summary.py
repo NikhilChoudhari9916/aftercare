@@ -322,6 +322,8 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
             for c in profile.care_team
         ],
     )
+    # Last and calm: the patient's own changes, which are used everywhere (ADR-0075).
+    add("your_changes", "Your changes", [SummaryLine(text=note) for note in profile.edit_notes])
     return Summary(
         version=profile.version,
         intro=INTRO,
