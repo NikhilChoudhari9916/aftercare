@@ -98,7 +98,9 @@ class Settings(BaseModel):
     summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
     # prompts/schedule_agent_system_prompt_{version}.txt; v2 may answer from the patient's own
     # schedule, cited as [S1] (ADR-0076).
-    schedule_prompt_version: str = "v2"
+    schedule_prompt_version: str = "v3"  # v3: no uncited heading line; a day's list may be longer
+    # A day's medicines, one line per time of day (live check, 2026-12-12: about 45 words).
+    schedule_answer_words: int = 90
     # The orchestrator (ADR-0065), on by default since ADR-0074: a planner splits a question into
     # 1-3 parts, each answered by the code paths or a specialist, then code merges them. It needs
     # SPECIALIST_AGENTS too.
