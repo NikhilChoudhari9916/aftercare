@@ -14,7 +14,8 @@ if [[ $EUID -ne 0 ]]; then
   echo "Please run with sudo." >&2
   exit 1
 fi
-as_app() { sudo -u aftercare -H "$@"; }
+# From / : the caller's folder (for example /root) may be unreadable for the app user.
+as_app() { (cd / && sudo -u aftercare -H "$@"); }
 
 DOMAIN="$(sed -n 's|^BACKEND_URL=https://\(.*\)$|\1|p' "$ENV_FILE")"
 [[ -n "$DOMAIN" ]] || { echo "BACKEND_URL is not set in $ENV_FILE" >&2; exit 1; }
@@ -26,6 +27,12 @@ after="$(as_app git -C "$APP" rev-parse --short HEAD)"
 echo "Code: $before -> $after"
 
 as_app "$ROOT/venv/bin/pip" install -r "$APP/requirements.txt" -r "$APP/requirements-embeddings.txt"
+# The readability check (textstat) needs NLTK's pronunciation dictionary. The service may not
+# download it at run time, so it is fetched here into a folder the service can read.
+install -d -o aftercare -g aftercare "$ROOT/cache/nltk_data"
+as_app "$ROOT/venv/bin/python" -c \
+  "import nltk; [nltk.download(p, download_dir='$ROOT/cache/nltk_data', quiet=True) for p in ('cmudict', 'punkt', 'punkt_tab')]"
+grep -q '^NLTK_DATA=' "$ENV_FILE" || echo "NLTK_DATA=$ROOT/cache/nltk_data" >> "$ENV_FILE"
 
 # Service files, the backup script and the Caddy config may have changed with the code.
 install -m 644 "$APP"/deploy/systemd/*.service "$APP"/deploy/systemd/*.timer /etc/systemd/system/

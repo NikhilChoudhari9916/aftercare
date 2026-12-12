@@ -128,3 +128,16 @@ def test_server_files_use_linux_line_endings():
     for file in DEPLOY.rglob("*"):
         if file.is_file():
             assert b"\r\n" not in file.read_bytes(), file
+
+
+def test_the_readability_checks_word_data_is_installed_where_the_service_can_read_it():
+    # Found on the hosted demo: the service may not download NLTK's dictionary at run time, so
+    # every answer failed until it was installed ahead of time.
+    deploy = DEPLOY
+    example = (deploy / "aftercare.env.example").read_text(encoding="utf-8")
+    assert "\nNLTK_DATA=/srv/aftercare/cache/nltk_data\n" in example
+    for script in ("setup_server.sh", "deploy.sh"):
+        text = (deploy / "scripts" / script).read_text(encoding="utf-8")
+        assert "nltk.download(p, download_dir='$ROOT/cache/nltk_data'" in text
+        assert "'cmudict'" in text
+        assert 'as_app() { (cd / && sudo -u aftercare -H "$@"); }' in text

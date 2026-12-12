@@ -24,7 +24,8 @@ if [[ ! "$DOMAIN" =~ ^[a-z0-9.-]+$ ]]; then
   echo "The domain may only hold lowercase letters, digits, dots and dashes." >&2
   exit 1
 fi
-as_app() { sudo -u aftercare -H "$@"; }
+# From / : the caller's folder (for example /root) may be unreadable for the app user.
+as_app() { (cd / && sudo -u aftercare -H "$@"); }
 
 echo "== 1. System updates and packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -64,6 +65,11 @@ as_app "$ROOT/venv/bin/pip" install -r "$APP/requirements.txt" -r "$APP/requirem
 # Download the embedding model once, so the first question never waits for it. No patient data.
 as_app env HF_HOME="$ROOT/cache/huggingface" "$ROOT/venv/bin/python" -c \
   "from sentence_transformers import SentenceTransformer; SentenceTransformer('$EMBEDDING_MODEL')"
+# The readability check (textstat) needs NLTK's pronunciation dictionary. The service may not
+# download it at run time, so it is fetched here into a folder the service can read.
+install -d -o aftercare -g aftercare "$ROOT/cache/nltk_data"
+as_app "$ROOT/venv/bin/python" -c \
+  "import nltk; [nltk.download(p, download_dir='$ROOT/cache/nltk_data', quiet=True) for p in ('cmudict', 'punkt', 'punkt_tab')]"
 
 echo "== 5. Settings file (secrets are filled in by hand afterwards)"
 install -d -m 750 -o root -g aftercare /etc/aftercare
@@ -72,6 +78,8 @@ if [[ ! -f "$ENV_FILE" ]]; then
   chown root:aftercare "$ENV_FILE"
   chmod 640 "$ENV_FILE"
 fi
+# Settings files written before NLTK_DATA existed get it added.
+grep -q '^NLTK_DATA=' "$ENV_FILE" || echo "NLTK_DATA=$ROOT/cache/nltk_data" >> "$ENV_FILE"
 if grep -q '^LOGIN_STATE_SECRET=$' "$ENV_FILE"; then
   secret="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
   sed -i "s|^LOGIN_STATE_SECRET=$|LOGIN_STATE_SECRET=$secret|" "$ENV_FILE"
