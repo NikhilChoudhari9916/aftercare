@@ -404,6 +404,8 @@ def build_question_graph(
         diet answer a short list of foods (ADR-0073)."""
         if _agent_route(state) == "DIET":
             return settings.diet_answer_words
+        if _agent_route(state) == "SCHEDULE":
+            return settings.schedule_answer_words  # a day's medicines, one line per time
         if list_intent(state) is None:
             return settings.max_answer_words
         extra = settings.words_per_listed_medicine * len(asked_medicines(state))
@@ -1119,7 +1121,9 @@ def build_question_graph(
             # Only an answer about several medicines, or a diet list (ADR-0073), gets the larger
             # limit and the lighter reading-level scoring of repeated names (ADR-0070); an answer
             # about one medicine keeps both.
-            max_words=limit if list_intent(state) or _agent_route(state) == "DIET" else None,
+            max_words=(
+                limit if list_intent(state) or _agent_route(state) in ("DIET", "SCHEDULE") else None
+            ),
         )
         if result.passed and tier != Tier.EMERGENCY and _agent_route(state) == "DIET":
             # The diet agent decides what to suggest; code checks its cautions (ADR-0073).
