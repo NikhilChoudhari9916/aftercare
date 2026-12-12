@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
 from app.documents.deps import get_llm_or_503
+from app.extraction.injection_scan import PATTERNS
 from app.llm import LLM
 from app.models import PatientAccess, Role
 from app.qa.abbreviation_answers import paper_abbreviations
@@ -16,6 +17,8 @@ from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.reminder_time import interpret_time
 from app.summary.schedule import Schedule, Slot, build_schedule
 from app.summary.summary import AbbreviationNote, Summary, build_summary
+from app.tools.paper_medicines import medicine_entries
+from app.tools.registry import NoInput, ToolContext, ToolError
 from app.tracing import get_trace, traced_route
 from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
@@ -38,7 +41,23 @@ def _confirmed(db: DbSession, patient_id: str) -> ConfirmedProfile:
 @router.get("/patients/{patient_id}/summary", response_model=Summary)
 @traced_route("summary")
 def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
-    summary = build_summary(_confirmed(db, patient_id), date.today())
+    profile = _confirmed(db, patient_id)
+    summary = build_summary(profile, date.today())
+    try:
+        entries = medicine_entries(ToolContext(db=db, patient_id=patient_id), NoInput()).passages
+    except ToolError:
+        entries = []
+    if _confirmed(db, patient_id).version_id == profile.version_id:
+        for card, medicine in zip(summary.medicines, profile.medicines, strict=True):
+            names = {name.casefold() for name in (medicine.name_as_written, *medicine.other_names)}
+            matched = [
+                entry
+                for entry in entries
+                if entry.name.casefold() in names
+                and not any(pattern.search(entry.text) for pattern in PATTERNS.values())
+            ]
+            if len(matched) == 1:
+                card.instruction_quote = matched[0].text
     summary.medicine_purposes = paper_purposes(db, patient_id)
     summary.abbreviation_notes = [
         AbbreviationNote(**entry) for entry in paper_abbreviations(db, patient_id)

@@ -47,6 +47,7 @@ class SummaryMedicine(BaseModel):
     # "ended" (the last day has passed) or "needs_last_day" (a length but no last day), else None
     course: CourseState | None = None
     source_page: int | None
+    instruction_quote: str | None = None  # complete verified original row, attached by the API
 
 
 class PaperMedicinePurpose(BaseModel):
@@ -100,6 +101,17 @@ def _urgent_source_only(warning) -> bool:
     return bool(re.search(r"\b(?:self[ -]harm|suicid\w*)\b", warning.text, re.I))
 
 
+def _weight_instruction(text: str) -> bool:
+    return bool(
+        re.match(
+            r"\s*(?:weigh\s+(?:yourself|your body)|(?:record|log|check)\s+(?:your\s+)?"
+            r"(?:daily\s+)?weight)\b",
+            text,
+            re.I,
+        )
+    )
+
+
 def _urgent_words(warning) -> str:
     quote = warning.source_quote.strip()
     if not quote:
@@ -111,7 +123,11 @@ def _urgent_words(warning) -> str:
 
 
 def _how(medicine: ExtractedMedication) -> str:
-    parts = [medicine.dose, medicine.frequency, _distinct_timing(medicine)]
+    parts = [
+        f"listed strength {medicine.dose}" if medicine.dose else None,
+        medicine.frequency,
+        _distinct_timing(medicine),
+    ]
     return ", ".join(part for part in parts if part)
 
 
@@ -283,6 +299,16 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
         [
             SummaryLine(text=f"Your papers say: {_plain(d.text)}.", source_page=d.source_page)
             for d in profile.diet_limits
+            if not _weight_instruction(d.text)
+        ],
+    )
+    add(
+        "home_care",
+        "Other care instructions",
+        [
+            SummaryLine(text=f"Your papers say: {_plain(d.text)}.", source_page=d.source_page)
+            for d in profile.diet_limits
+            if _weight_instruction(d.text)
         ],
     )
     add(

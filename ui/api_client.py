@@ -141,6 +141,7 @@ class SummaryMedicine(BaseModel):
     end_date: str | None
     course: str | None = None
     source_page: int | None
+    instruction_quote: str | None = None
 
 
 class PaperMedicinePurpose(BaseModel):
