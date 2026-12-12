@@ -694,7 +694,15 @@ def build_question_graph(
             status = str(medicine.status)
             entry = entry_for(entries, deps.profile, name)
             if status in ("STOPPED", "PAUSED"):
-                rows.append(PurposeRow(name=name, status=status))
+                supported = entry is not None and entry.status == status
+                rows.append(
+                    PurposeRow(
+                        name=name,
+                        status=status,
+                        paper_id=entry.id if supported else None,
+                        paper_quote=entry.text if supported else None,
+                    )
+                )
                 continue
             if entry is not None and entry.purpose_quote:
                 rows.append(
@@ -767,6 +775,11 @@ def build_question_graph(
             "reply": reply,
             "followups": [],
             "cited": cited,
+            "evidence": [
+                Evidence(id=cid, page=sources.meta[cid]["page"], text=sources.texts[cid])
+                for cid in dict.fromkeys(cited)
+                if sources.meta[cid]["kind"] == "paper"
+            ],
             "sources": sources,
             "tool_names": used,
         }

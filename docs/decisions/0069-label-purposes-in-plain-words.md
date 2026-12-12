@@ -1,6 +1,6 @@
 # ADR-0069: "What is each of my medicines for?" gets each label's purpose in plain words, checked by code, and a tool limit no longer throws away a whole turn
 
-- **Status:** Accepted by explicit user instruction, 2026-12-11 (team review pending; live Haiku
+- **Status:** Partially superseded by ADR-0071 for label paraphrases and status evidence; otherwise accepted by explicit user instruction, 2026-12-11 (team review pending; live Haiku
   checks only, no full evaluation)
 - **Date:** 2026-12-11
 - **Deciders:** Nikhil, drafted with Claude; needs the team's review

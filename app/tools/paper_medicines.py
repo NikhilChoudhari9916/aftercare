@@ -13,7 +13,9 @@ from app.tools.profile_tools import Passage
 from app.tools.registry import NoInput, Tool, ToolContext, ToolError
 
 HEADING = re.compile(r"(?im)^\s*(?:your medicine list|discharge medications|medication list)\s*$")
-STATUS = re.compile(r"(?im)(?<!\w)(NEW|STOPPED|CONTINUE(?:D)?(?::[^\n]*)?|CHANGED:[^\n]*)[ \t]*$")
+STATUS = re.compile(
+    r"(?im)(?<!\w)(NEW|STOPPED|PAUSED|CONTINUE(?:D)?(?::[^\n]*)?|CHANGED:[^\n]*)[ \t]*$"
+)
 
 
 class MedicineEntry(Passage):

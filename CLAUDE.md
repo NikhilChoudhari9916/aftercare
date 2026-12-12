@@ -63,7 +63,16 @@ start of the label's "indications and usage" is shown word for word as general i
 tagged "From the drug label", never as the patient's own reason. Nothing else from outside the
 papers is evidence, and the model writes none of this reply.
 
-**Label purposes in plain words (ADR-0069, user-directed 2026-12-11):** "What is each of my
+**Label-purpose evidence correction (ADR-0071):** The code-written list-purpose fallback displays the FDA
+label's own wording. Matching condition words and a real copied fragment do not establish a
+paraphrase's meaning. The phrase check accepts only the complete unchanged purpose (case and
+whitespace may differ); display checks it again. STOPPED/PAUSED instructions need a matching
+status in the verified original medicine row, a paper citation and its original evidence text.
+Missing or mismatched status evidence asks the person to check their papers or contact the care
+team. ADR-0070's separate agent-written answer path is unchanged. Historical results below
+describe the earlier behavior, not a retest of this correction.
+
+**Historical label purposes in plain words (ADR-0069, partially superseded by ADR-0071):** "What is each of my
 medicines for?" is answered by a code step: the papers' reason first; STOPPED/PAUSED say only what
 the papers say to do; every other medicine gets its label's purpose as one short phrase ("In
 general, X is used to ...") written by the fast model (`label_purpose_explainer` prompt v1). Code
