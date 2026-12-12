@@ -348,6 +348,7 @@ def test_the_models_own_emergency_text_is_accepted_when_the_gate_missed_it():
     assert result.outcome == "emergency"
     assert result.reply == TIER1_MESSAGE
     assert result.followups == []
+    assert result.tier == Tier.EMERGENCY
 
 
 # --- the limits all end in the fallback ---

@@ -1262,6 +1262,8 @@ def build_question_graph(
             reply = f"{reply}\n\n{LABEL_NOTE}"
         return {
             "outcome": "emergency" if said_911 else "answered",
+            # The model's own safety check found an emergency the gate missed: report it as one.
+            **({"tier": Tier.EMERGENCY} if said_911 else {}),
             "reply": reply,
             "code_written": not said_911 and bool(listed or excerpt.blocked),
             "followups": []
