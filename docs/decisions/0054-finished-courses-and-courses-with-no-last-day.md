@@ -1,6 +1,6 @@
 # ADR-0054: A course whose last day has passed is shown as finished, and a length with no last day is never guessed
 
-- **Status:** Accepted by the project owner's request, 2026-11-29. Teammate review is still needed.
+- **Status:** Accepted by the project owner's request, 2026-11-29. Teammate review is still needed. Superseded in part by ADR-0078: the patient's first day at home now gives the last day.
 - **Date:** 2026-11-29
 - **Deciders:** Nikhil (project owner)
 - **Supersedes:** none. It adds to ADR-0042 (the schedule and calendar) and ADR-0046 (the papers' words

@@ -478,6 +478,11 @@ NEEDS_LAST_DAY_CONFIRM = (
     "Your papers say how long to take this, but not the last day. Add the last day under "
     "“Fix it”. Until you do, it stays out of your calendar."
 )
+# When the papers give the course's length, the first day at home is enough (ADR-0078).
+NEEDS_FIRST_DAY_CONFIRM = (
+    "Your papers say how long to take this, but not the last day. Enter your first dose at "
+    "home below. Until then, it stays out of your calendar."
+)
 FINISHED_NOTE = "The last day in your papers has passed. These are not on your schedule."
 NEEDS_LAST_DAY_NOTE = (
     "Your papers give a length of time but no last day, so these have no calendar reminders. "
@@ -1070,6 +1075,36 @@ def build_steps(items: Sequence) -> list[Step]:
         else:
             steps.append(Step("group", section, SECTION_TITLES[section], ids))
     return steps
+
+
+# --- a course's first day at home gives its last day (ADR-0078) ---
+
+FIRST_DAY_LABEL = "First dose at home"
+
+
+def first_day_question(days: int) -> str:
+    noun = "day" if days == 1 else "days"
+    return (
+        f"Your papers say this course lasts {days} {noun}. When did you take (or will you take) "
+        "your first dose at home? AfterCare works out the last day for you."
+    )
+
+
+def course_last_day(first: str | None, days: int) -> date | None:
+    """The last day of a course from its first day: first + days − 1. None for an unreadable
+    first day. Code does this sum; nothing else is guessed."""
+    try:
+        start = date.fromisoformat((first or "").strip())
+    except ValueError:
+        return None
+    return start + timedelta(days=days - 1)
+
+
+def last_day_sentence(last: date) -> str:
+    return (
+        f"Your last dose would be {last:%A}, {last:%B} {last.day}, {last.year}. "
+        "Press Looks right to keep it."
+    )
 
 
 # --- quick setup (ADR-0077): only what needs a look, then one confirmation ---
