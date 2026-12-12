@@ -30,6 +30,7 @@ from ui.components.basics import button, chip, labelled
 from ui.components.shell import app_shell
 from ui.components.today import PHONE_SVG, TodayRail, today_rail
 from ui.content import (
+    AGENT_TRAIL_LABEL,
     ASK_DISCLAIMER,
     ASK_EMPTY_LEAD,
     ASK_EXAMPLES,
@@ -47,6 +48,7 @@ from ui.content import (
     READ_ALOUD,
     SCHEDULE_TODAY_NOTE,
     SCHEDULE_TODAY_TITLE,
+    agent_trail_text,
     answer_html,
     ask_about_question,
     ask_greeting,
@@ -237,6 +239,15 @@ class AskWorkspace:
             body.on(
                 "keydown", lambda e, a=answer: self.open_source(a, e.args), js_handler=CITE_KEY_JS
             )
+            trail = agent_trail_text(answer.agents)
+            if trail:
+                with (
+                    ui.row()
+                    .classes("ac-trail items-center gap-1 no-wrap")
+                    .props(f'aria-label="{AGENT_TRAIL_LABEL}"')
+                ):
+                    ui.icon("hub").classes("ac-small")
+                    ui.label(trail).classes("ac-small")
             if kind == "care_team":
                 self._call_team()
             if kind == "gap":
