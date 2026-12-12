@@ -2,11 +2,9 @@
 
 ADR-0069 extends ADR-0048 from one medicine to the whole list:
 - The patient's papers win: a reason written in the medicine list is quoted word for word.
-- Otherwise the FDA label's "indications and usage" is rewritten by the fast model into one plain
-  phrase per medicine. Code accepts a phrase only if the exact label words the model quotes are in
-  the label, every condition word in the phrase is in those words, and the phrase holds no number,
-  no "you" or "your", no advice and no diagnosis. A phrase that fails is replaced by the label's
-  own words (ADR-0048's reply), so a check failure never loses the answer.
+- Otherwise the FDA label's "indications and usage" is shown in its own words. A copied fragment
+  and matching condition words cannot establish a paraphrase's meaning. Only an unchanged complete
+  label purpose can pass the phrase check; all other proposals use the original-label fallback.
 - The reply says plainly that the label is general information and cannot tell which use is the
   patient's own: the app never guesses the patient's condition.
 Code writes everything around the phrases, chooses what is cited and decides what is shown.
@@ -27,6 +25,7 @@ from app.safety.rules import Tier
 MAX_USE_WORDS = 35  # the prompt asks for 25; the model often runs over when a label has two uses
 MIN_LABEL_WORDS = 3  # a quote shorter than this proves nothing
 _LABEL_ID = re.compile(r"L\d{1,6}")
+_PAPER_ID = re.compile(r"D\d{1,6}")
 _NOT_ALLOWED = re.compile(r"\d|[\[\]*\"“”\n]|\b(?:you|your|yours|yourself)\b", re.IGNORECASE)
 _MARKUP = re.compile(r"[\[\]*]")
 # "type 2 diabetes" is a name, not an amount; shared with Ask's last gate (excerpts.py).
@@ -57,10 +56,10 @@ class PurposeRow:
 
     name: str
     status: str
-    paper_id: str | None = None  # the medicine-list row, when the papers give a reason
+    paper_id: str | None = None  # the original row supporting the reason or status
     paper_quote: str | None = None
     label: LabelFound | None = None
-    plain_use: str | None = None  # a checked phrase; None means show the label's own words
+    plain_use: str | None = None  # unchanged label text only; otherwise use the original fallback
 
 
 def explainer_message(labels: list[tuple[LabelFound, str]]) -> str:
@@ -74,8 +73,15 @@ def explainer_message(labels: list[tuple[LabelFound, str]]) -> str:
 
 
 def checked_use(use: str, label_words: str, label_purpose: str) -> str | None:
-    """The phrase, tidied, if code can verify it against the label; otherwise None."""
-    phrase = " ".join(use.split()).strip().rstrip(".")
+    """Keep only the complete original purpose, allowing whitespace and case differences.
+
+    Word overlap cannot rule out reversed negation, direction or stronger benefit claims.
+    Matching the entire text also prevents dropping a qualification from a longer statement.
+    """
+    phrase = " ".join(use.split())
+    original = " ".join(label_purpose.split())
+    if phrase.casefold() != original.casefold():
+        return None
     quote = normalize_for_matching(label_words)
     if len(quote.split()) < MIN_LABEL_WORDS or quote not in normalize_for_matching(label_purpose):
         return None  # the model's evidence is not really in the label
@@ -85,13 +91,11 @@ def checked_use(use: str, label_words: str, label_purpose: str) -> str | None:
     )
     if not phrase or len(phrase.split()) > MAX_USE_WORDS or _NOT_ALLOWED.search(without_types):
         return None
-    # The copied words prove the model read this label; every condition named must be in the
-    # label's "indications and usage" text, which often lists a second use in another sentence.
     if unsupported_terms(phrase, label_purpose):
         return None  # an illness or body part this label never mentions
     if _check_advice([phrase]) or _check_diagnosis([phrase]):
         return None
-    return phrase[:1].lower() + phrase[1:]
+    return original
 
 
 def plain_uses(answer: PlainUses, labels: dict[str, LabelFound]) -> dict[str, str]:
@@ -118,25 +122,32 @@ def answer_purposes(
     used_label = False
     for row in rows:
         name = _MARKUP.sub("", row.name)
-        if row.status == "STOPPED":
-            items.append(f"- **{name}**: your papers say to stop taking it.")
-        elif row.status == "PAUSED":
-            items.append(f"- **{name}**: your papers say to pause it for now.")
+        if row.status in ("STOPPED", "PAUSED"):
+            if row.paper_quote and row.paper_id and _PAPER_ID.fullmatch(row.paper_id):
+                action = "stop taking it" if row.status == "STOPPED" else "pause it for now"
+                items.append(f"- **{name}**: your papers say to {action}. [{row.paper_id}]")
+                cited.append(row.paper_id)
+            else:
+                items.append(
+                    f"- **{name}**: I couldn't verify this medicine's status in your original "
+                    "papers. Please check your papers or contact your care team."
+                )
         elif row.paper_quote and row.paper_id:
             items.append(f"- **{name}**: your papers say “{row.paper_quote}” [{row.paper_id}]")
             cited.append(row.paper_id)
         elif row.label is not None and _LABEL_ID.fullmatch(row.label.source_id):
             used_label = True
             cited.append(row.label.source_id)
-            if row.plain_use:
-                items.append(
-                    f"- **{name}**: In general, {name} {row.plain_use}. [{row.label.source_id}]"
-                )
-            else:
-                items.append(
-                    f"- **{name}**: the FDA drug label says, in its own words: "
-                    f"“{label_excerpt(row.label.purpose)}” [{row.label.source_id}]"
-                )
+            # Recheck at the display boundary as well as when the model's response is parsed.
+            verified = (
+                checked_use(row.plain_use, row.label.purpose, row.label.purpose)
+                if row.plain_use
+                else None
+            )
+            items.append(
+                f"- **{name}**: the FDA drug label says, in its own words: "
+                f"“{label_excerpt(verified or row.label.purpose)}” [{row.label.source_id}]"
+            )
         else:
             items.append(
                 f"- **{name}**: I couldn't find general information about it. "
