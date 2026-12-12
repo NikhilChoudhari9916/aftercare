@@ -1,9 +1,11 @@
+import re
 from datetime import date
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.extraction.schema import ExtractedMedication
+from app.qa.abbreviation_answers import KEY as ABBREVIATIONS
 from app.qa.sources import SCHEDULE_SOURCE_ID
 from app.summary.plan import load_plan
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
@@ -106,6 +108,12 @@ def schedule_summary(answer: ScheduleAnswer, today: date) -> str:
             when = _day(visit.date) + (f" at {_clock(visit.time)}" if visit.time else "")
         who = f" with {visit.with_whom}" if visit.with_whom else ""
         lines.append(f"Visit: {visit.what}, {when}{who}.")
+    # The papers' own abbreviations, spelled out from the app's verified key, so an answer may
+    # say "shortness of breath" for the papers' "SOB" and stay backed by this source.
+    text = "\n".join(lines)
+    for term, entry in ABBREVIATIONS.items():
+        if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text):
+            lines.append(f"{term} means {entry['meaning']} ({entry['source']}).")
     return "\n".join(lines)
 
 
