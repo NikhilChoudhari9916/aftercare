@@ -1158,7 +1158,16 @@ ASK_EMPTY_LEAD = (
     "Ask in your own words. Answers come from the papers you confirmed, and you can see "
     "the lines they used."
 )
-ASK_WAITING_SHORT = "Looking through your papers…"
+ASK_WAITING_SHORT = "Safety check first, then the planner hands your question to the right agent…"
+# Shown under an answer: the steps that answered it (the backend writes them).
+AGENT_TRAIL_LABEL = "How this was answered"
+
+
+def agent_trail_text(steps: list[str]) -> str:
+    """ "Safety check → Planner → Medication agent", or "" when there is nothing to show."""
+    return " → ".join(steps)
+
+
 READ_ALOUD = "Read aloud"
 GAP_CHIP = "Not answered from your papers"
 GAP_HINT = (

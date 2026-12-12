@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 
+from app.agents.plan import orchestrator_on
 from app.agents.question_graph import (
     ALL_AGENT_TOOLS,
     Citation,
@@ -25,6 +26,7 @@ from app.agents.question_graph import (
     QuestionResult,
     run_question,
 )
+from app.agents.trail import agent_trail
 from app.alerts.mailer import get_mailer
 from app.alerts.policy import ALERT_EMERGENCY, alert_tier
 from app.alerts.service import deliver_alerts
@@ -90,6 +92,9 @@ class AskOut(BaseModel):
     evidence: list[Evidence] = []
     tier: Literal[1, 2, 3]
     outcome: str
+    # Which steps answered, in plain words: the safety check, the planner, each agent (written
+    # by code from the route; empty for an emergency).
+    agents: list[str] = []
 
 
 @dataclass(frozen=True)
@@ -370,6 +375,7 @@ def ask(
         _alert_aides(
             runner, db, settings, patient_id, alert_tier(result.outcome, result.tier, result.gate)
         )
+        planned = orchestrator_on(settings) and preset_route is None and result.tier == Tier.GENERAL
         return AskOut(
             answer=result.reply,
             followups=result.followups,
@@ -377,6 +383,7 @@ def ask(
             evidence=result.evidence,
             tier=result.tier,
             outcome=result.outcome,
+            agents=agent_trail(task=result.task, outcome=result.outcome, planned=planned),
         )
     finally:
         limit.leave()

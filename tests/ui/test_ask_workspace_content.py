@@ -281,3 +281,12 @@ def test_a_report_time_is_marked_for_the_browser_and_reads_as_utc_until_then():
 
 def test_a_bad_time_is_escaped_text_not_markup():
     assert local_time_html('2026"><script>') == "2026&quot;&gt;&lt;script&gt;"
+
+
+def test_the_agent_trail_reads_as_steps():
+    from ui.content import agent_trail_text
+
+    assert agent_trail_text(["Safety check", "Planner", "Medication agent"]) == (
+        "Safety check → Planner → Medication agent"
+    )
+    assert agent_trail_text([]) == ""

@@ -245,6 +245,7 @@ class Answer(BaseModel):
     evidence: list[Evidence] = []
     tier: int
     outcome: str
+    agents: list[str] = []  # the steps that answered, in plain words, written by the backend
 
 
 def _rejection_message(response: httpx.Response) -> str:

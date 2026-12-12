@@ -615,3 +615,19 @@ def test_a_plain_cited_medicine_answer_is_not_rejected_for_its_name_or_colon(
     assert response.json()["outcome"] == "answered"
     row = db.exec(select(QALog).where(QALog.patient_id == confirmed_patient)).one()
     assert row.attempts == 1 and row.validator_checks == "[]"
+
+
+def test_the_answer_lists_the_steps_that_answered_it(client, db, confirmed_patient, llm):
+    _, answer = cited_answer(db, confirmed_patient)
+    script_question(llm, answer)
+
+    body = ask(client, confirmed_patient).json()
+
+    assert body["outcome"] == "answered"
+    assert body["agents"] == ["Safety check", "Planner", "Medication agent"]
+
+
+def test_an_emergency_lists_no_steps(client, confirmed_patient):
+    body = ask(client, confirmed_patient, "I have crushing chest pain").json()
+
+    assert body["tier"] == 1 and body["agents"] == []
