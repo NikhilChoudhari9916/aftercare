@@ -550,3 +550,21 @@ def test_an_answer_that_names_every_medicine_is_not_too_hard_for_its_names():
     )
 
     assert "TOO_HARD" not in failed(answer, max_words=200)
+
+
+# A summary quotes the papers' own medical words; only those do not count toward the grade.
+HARD_DIAGNOSIS = (
+    "Your papers list right knee osteoarthritis and degenerative spondylolisthesis with "
+    "radiculopathy. [D1]"
+)
+
+
+def test_long_words_copied_from_the_cited_papers_do_not_count_toward_the_reading_level():
+    papers = "Dx: right knee osteoarthritis; degenerative spondylolisthesis with radiculopathy."
+
+    assert Check.TOO_HARD in failed(HARD_DIAGNOSIS, retrieved={"D1": papers})
+    assert Check.TOO_HARD not in failed(
+        HARD_DIAGNOSIS, retrieved={"D1": papers}, papers_words=papers
+    )
+    # A long word the papers do not use still counts.
+    assert Check.TOO_HARD in failed(HARD_DIAGNOSIS, retrieved={"D1": papers}, papers_words="Dx")

@@ -1039,9 +1039,10 @@ def build_question_graph(
         if deps.clock() - state["started"] > settings.agent_timeout_seconds:
             return {"stop": "timeout"}
         update: dict[str, Any] = {}
-        if _agent_route(state) == "DIET" and len(state["messages"]) == 1:
-            # The diet agent's advice depends on the diagnosis (ADR-0079), and its own searches
-            # often found only the diet lines, so code looks it up once before the first turn.
+        if _agent_route(state) in ("DIET", "SUMMARY") and len(state["messages"]) == 1:
+            # The diet agent's advice depends on the diagnosis (ADR-0079), and the summary agent
+            # explains it; their own searches often missed a heading such as "Dx", so code looks
+            # it up once before the first turn.
             update["messages"] = [_with_diagnosis(state["messages"][0], _diagnosis_passages(state))]
         system = fill_prompt(
             templates[_agent_route(state)],
@@ -1062,10 +1063,13 @@ def build_question_graph(
         return {"last_reply": reply, **update}
 
     def _diagnosis_passages(state: QuestionState) -> list[dict[str, Any]]:
-        result = state["sources"].add_tool_result(
-            "search_patient_document",
-            run_tool(state, "search_patient_document", {"query": DIAGNOSIS_QUERY}),
-        )
+        # The agent step runs unlocked so parts can call the model at once; this search uses
+        # the database, so it takes the parts' lock like every other tool step.
+        with db_lock():
+            result = state["sources"].add_tool_result(
+                "search_patient_document",
+                run_tool(state, "search_patient_document", {"query": DIAGNOSIS_QUERY}),
+            )
         return result.get("data", {}).get("passages", []) if result.get("ok") else []
 
     def after_agent(state: QuestionState) -> str:
@@ -1164,6 +1168,17 @@ def build_question_graph(
             # about one medicine keeps both.
             max_words=(
                 limit if list_intent(state) or _agent_route(state) in ("DIET", "SCHEDULE") else None
+            ),
+            # A summary quotes the papers' own medical words ("osteoarthritis"); those are not
+            # vocabulary the agent can simplify, so they do not count toward the reading level.
+            papers_words=(
+                " ".join(
+                    sources.texts[cid]
+                    for cid in cited_ids(parse_answer(raw).visible)
+                    if sources.meta.get(cid, {}).get("kind") == PAPERS and cid in sources.texts
+                )
+                if _agent_route(state) == "SUMMARY"
+                else None
             ),
         )
         if result.passed and tier != Tier.EMERGENCY and _agent_route(state) == "DIET":

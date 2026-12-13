@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel
 
 from app.extraction.injection_scan import PATTERNS
+from app.qa.abbreviation_answers import KEY as ABBREVIATIONS
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.care_lead import care_team_lead
 from app.qa.grounding import CLARIFY_MEDICINE, SAFE_REPLIES
@@ -171,6 +172,18 @@ def _verified_originals(ids: list[str], sources: SourceBook) -> list[str]:
     ]
 
 
+def with_abbreviation_meanings(passages: str) -> str:
+    """The passages plus the meaning of each abbreviation they use, from the app's verified key,
+    so an answer may say "shortness of breath" for the papers' "SOB" (as the schedule source
+    does since #108). Used only for the condition-word check, never shown as evidence."""
+    meanings = [
+        entry["meaning"]
+        for term, entry in ABBREVIATIONS.items()
+        if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", passages)
+    ]
+    return " ".join([passages, *meanings])
+
+
 def unsupported_terms(phrase: str, label_text: str) -> list[str]:
     """Condition words in the phrase that the label supports neither directly nor through a
     medical twin (ADR-0059's rule, allowing a plain explanation of a medical word)."""
@@ -317,7 +330,7 @@ def release_answer(
         sentence for sentence in _sentences(visible) if not set(cited_ids(sentence)) & general
     )
     passages = " ".join(sources.texts[cid] for cid in verified)
-    if new_condition_terms(plain_text(paper_part), passages):
+    if new_condition_terms(plain_text(paper_part), with_abbreviation_meanings(passages)):
         return ExcerptAnswer(_lead(NO_VERIFIED_TEXT, tier, profile), [], blocked=True)
     schedule_part = " ".join(
         sentence

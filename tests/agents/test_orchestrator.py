@@ -304,7 +304,8 @@ def test_part_tools_never_use_the_database_at_once():
     result = run_question(replace(deps(llm), registry=registry), QUESTION)
 
     assert result.outcome == "answered"
-    assert overlaps == [False, False]
+    # Two agent searches, plus the code's diagnosis lookup for the summary part; none overlap.
+    assert overlaps == [False, False, False]
 
 
 def test_part_steps_are_traced_with_a_prefix():

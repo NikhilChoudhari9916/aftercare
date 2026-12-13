@@ -79,6 +79,7 @@ def validate_answer(
     evidence: Iterable[str] = (),
     reader_name: str | None = None,
     max_words: int | None = None,
+    papers_words: str | None = None,
 ) -> ValidationResult:
     """Check a model reply.
 
@@ -123,7 +124,14 @@ def validate_answer(
     failures += _check_medicine_names(text, known)
     failures += _check_advice(sentences)
     failures += _check_diagnosis(sentences)
-    failures += _check_size(body, settings, names, reader_name=reader_name, max_words=max_words)
+    failures += _check_size(
+        body,
+        settings,
+        names,
+        reader_name=reader_name,
+        max_words=max_words,
+        papers_words=papers_words,
+    )
     if tier == Tier.CARE_TEAM:
         failures += _check_care_team(text, profile)
     return ValidationResult(failures=failures)
@@ -496,6 +504,19 @@ def preferred_reader_name(question: str) -> str | None:
     return match.group(1) if match else None
 
 
+LONG_WORD = re.compile(r"\b[A-Za-z][A-Za-z-]{7,}\b")
+
+
+def _mask_copied_words(text: str, papers_words: str) -> str:
+    """Swap long words copied exactly from the cited papers for a short word, only for the grade.
+
+    A diagnosis such as "osteoarthritis" is the papers' own word; a long word the papers do not
+    use still counts.
+    """
+    copied = {w.casefold() for w in LONG_WORD.findall(papers_words)}
+    return LONG_WORD.sub(lambda m: "word" if m.group(0).casefold() in copied else m.group(0), text)
+
+
 def _check_size(
     body: str,
     settings: Settings,
@@ -503,6 +524,7 @@ def _check_size(
     *,
     reader_name: str | None = None,
     max_words: int | None = None,
+    papers_words: str | None = None,
 ) -> list[Failure]:
     failures = []
     words = len(body.split())
@@ -522,6 +544,8 @@ def _check_size(
             # the grade calculation; word count, displayed text and all clinical checks
             # above still use the complete original answer.
             readable = re.sub(rf"^{re.escape(reader_name)}(?=,\s)", "Hi", readable, flags=re.I)
+        if papers_words:
+            readable = _mask_copied_words(readable, papers_words)
         grade = textstat.flesch_kincaid_grade(readable)
         if grade > settings.max_reading_grade:
             failures.append(
