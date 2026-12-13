@@ -32,6 +32,12 @@ DIET_NOTE = (
     "your care team come first: ask them or a dietitian before changing what you eat."
 )
 PAPER_LIMITS_LEAD = "Your papers' own food and drink limits come first:"
+# When the answer cites official pages for the condition in the papers (ADR-0079).
+WEB_NOTE = (
+    "The food advice comes from official health pages (linked) for the condition your papers "
+    "list, not from your papers. Your papers and your care team come first: ask them or a "
+    "dietitian before changing what you eat."
+)
 # The question the Recommendations page's "Dietary choices" asks for the patient (ADR-0073).
 DIET_TOPIC_QUESTION = "What foods should I include in my diet?"
 FALLBACK_LEAD = "Here is general healthy-eating guidance. It is not from your papers."
@@ -68,6 +74,7 @@ class Caution(BaseModel):
     kind: str  # allergy, paper_limit, special_diet or medicine
     foods: list[str]  # the GuidanceItem ids it concerns
     text: str  # written by code; quotes the papers or names the confirmed medicines
+    words: list[str] = []  # food or drink words it is about (allergy and paper limits)
 
 
 class DietGuidance(BaseModel):
@@ -107,9 +114,11 @@ def _special_diet(profile: ConfirmedProfile, data: dict) -> str | None:
     return next((limit.text for limit in profile.diet_limits if _matches(words, limit.text)), None)
 
 
-def _rule_cautions(rule: dict, profile: ConfirmedProfile) -> list[tuple[str, str]]:
-    """(kind, text) for each way one rule applies to this patient."""
-    found: list[tuple[str, str]] = []
+def _rule_cautions(rule: dict, profile: ConfirmedProfile) -> list[tuple[str, str, list[str]]]:
+    """(kind, text, words) for each way one rule applies to this patient. `words` name the
+    foods or drinks it is about, so a line from another source that names them can be checked
+    too (an official page's "eat fish twice a week" against a fish allergy)."""
+    found: list[tuple[str, str, list[str]]] = []
     if rule.get("diet"):
         for limit in profile.diet_limits:
             if _matches(rule["diet"], limit.text):
@@ -118,6 +127,7 @@ def _rule_cautions(rule: dict, profile: ConfirmedProfile) -> list[tuple[str, str
                         "paper_limit",
                         f"Your papers include a food or drink limit: “{limit.text}” Ask your "
                         "care team or a dietitian whether these foods fit it.",
+                        list(rule.get("food_words", [])),
                     )
                 )
     if rule.get("allergy"):
@@ -128,12 +138,14 @@ def _rule_cautions(rule: dict, profile: ConfirmedProfile) -> list[tuple[str, str
                         "allergy",
                         f"Your papers list an allergy: “{allergy.text}” Some of these foods may "
                         "contain it, so check with your care team first.",
+                        list(rule["allergy"]),
                     )
                 )
     if rule.get("medicines"):
         names = _medicine_names(profile, rule["medicines"])
         if names:
-            found.append(("medicine", rule["medicine_reason"].format(names=" and ".join(names))))
+            reason = rule["medicine_reason"].format(names=" and ".join(names))
+            found.append(("medicine", reason, []))
     return found
 
 
@@ -168,14 +180,15 @@ def build_guidance(profile: ConfirmedProfile, path: Path = GUIDANCE_FILE) -> Die
         foods = [item["id"] for item in data["items"] if rule["tag"] in item["tags"]]
         if not foods:
             continue
-        for kind, text in _rule_cautions(rule, profile):
+        for kind, text, words in _rule_cautions(rule, profile):
             caution = by_text.get(text)
             if caution is None:
                 by_text[text] = Caution(
-                    id=f"{rule['tag']}_{kind}", kind=kind, foods=foods, text=text
+                    id=f"{rule['tag']}_{kind}", kind=kind, foods=foods, text=text, words=words
                 )
             else:
                 caution.foods.extend(food for food in foods if food not in caution.foods)
+                caution.words.extend(word for word in words if word not in caution.words)
     cautions = list(by_text.values())
     names = {item.id: item.name for item in items}
     for caution in cautions:
@@ -217,10 +230,11 @@ def food_limits(profile: ConfirmedProfile) -> list[str]:
     return [limit.text for limit in profile.diet_limits if not WEIGHING.search(limit.text)]
 
 
-def diet_footer(profile: ConfirmedProfile) -> str:
+def diet_footer(profile: ConfirmedProfile, *, official_pages: bool = False) -> str:
     """What code adds under every diet answer: the papers' own limits, word for word, then the
-    note that the rest is general guidance."""
+    note that says where the rest came from."""
+    note = WEB_NOTE if official_pages else DIET_NOTE
     limits = " ".join(f"“{text}”" for text in food_limits(profile))
     if not limits:
-        return DIET_NOTE
-    return f"{PAPER_LIMITS_LEAD} {limits}\n\n{DIET_NOTE}"
+        return note
+    return f"{PAPER_LIMITS_LEAD} {limits}\n\n{note}"

@@ -16,7 +16,7 @@ import re
 from app.diet.guidance import HARD_CAUTIONS
 from app.qa.answer_text import cited_ids, parse_answer, plain_text
 from app.qa.excerpts import Evidence, ExcerptAnswer, _verified_originals, new_condition_terms
-from app.qa.sources import GUIDANCE, LABEL, SourceBook
+from app.qa.sources import GUIDANCE, LABEL, WEB, SourceBook
 
 _CLAIMS_PAPERS = re.compile(
     r"\b(?:your|the) (?:discharge )?papers?\b|\byour (?:doctor|care team) (?:says|said)\b",
@@ -43,9 +43,24 @@ def label_ids(sources: SourceBook) -> frozenset[str]:
     return frozenset(cid for cid, meta in sources.meta.items() if meta["kind"] == LABEL)
 
 
+def web_ids(sources: SourceBook) -> frozenset[str]:
+    """Official health pages for the patient's condition (read_condition_diet)."""
+    return frozenset(cid for cid, meta in sources.meta.items() if meta["kind"] == WEB)
+
+
+def _names(word: str, text: str) -> bool:
+    return bool(re.search(r"\b" + re.escape(word), text, re.IGNORECASE))
+
+
+_NUMBER = re.compile(r"\d[\d,.]*\d|\d")
+_LIMITS = re.compile(r"(?:limit|avoid|cut down|cut back|reduce|stay away)\b", re.IGNORECASE)
+_LIMIT_WORD = re.compile(r"\blimit\b", re.IGNORECASE)
+
+
 def diet_failures(visible: str, sources: SourceBook) -> list[str]:
     """Plain reasons the answer breaks a diet rule; empty when it keeps them all."""
     general = guidance_ids(sources)
+    web = web_ids(sources)
     if not general:
         return ["Call read_diet_guidance first, and cite its [G#] items and cautions."]
     cautions = {cid: meta for cid, meta in sources.meta.items() if meta.get("caution") is not None}
@@ -59,27 +74,42 @@ def diet_failures(visible: str, sources: SourceBook) -> list[str]:
         if not ids:
             continue
         foods = {item_of[cid] for cid in ids if cid in item_of}
+        text = plain_text(line)
+        from_web = bool(ids & web)
         for caution_id, meta in cautions.items():
             hard = meta["caution"] in HARD_CAUTIONS
-            if hard and foods & set(meta["foods"]) and caution_id not in ids:
+            # A line from an official page names foods in its own words: check those too.
+            # A "Limit" or "Avoid" line agrees with a limit, so it suggests nothing; so does a
+            # page's hedged "You may be asked to limit ...".
+            suggests = not (_LIMITS.match(text.lstrip("-•* ")) or _LIMIT_WORD.search(text))
+            named = (
+                from_web
+                and suggests
+                and (
+                    meta["caution"] == "special_diet"
+                    or any(_names(word, text) for word in meta.get("words", []))
+                )
+            )
+            if hard and (foods & set(meta["foods"]) or named) and caution_id not in ids:
                 problems.append(
                     f"A line suggests a food that caution [{caution_id}] concerns. Put it "
                     f"under 'Ask your care team first' and cite [{caution_id}] in that line."
                 )
-        general_only = ids <= (general | label_ids(sources))
-        text = plain_text(line)
+        general_only = ids <= (general | label_ids(sources) | web)
         if general_only:
             if _CLAIMS_PAPERS.search(text) and not ids & set(cautions):
                 problems.append(
                     "A line backed only by general guidance or a drug label says it comes from "
                     "the papers or the care team. Say it is general guidance."
                 )
-            if re.search(r"\d", text) and not ids & set(cautions):
-                problems.append(
-                    "General guidance must not give a number or amount. Quote numbers only "
-                    "from the papers, with their [D#]."
-                )
             backing = " ".join(sources.texts[cid] for cid in ids if cid in sources.texts)
+            flat = backing.replace(",", "")
+            unbacked = [n for n in _NUMBER.findall(text) if n.replace(",", "") not in flat]
+            if unbacked and not ids & set(cautions):
+                problems.append(
+                    "A number or amount must come from the source that line cites. Quote "
+                    "numbers only as the cited page or the papers give them."
+                )
             if new_condition_terms(text, backing):
                 problems.append(
                     "A line uses a condition word its cited guidance or label does not use. "
@@ -101,7 +131,9 @@ def release_diet(raw: str, sources: SourceBook) -> ExcerptAnswer:
     visible = parse_answer(raw).visible
     ids = list(dict.fromkeys(cited_ids(visible)))
     verified = _verified_originals(ids, sources)
-    general = [cid for cid in ids if cid in guidance_ids(sources) | label_ids(sources)]
+    general = [
+        cid for cid in ids if cid in guidance_ids(sources) | label_ids(sources) | web_ids(sources)
+    ]
     if not ids or len(verified) + len(general) != len(ids) or diet_failures(visible, sources):
         return ExcerptAnswer("", [], blocked=True)
     paper_part = " ".join(

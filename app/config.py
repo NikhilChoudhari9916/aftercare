@@ -150,7 +150,9 @@ class Settings(BaseModel):
     # checks it. On, the router and planner prompts below replace the default ones (they add the
     # DIET route). A clinician has not yet reviewed data/diet_guidance.yaml.
     diet_agent: bool = True
-    diet_agent_prompt_version: str = "v2"  # prompts/diet_agent_system_prompt_{version}.txt
+    # prompts/diet_agent_system_prompt_{version}.txt; v3 reads the condition the papers name and
+    # official diet advice for it (owner's request, 2026-12-12).
+    diet_agent_prompt_version: str = "v3"
     diet_router_prompt_version: str = "v5"  # router v4 plus the DIET route
     diet_planner_prompt_version: str = "v3"  # planner v2 plus the DIET route
     # A list of foods, one cited line each; a live check gave about 140 words (2026-12-12).

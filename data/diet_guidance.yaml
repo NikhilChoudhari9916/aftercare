@@ -96,6 +96,8 @@ items:
 rules:
   - tag: potassium
     diet: ["potassium", "k\\+"]
+    # The foods or drinks a line from an official page may name for this limit (food_words).
+    food_words: [potassium, banana, orange, potato, tomato, spinach, leafy, bean, lentil, dairy, milk, yogurt, nut, salt substitute]
     medicines: [potassium chloride, potassium citrate, klor-con, k-dur, micro-k, spironolactone, aldactone, eplerenone, inspra, amiloride, triamterene, lisinopril, enalapril, ramipril, benazepril, captopril, quinapril, fosinopril, perindopril, trandolapril, moexipril, losartan, valsartan, irbesartan, olmesartan, candesartan, telmisartan, azilsartan, sacubitril, entresto, trimethoprim]
     medicine_reason: "Your medicine list includes {names}. With these medicines, potassium in food and in salt substitutes needs care. Ask your care team about foods high in potassium."
   - tag: vitamin_k
@@ -108,14 +110,19 @@ rules:
     medicine_reason: "Your medicine list includes {names}. Dairy at the same time can make it work less well, so ask your pharmacist when to have dairy."
   - tag: fluid
     diet: ["fluid", "liquid", "drink", "water", "liter", "litre"]
+    food_words: [water, fluids, drink, juice, soup, beverage, coffee, tea]
   - tag: fiber
     diet: ["fiber", "fibre", "low residue", "low-residue"]
+    food_words: [fiber, fibre, whole grain, whole-grain, bran, bean, lentil, vegetable, fruit]
   - tag: phosphorus
     diet: ["phosph", "renal", "kidney"]
+    food_words: [phosphorus, dairy, milk, cheese, yogurt, bean, nut, whole grain, cola]
   - tag: protein
     diet: ["protein", "renal", "kidney"]
+    food_words: [protein, meat, chicken, fish, egg, bean, tofu]
   - tag: carbohydrate
     diet: ["carb", "sugar", "diabet"]
+    food_words: [carbohydrate, carb, sugar, sweet, juice, bread, rice, pasta, fruit]
   - tag: nuts
     allergy: ["nut", "peanut", "sesame"]
   - tag: fish

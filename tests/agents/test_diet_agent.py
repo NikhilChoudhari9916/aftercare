@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.agents.plan import Plan, PlanPart
 from app.agents.question_graph import DIET_TOOLS, Route, run_question
+from app.diet.condition_sources import ConditionDiet
 from app.diet.guidance import (
     DIET_NOTE,
     FALLBACK_LEAD,
@@ -35,7 +36,7 @@ from tests.agents.test_specialist_agents import SUMMARY_PROMPT, VISIT_GOOD
 from tests.auth.helpers import make_settings
 from tests.summary.helpers import confirmed
 
-DIET_PROMPT = load_answer_prompt("v2", "diet")
+DIET_PROMPT = load_answer_prompt("v3", "diet")
 QUESTION = "What foods should I eat now that I am home?"
 PEANUTS = ExtractedAllergy(text="Peanuts (hives)", source_quote="Peanuts", source_page=1)
 
@@ -62,10 +63,17 @@ def tools_for(profile) -> ToolRegistry:
             warnings="Potassium-containing salt substitutes can raise potassium.",
         )
 
+    class Condition(BaseModel):
+        condition: str
+
+    def condition_diet(_context: ToolContext, arguments: Condition) -> ConditionDiet:
+        return ConditionDiet(condition=arguments.condition, matched=None, pages=[])
+
     return ToolRegistry(
         [
             SEARCH,
             Tool("read_diet_guidance", "Guidance.", NoInput, guidance),
+            Tool("read_condition_diet", "Condition diet.", Condition, condition_diet),
             Tool("search_fda_label", "Label.", Medicine, label),
         ]
     )

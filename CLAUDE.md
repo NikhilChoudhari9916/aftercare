@@ -121,6 +121,8 @@ checks only (see the ADR); the safety gate and every limit are unchanged.
 
 **Diet agent (ADR-0073, on since 2026-12-12; clinician review of the guidance pending):** a specialist agent under the orchestrator. Router v5 and planner v3 add a DIET route (what to eat or drink); the agent (diet prompt v2) reads `read_diet_guidance` (sourced items from `data/diet_guidance.yaml` and this patient's cautions from the confirmed papers: limits, allergies, special diet, medicines such as lisinopril, warfarin, levothyroxine), the papers and label warnings, decides what to suggest and cites each line `[G#]`/`[D#]`/`[L#]`. Code checks it (`app/diet/checks.py`; claims check support prompt v4), adds the papers' limits and a fixed note, and falls back to a code-written list. Recommendations has a "Dietary choices" section that asks it through Ask's fixed `topic: "diet"` (straight to the diet agent; every check still runs).
 
+**Diet for the patient's condition (ADR-0079, 2026-12-12):** diet prompt v3 finds the diagnosis the papers state, calls `read_condition_diet` (official pages only: medlineplus.gov, nhlbi.nih.gov, niddk.nih.gov; `data/condition_diet_sources.yaml`, else the MedlinePlus search) and cites each page's own sentences as `[W#]`, a linked tag. Every caution rule and the claims check apply; no condition or page found gives ADR-0073's general list.
+
 **Common list questions (ADR-0047, ADR-0061):** In model mode (the default) the agent words the two
 explicit list intents too, with `read_original_medicine_entries` as a third read-only tool. Code
 then checks that the answer names every medicine the question asks about; if one is left out, or the
