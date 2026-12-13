@@ -136,7 +136,7 @@ def test_the_diet_prompts_load_only_when_it_is_on_with_the_other_agents():
     assert specialist_templates(on)["diet_template"] == DIET_PROMPT
     assert specialist_templates(alone) == {}
     assert router_prompt_file(off) == "router_system_prompt_v4.txt"
-    assert router_prompt_file(on) == "router_system_prompt_v5.txt"
+    assert router_prompt_file(on) == "router_system_prompt_v6.txt"
     assert router_prompt_file(alone) == "router_system_prompt_v4.txt"
     assert "- DIET:" in specialist_templates(on)["planner_prompt"]
     assert "- DIET:" not in specialist_templates(off)["planner_prompt"]

@@ -456,3 +456,55 @@ def test_missing_medicines_names_each_medicine_the_answer_leaves_out():
     # "which are new" only needs the NEW rows, so leaving out lisinopril is fine.
     assert missing_medicines(entries, "new", "Metoprolol is new.") == []
     assert missing_medicines(entries, "new", "Nothing is new.") == ["metoprolol succinate ER"]
+
+
+def _entry(n: int, name: str, status: str | None, text: str):
+    from app.tools.paper_medicines import MedicineEntry
+
+    return MedicineEntry(
+        id=f"D200{n}",
+        name=name,
+        page=1,
+        section="Medicine line from the papers",
+        text=text,
+        status=status,
+        purpose_quote=None,
+    )
+
+
+def test_which_was_stopped_shows_only_the_stopped_or_held_medicines_in_their_own_words():
+    from app.qa.medicine_answers import answer_medicine_list, missing_medicines
+    from app.safety.rules import Tier
+    from app.tools.paper_medicines import MedicineEntries
+
+    entries = MedicineEntries(
+        passages=[
+            _entry(1, "Prednisone", None, "Prednisone 40 mg PO daily x 5 more days"),
+            _entry(2, "Lisinopril", "PAUSED", "Lisinopril 10 mg PO daily - HOLD until seen by PCP"),
+            _entry(
+                3, "meloxicam", "STOPPED", "Stop meloxicam (Mobic) 15 mg while taking rivaroxaban"
+            ),
+        ]
+    )
+
+    reply = answer_medicine_list(entries, "stopped", Tier.GENERAL)
+
+    assert "Prednisone" not in reply
+    assert "“Lisinopril 10 mg PO daily - HOLD until seen by PCP” [D2002]" in reply
+    assert "“Stop meloxicam (Mobic) 15 mg while taking rivaroxaban” [D2003]" in reply
+    # A model-worded answer must name both, or the code reply is shown instead.
+    assert missing_medicines(entries, "stopped", "Lisinopril is on hold.") == ["meloxicam"]
+
+
+def test_with_nothing_stopped_or_held_the_reply_says_so_and_keeps_the_care_line():
+    from app.qa.medicine_answers import answer_medicine_list
+    from app.safety.messages import NO_CARE_TEAM_LINE
+    from app.safety.rules import Tier
+    from app.tools.paper_medicines import MedicineEntries
+
+    entries = MedicineEntries(passages=[_entry(1, "Prednisone", None, "Prednisone 40 mg daily")])
+
+    reply = answer_medicine_list(entries, "stopped", Tier.CARE_TEAM)
+
+    assert reply.startswith(NO_CARE_TEAM_LINE)
+    assert "couldn't verify any entry" in reply

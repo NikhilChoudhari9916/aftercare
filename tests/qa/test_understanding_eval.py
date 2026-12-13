@@ -27,7 +27,7 @@ def test_every_case_is_well_formed():
     for case in cases:
         assert set(case.get("aliases", {})) <= names
         expect = case["expect"]
-        assert expect["ask"] in ("LIST", "NEW", "PURPOSE", "OTHER")
+        assert expect["ask"] in ("LIST", "NEW", "STOPPED", "PURPOSE", "OTHER")
         assert expect["focus"] is None or expect["focus"] in names
         assert not (expect["unclear"] and expect["focus"])
 

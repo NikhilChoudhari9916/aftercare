@@ -15,8 +15,8 @@ from app.memory.session import Recall
 from app.qa.references import named_medicines
 from app.summary.profile import ConfirmedProfile
 
-Ask = Literal["LIST", "NEW", "PURPOSE", "OTHER"]
-ASKS: tuple[Ask, ...] = ("LIST", "NEW", "PURPOSE", "OTHER")
+Ask = Literal["LIST", "NEW", "STOPPED", "PURPOSE", "OTHER"]
+ASKS: tuple[Ask, ...] = ("LIST", "NEW", "STOPPED", "PURPOSE", "OTHER")
 RECENT_TURNS = 4  # how much of the conversation the router and the planner read
 
 ASK_DESCRIPTION = (

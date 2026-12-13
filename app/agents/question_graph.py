@@ -320,6 +320,12 @@ def _reading_note(ask: str, focus: str | None, asked: list[str], labels: bool = 
             " The app read this message as asking which of the patient's medicines their papers "
             "mark NEW."
         )
+    if ask == "STOPPED":
+        return (
+            " The app read this message as asking which of the patient's medicines their papers "
+            "say to stop, hold or pause. Read the medicine list once, then name each one with "
+            "its own line."
+        )
     if ask == "PURPOSE":
         what = focus or (", ".join(asked) if asked else "each of the patient's medicines")
         note = f" The app read this message as asking what {what} is for: answer for each one."
