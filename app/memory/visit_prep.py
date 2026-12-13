@@ -8,12 +8,15 @@ from app.summary.choices import VisitChoice
 from app.summary.original_visits import original_visits
 from app.summary.plan import load_plan
 from app.summary.profile import ConfirmedProfile
+from app.summary.schedule import follow_up_line
 
 
 class PaperVisit(BaseModel):
     item_id: str
     text: str
     page: int
+    display_text: str | None = None
+    clarification: str | None = None
 
 
 class ChosenVisit(BaseModel):
@@ -48,11 +51,27 @@ def build_visit_prep(db: Session, patient_id: str, profile: ConfirmedProfile) ->
     rows = {row.item_id: row for row in original_visits(db, patient_id, profile)}
     visits = []
     notices = list(profile.review_notices)
+    for follow_up in profile.follow_ups:
+        line = follow_up_line(follow_up, discharge_date=profile.discharge_date)
+        if line.review_note and line.review_note not in notices:
+            notices.append(line.review_note)
     unmatched = 0
+    seen = set()
     for item_id in profile.follow_up_ids:
         if item_id in rows:
             row = rows[item_id]
-            visits.append(PaperVisit(item_id=item_id, text=row.text, page=row.page))
+            identity = (row.page, row.text)
+            if identity not in seen:
+                visits.append(
+                    PaperVisit(
+                        item_id=item_id,
+                        text=row.text,
+                        page=row.page,
+                        display_text=row.display_text,
+                        clarification=row.clarification,
+                    )
+                )
+                seen.add(identity)
         else:
             unmatched += 1
     if unmatched:

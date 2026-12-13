@@ -396,6 +396,9 @@ def item_details(item: DraftItem) -> tuple[ui.element, ui.element | None]:
             changed_chip.set_visibility(False)
     if is_medicine:
         fact_tiles(data)
+        if item.instruction_quote:
+            ui.label("Complete instructions from your papers:").classes("ac-small")
+            ui.label(item.instruction_quote).classes("break-words")
     change = change_line(data.get("change_note")) if is_medicine else None
     for line in item_lines(item.section, data):
         if line == change:  # in the status chip's colors, so the two read as one

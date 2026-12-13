@@ -266,6 +266,8 @@ class TodayRail:
         with ui.element("div").classes("ac-dose-row" + (" is-taken" if entry else "")):
             with ui.column().classes("gap-0").style("min-width:0"):
                 ui.label(name).classes("ac-dose-name")
+                if line.instruction_quote or line.how_often:
+                    ui.label(line.instruction_quote or line.how_often).classes("ac-small")
                 if entry is not None:
                     clock = local_clock(entry.occurred_at, self.offset_minutes)
                     ui.label(taken_word(entry.dose_status, clock)).classes(

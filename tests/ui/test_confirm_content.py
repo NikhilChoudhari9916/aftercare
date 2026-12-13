@@ -35,21 +35,21 @@ from ui.content import (
 def test_the_two_facts_that_must_be_right_are_shown_as_the_papers_say_them():
     data = {"dose": "40 mg", "frequency": "once daily", "timing": "in the morning"}
     assert medicine_facts(data) == [
-        ("Dose", "40 mg", False),
+        ("Strength", "40 mg", False),
         ("How often", "once daily in the morning", False),
     ]
 
 
 def test_a_missing_dose_or_frequency_is_marked_so_the_patient_notices_the_gap():
     facts = medicine_facts({"dose": None, "frequency": None, "timing": None})
-    assert facts == [("Dose", MISSING_FACT, True), ("How often", MISSING_FACT, True)]
+    assert facts == [("Strength", MISSING_FACT, True), ("How often", MISSING_FACT, True)]
 
 
 def test_a_stopped_medicine_without_a_schedule_is_not_flagged_as_a_gap():
     data = {"dose": "5 mg", "frequency": None, "timing": None, "status": "STOPPED"}
     assert medicine_facts(data)[1] == ("How often", "Stopped, no schedule", False)
     # but a missing dose is still a gap, and so is a missing schedule on a medicine in use
-    assert medicine_facts({**data, "dose": None})[0] == ("Dose", MISSING_FACT, True)
+    assert medicine_facts({**data, "dose": None})[0] == ("Strength", MISSING_FACT, True)
     assert medicine_facts({**data, "status": "CONTINUED"})[1] == ("How often", MISSING_FACT, True)
 
 

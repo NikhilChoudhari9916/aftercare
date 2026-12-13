@@ -69,6 +69,8 @@ def _medicine_times(line: MedicineLine, boxes: dict[str, list[ui.input]]) -> Non
         for detail in filter(None, [also_called(line.other_names), line.how_often or None]):
             ui.label(detail).classes("ac-small")
         ui.label(times_note(fixed)).classes("ac-small")
+        if line.timing_note:
+            ui.label(line.timing_note).classes("ac-note")
         holder = ui.column().classes("w-full gap-2")
 
         def add(value: str = "") -> None:
@@ -177,7 +179,7 @@ def _visit(line: FollowUpLine, states: dict[str, dict]) -> None:
             ui.label(line.what).classes("font-bold text-lg break-words")
             chip("Booked or not?", "NEUTRAL")
         ui.label(f"Your papers say: {visit_when(line.when, line.with_whom)}").classes("ac-small")
-        ui.label(VISIT_KIND_NOTES.get(line.kind, "")).classes("ac-small")
+        ui.label(line.review_note or VISIT_KIND_NOTES.get(line.kind, "")).classes("ac-small")
 
         choice = (
             ui.toggle(
