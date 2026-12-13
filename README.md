@@ -2,80 +2,31 @@
 
 AfterCare helps adults and caregivers understand their own discharge papers. Patient-specific
 facts come from the uploaded document. Ask can show checked model wording or verified original
-excerpts. General FDA purpose information, the fixed SOB/Na abbreviation key and diet guidance
-from official NIH/MedlinePlus pages are separately labelled references. They do not establish
-a patient's diagnosis, reason for treatment or dose. Confirmed edits are used with change
-labels; replaced paper details stay out of original evidence. Patient-reported symptoms,
-taken/missed doses and clinician questions keep their own provenance.
+excerpts. General FDA purpose information and the fixed SOB/Na abbreviation key are separately
+labelled references; they do not establish a patient's diagnosis, reason for treatment or dose.
+Edits stay separate from original evidence and block clinical answers while review is needed.
 
 Graduate course project. **Synthetic data only. Not medical advice.** The app does not diagnose,
 prescribe, choose treatment or monitor emergencies.
 
-## Current functionality
+## Current local status
 
-The application supports PDF upload and confirmation, patient-scoped retrieval and all five
-core use cases:
+The candidate includes PDF reading and confirmation, LangGraph question handling, per-patient
+retrieval, Summary, deterministic Schedule/calendar, Ask, confirmed reports and visit preparation.
+It also includes the first-time participant improvements and bounded original-versus-edited
+comparisons. The evaluated setup uses BM25, checked model wording and specialist agents off.
 
-| Use case | What the application provides |
-|---|---|
-| Summary | Medicine cards with complete original instructions, changes, warnings and follow-up details |
-| Schedule and calendar | Patient-chosen reminder times, course end dates and private or detailed `.ics` downloads |
-| Medicine questions | Cited paper facts, original stop/hold conditions and separately labelled general drug purposes |
-| Diet questions | The papers' limits and instructions, plus separately sourced general guidance where applicable |
-| Visit preparation | Original visit instructions and explicitly confirmed symptom, dose and clinician-question reports |
+The current offline suite passed **2,286 tests**. Live results, failed/partial answers, browser
+checks and remaining limits are in
+[my Assignment 5 review](docs/assignment5/final-review.md). Older Assignment 4 material is kept in
+[its original package](docs/assignment/README.md). Earlier test counts belong to their recorded
+versions; the current verification count is listed in the Assignment 5 review.
 
-The orchestrator and medicine, Summary, Schedule and diet agents are enabled by default.
-Retrieval combines BM25 with a local embedding model and a patient-scoped FAISS index, with a
-keyword fallback when the embedding model is unavailable. Summary and reminder calculations
-are built by code; question answers pass the existing source and safety checks.
-
-## Local validation and recent fixes
-
-I ran the complete offline suite: **2,861 tests passed**, including **27 focused regressions**
-for emergency-source context and stopped-medicine handling. Lint, formatting and whitespace
-checks passed.
-
-- Complete medicine instructions retain tablet counts, daily limits and conditions such as
-  “with food” and “while taking oxycodone.”
-- Eight-hour reminders require evenly spaced times. Conflicting follow-up dates are flagged,
-  and wrapped visit columns and shared paragraphs are handled without mixing or repeating them.
-- Summary and Today recover the complete original emergency instruction, so fragmented quotes
-  retain the paper's explicit action for the full symptom list.
-- A recognised stopped-medicine intent uses the original stop/hold passage with matching
-  citations and evidence, preserving conditions such as “while taking rivaroxaban.”
-
-The first set of workflow fixes is documented in
-[my four-paper review](docs/assignment6/four-paper-workflow-fixes.md). The latest local changes,
-source checks and test results are in
-[my emergency-instruction and stopped-medicine review](docs/assignment6/warning-context-review.md).
-Those latest changes await review, merge and deployment. The local checks use synthetic PDFs
-and scripted model replies; they are not a new hosted-model evaluation or participant study.
-
-Earlier results remain in [my Assignment 5 review](docs/assignment5/final-review.md),
-the [participant notes](docs/assignment/user-sessions.md) and
-[the original Assignment 4 package](docs/assignment/README.md). Their test counts describe
-their own recorded versions. The participant notes contain five external feedback records;
-three include fuller task observations. Technical retests do not add participants or ratings.
-
-## Deployment, metrics and improvement
-
-Demo entry point: [aftercare.duckdns.org](https://aftercare.duckdns.org/).
-The [deployment guide](deploy/README.md) covers the UI/API architecture, persistent data,
-configuration, release steps and rollback. The public health response reports status, so the
-running commit and service restart still need confirmation from the deployment operator.
-
-I keep the Assignment 6 evidence in:
-
-- [Metric definitions and the repeatable report command](docs/assignment6/metrics-definitions.md)
-- [Recorded quality, task and feedback results](docs/assignment6/metrics-report.md)
-- [Health signals and the feedback-to-fix-to-retest process](docs/assignment6/health-signals.md)
-- [Request and workflow trace fields](docs/assignment6/trace-fields.md)
-- [Local reliability and concurrency checks](docs/assignment6/reliability-report.md)
-
-Run `python -m scripts.metrics_report` to read the recorded evidence. The database option adds
-an authorised, read-only telemetry snapshot. Historical results remain separate from new
-deployment measurements. A final hosted walkthrough and release check are still needed after
-the local fixes are deployed.
+The [participant notes](docs/assignment/user-sessions.md) contain feedback records for five
+external participants. Users 1 and 2 have feedback-only records, with no recorded task times or
+ratings; Users 5–7 have fuller task records. Technical retests do not count as new participants.
+The final slides/document and participant retests remain separate submission work. Local tests
+and matching source hashes do not imply a merge, deployment or clinical approval.
 
 ## Run it
 
@@ -86,7 +37,7 @@ py -3.12 -m venv .venv                          # Windows; use python3.12 elsewh
 .venv\Scripts\Activate.ps1                      # Windows PowerShell; use source .venv/bin/activate elsewhere
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env                            # then fill in your own values
-pytest -m "not eval"                            # run the offline tests
+pytest                                          # run the tests
 uvicorn app.main:app --port 8000                # start the backend; try http://localhost:8000/health
 python -m ui.main                               # in a second terminal: the web page at http://localhost:8080
 ```
@@ -128,24 +79,21 @@ flowchart TD
         u2 --> u3["Quote check and cleanup"]
         u3 --> u4["Patient confirms"]
         u4 --> u5["Profile saved<br/>versioned, per patient"]
-        u5 --> u6["Index approved paper evidence<br/>patient-scoped BM25 + FAISS"]
+        u5 --> u6["Enrich and index<br/>RxNorm, FDA, MedlinePlus, BM25 + FAISS"]
     end
 
     subgraph qa["Question pipeline (each question)"]
         direction TB
-        q1["Safety gate<br/>Tier 1 gets fixed 911 text"] --> q2["Load confirmed context<br/>resolve follow-up references"]
-        q2 --> q3["Planner and router<br/>identify intent and split tasks"]
+        q1["Safety gate<br/>Tier 1 gets fixed 911 text"] --> q2["Load memory<br/>session + this user's records"]
+        q2 --> q3["Orchestrator agent<br/>picks task, rewrites question"]
         q3 --> q4["Medicine agent"]
         q3 --> q5["Schedule agent"]
-        q3 --> q6["Summary agent<br/>paper instructions and visits"]
-        q3 --> qd["Diet agent<br/>papers and official general guidance"]
-        q3 --> qc["Original-paper stop/hold reply<br/>complete conditions and citations"]
-        q4 --> q7["Source and output checks<br/>citations, doses, no treatment advice"]
+        q3 --> q6["Summary agent<br/>papers, terms, diet, visit prep"]
+        q4 --> q7["Validators<br/>citations, doses, no advice"]
         q5 --> q7
         q6 --> q7
-        qd --> q7
-        qc --> q7
         q7 --> q8["Short cited answer<br/>with follow-up buttons"]
+        q8 --> q9["Save confirmed facts only"]
     end
 
     upload --> files[("PDF files<br/>storage/patients/")]
@@ -153,13 +101,10 @@ flowchart TD
     qa --> idx
     upload --> db[("SQLite<br/>users, profile, chunks,<br/>memory records, logs")]
     qa --> db
-    upload --> ext["External services<br/>model API, drug labels,<br/>official diet pages"]
+    upload --> ext["External APIs<br/>Claude, FDA, MedlinePlus"]
     qa --> ext
     db --> summary["Summary screen"]
     db --> sched["Schedule and .ics download"]
-    ui --> reports["Visit reports<br/>safety preview and explicit confirmation"]
-    reports --> db
-    db --> prep["Visit preparation<br/>paper instructions and labelled reports"]
     sched -.-> gcal["Google Calendar sync<br/>later, optional"]
 
     classDef safe fill:#faece7,stroke:#993c1d,color:#4a1b0c
@@ -167,16 +112,14 @@ flowchart TD
     classDef code fill:#f1efe8,stroke:#5f5e5a,color:#2c2c2a
     classDef later fill:#ffffff,stroke:#888780,color:#444441,stroke-dasharray:4 4
     class q1,q7 safe
-    class u2,u6,q3,q4,q5,q6,qd ai
-    class user,ui,google,u1,u3,u4,u5,q2,qc,q8,files,idx,db,ext,summary,sched,reports,prep code
+    class u2,q3,q4,q5,q6,summary ai
+    class user,ui,google,u1,u3,u4,u5,u6,q2,q8,q9,files,idx,db,ext,sched code
     class gcal later
 ```
 
 Red = fixed safety code. Green = uses AI. Gray = plain code or data. Dashed = planned later.
 
-Agents identify the question and choose tools. Fixed code owns the emergency gate, source
-checks, reminder calculations and confirmation before saving a report. The diet agent is
-already available under the orchestrator.
+Agents decide *how* to answer; fixed code decides *whether* safety checks run. Diet and physiotherapy agents will plug in under the orchestrator later.
 
 Input is the digital PDF for the paperwork and typed text for questions; photo and voice are not built for now.
 
