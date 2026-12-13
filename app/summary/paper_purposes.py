@@ -8,7 +8,7 @@ from app.extraction.injection_scan import PATTERNS
 from app.models import DocumentPage, ProfileVersion
 from app.summary.profile import load_confirmed_profile
 from app.summary.summary import PaperMedicinePurpose
-from app.tools.paper_medicines import medicine_entries
+from app.tools.paper_medicines import medicine_table_entries
 from app.tools.registry import NoInput, ToolContext, ToolError
 
 HEADING = re.compile(r"(?im)^\s*Medicines at discharge\s*$")
@@ -33,7 +33,7 @@ def paper_purposes(db: Session, patient_id: str) -> list[PaperMedicinePurpose]:
     if profile is None or profile.review_notices:
         return []
     try:
-        entries = medicine_entries(ToolContext(db=db, patient_id=patient_id), NoInput())
+        entries = medicine_table_entries(ToolContext(db=db, patient_id=patient_id), NoInput())
     except ToolError:
         pass
     else:

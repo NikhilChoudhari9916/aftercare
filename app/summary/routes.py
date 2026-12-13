@@ -17,7 +17,7 @@ from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.reminder_time import interpret_time
 from app.summary.schedule import Schedule, Slot, build_schedule
 from app.summary.summary import AbbreviationNote, Summary, build_summary
-from app.tools.paper_medicines import medicine_entries
+from app.tools.paper_medicines import medicine_table_entries
 from app.tools.registry import NoInput, ToolContext, ToolError
 from app.tracing import get_trace, traced_route
 from app.tracing_llm import TracingLLM
@@ -44,7 +44,9 @@ def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
     profile = _confirmed(db, patient_id)
     summary = build_summary(profile, date.today())
     try:
-        entries = medicine_entries(ToolContext(db=db, patient_id=patient_id), NoInput()).passages
+        entries = medicine_table_entries(
+            ToolContext(db=db, patient_id=patient_id), NoInput()
+        ).passages
     except ToolError:
         entries = []
     if _confirmed(db, patient_id).version_id == profile.version_id:

@@ -18,6 +18,12 @@ STATUS = re.compile(
 )
 
 
+TABLE_SECTION = "Original medicine-list entry"  # a complete row of the papers' table
+# Only the medicine's own line (no table to verify): enough for Ask's list, never shown as the
+# complete original instruction (ADR-0072) or used as a verified row for a status (ADR-0071).
+LINE_SECTION = "Medicine line from the papers"
+
+
 class MedicineEntry(Passage):
     name: str
     status: str | None
@@ -103,7 +109,7 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
                     id=f"D{2000 + len(entries) + 1}",
                     name=name,
                     page=page.number,
-                    section="Original medicine-list entry",
+                    section=TABLE_SECTION,
                     text=flat,
                     original_document=True,
                     status=status.group(1).split(":")[0].upper(),
@@ -154,7 +160,7 @@ def _entries_from_source_lines(medicines, pages, markers) -> list[MedicineEntry]
                 id=f"D{2000 + len(entries) + 1}",
                 name=medicine.name_as_written,
                 page=medicine.source_page,
-                section="Original medicine-list entry",
+                section=LINE_SECTION,
                 text=row,
                 original_document=True,
                 status=status,
@@ -182,6 +188,14 @@ def _purpose(flat: str) -> str | None:
                 return flat
             break
     return None
+
+
+def medicine_table_entries(context: ToolContext, arguments: NoInput) -> MedicineEntries:
+    """Complete table rows only, for screens that show a row as the full original instruction."""
+    entries = medicine_entries(context, arguments)
+    if any(entry.section != TABLE_SECTION for entry in entries.passages):
+        raise ToolError("The papers have no verified medicine table.")
+    return entries
 
 
 READ_ORIGINAL_MEDICINE_ENTRIES = Tool(
