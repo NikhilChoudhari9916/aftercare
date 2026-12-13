@@ -8,6 +8,7 @@ from sqlmodel import select
 
 from app.documents.changes import edited_item_markers, mentions_any
 from app.models import DocumentPage, ProfileVersion
+from app.summary.original_medicines import original_instructions
 from app.summary.profile import load_confirmed_profile
 from app.tools.profile_tools import Passage
 from app.tools.registry import NoInput, Tool, ToolContext, ToolError
@@ -120,7 +121,13 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
         # Papers without a recognised medicine-list table (bullets, "D/C meds", no status
         # column): each confirmed medicine's own line, word for word from its page, is its entry.
         # Where status rows exist, the strict count above still catches a missed medicine.
-        entries = _entries_from_source_lines(profile.medicines, pages, markers)
+        complete = original_instructions(context.db, version)
+        by_name = {
+            medicine.name_as_written: complete[key]
+            for key, medicine in zip(profile.medicine_ids, profile.medicines, strict=True)
+            if key in complete
+        }
+        entries = _entries_from_source_lines(profile.medicines, pages, markers, by_name)
         status_count = len(entries)
     # Partial coverage is not enough to answer "each" or enumerate all new medicines.
     if len(entries) != len(profile.medicines) or len(entries) != status_count or not entries:
@@ -136,12 +143,15 @@ LINE_STATUS = (
 )
 
 
-def _entries_from_source_lines(medicines, pages, markers) -> list[MedicineEntry]:
+def _entries_from_source_lines(medicines, pages, markers, complete=None) -> list[MedicineEntry]:
     flat_pages = {page.number: " ".join(page.text.split()) for page in pages}
     raw_pages = {page.number: page.text for page in pages}
     entries = []
     for medicine in medicines:
-        quote = " ".join((medicine.source_quote or "").split())
+        # Prefer a complete bounded instruction over a clipped extraction quote. The shared
+        # reader has already checked the original document, edits and injection boundaries.
+        quote = (complete or {}).get(medicine.name_as_written) or medicine.source_quote or ""
+        quote = " ".join(quote.split())
         page_text = flat_pages.get(medicine.source_page, "")
         start = page_text.casefold().find(quote.casefold()) if quote else -1
         if start >= 0:

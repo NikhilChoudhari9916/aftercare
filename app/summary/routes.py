@@ -11,6 +11,7 @@ from app.models import PatientAccess, ProfileVersion, Role
 from app.qa.abbreviation_answers import paper_abbreviations
 from app.summary.calendar_export import TitleStyle, build_ics
 from app.summary.original_medicines import original_instructions
+from app.summary.original_warnings import with_original_warning_context
 from app.summary.paper_purposes import paper_purposes
 from app.summary.plan import PlanError, PlanIn, load_plan, save_plan, validate_plan
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
@@ -61,7 +62,7 @@ def _schedule(db, patient_id, profile, plan) -> Schedule:
 @traced_route("summary")
 def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
     profile = _confirmed(db, patient_id)
-    summary = build_summary(profile, date.today())
+    summary = build_summary(with_original_warning_context(db, patient_id, profile), date.today())
     quotes = original_instructions(db, db.get(ProfileVersion, profile.version_id))
     if _confirmed(db, patient_id).version_id == profile.version_id:
         for card, key in zip(summary.medicines, profile.medicine_ids, strict=True):
