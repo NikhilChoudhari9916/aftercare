@@ -433,6 +433,11 @@ def instruction_sentences(question: str, text: str, section: str) -> str:
     return "\n\n".join(selected)
 
 
+def _is_warning(sources: SourceBook, cid: str) -> bool:
+    section = str(sources.meta[cid].get("section", "")).casefold()
+    return any(label in section for label in ("when to call", "warning"))
+
+
 def verified_fallback(
     *,
     question: str,
@@ -504,6 +509,15 @@ def verified_fallback(
             candidates.append((score, cid))
     if not candidates:
         return None
+    if tier == Tier.CARE_TEAM:
+        # A symptom that needs the care team is answered by the papers' own warning, not by
+        # the medicine list that the medicine route's bonus would otherwise rank first.
+        warnings = [
+            (score, cid)
+            for score, cid in candidates
+            if _is_warning(sources, cid) and words & set(tokens(sources.texts[cid]))
+        ]
+        candidates = warnings or candidates
     # Rank question overlap and medicine-route evidence; keep source order on a tie.
     _, cid = max(candidates, key=lambda item: item[0])
     text = sources.texts[cid]

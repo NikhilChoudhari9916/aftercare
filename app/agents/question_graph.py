@@ -40,6 +40,7 @@ from app.agents.replies import (
     PLAN_TRUNCATED_REPLY,
     SCHEDULE_REPLY,
     fallback_reply,
+    next_step,
 )
 from app.agents.understanding import (
     ASK_DESCRIPTION,
@@ -1411,6 +1412,9 @@ def build_question_graph(
         ):
             # A label's general use is never the patient's own reason: code says so, every time.
             reply = f"{reply}\n\n{LABEL_NOTE}"
+        step = None if said_911 else next_step(plain_text(reply), state.get("understood_focus"))
+        if step:
+            reply = f"{reply}\n\n{step}"
         return {
             "outcome": "emergency" if said_911 else "answered",
             # The model's own safety check found an emergency the gate missed: report it as one.

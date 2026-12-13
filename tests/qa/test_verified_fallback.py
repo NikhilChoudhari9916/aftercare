@@ -215,6 +215,34 @@ def test_ordinary_paper_questions_can_use_a_whole_relevant_excerpt(question, sec
     assert not result.text.startswith("Please call")
 
 
+def test_a_care_team_symptom_quotes_the_matching_warning_not_the_medicine_list():
+    # The eval's swollen-calf case: on the medicine route the list's bonus for naming every
+    # medicine outranked the one warning that matched the symptom.
+    medicine_list = (
+        "Furosemide (LASIX) 40 mg each morning. Metoprolol succinate ER 25 mg each evening. "
+        "Potassium chloride ER 20 mEq with breakfast. Lisinopril 10 mg once daily."
+    )
+    sources = book(medicine_list)
+    sources.meta["D1"]["section"] = "Your medicines"
+    sources.texts["D2"] = (
+        "Call the nurse line if you have more swelling in your legs, ankles or feet."
+    )
+    sources.meta["D2"] = {**sources.meta["D1"], "section": "When to call your care team"}
+
+    result = verified_fallback(
+        question="my ankles are swollen",
+        sources=sources,
+        profile=confirmed(),
+        tier=Tier.CARE_TEAM,
+        ask="OTHER",
+        route="MEDICINE",
+    )
+
+    assert result is not None
+    assert result.cited == ["D2"]
+    assert result.text.startswith("Please call")
+
+
 def test_the_most_relevant_passage_wins_instead_of_the_first_matching_medicine():
     sources = book("Furosemide is listed among your medicines.")
     sources.texts["D2"] = TEXT
