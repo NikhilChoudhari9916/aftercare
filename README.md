@@ -46,6 +46,12 @@ No API key? `python scripts/demo_backend.py` runs the backend with a scripted fa
 
 Never commit `.env`. Lint and format checks are `ruff check .` and `ruff format --check .`.
 
+## Final notebook
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/NikhilChoudhari9916/aftercare/blob/main/notebooks/aftercare_final.ipynb)
+
+[`notebooks/aftercare_final.ipynb`](notebooks/aftercare_final.ipynb) runs the real backend on a synthetic patient, from upload to cited answers, the orchestrator, traces and the busy limit. It uses free scripted models by default (no key, no cost) and runs in Colab (*Runtime → Run all*) or locally. Outputs are saved, so it can be read without running it.
+
 ## Start here
 
 | File | What it is |
