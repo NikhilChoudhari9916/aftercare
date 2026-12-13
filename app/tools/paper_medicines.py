@@ -95,14 +95,9 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
                 # bring it back as evidence; a partial list is refused below like any other.
                 continue
             flat = " ".join(row.split())
-            purpose = None
-            for sentence in re.split(r"(?<=[.!?])\s+", flat):
-                if re.search(r"\b(?:as needed|is used|is prescribed) for\b", sentence, re.I):
-                    if not re.search(r"\b(?:not|never|avoid|don't|don’t)\b", sentence, re.I):
-                        # Keep the whole row, including dose limits and warnings, rather than
-                        # cutting away a negation or qualification around a purpose phrase.
-                        purpose = flat
-                    break
+            # The whole row is the purpose quote, keeping dose limits and warnings, rather than
+            # cutting away a negation or qualification around a purpose phrase.
+            purpose = _purpose(flat)
             entries.append(
                 MedicineEntry(
                     id=f"D{2000 + len(entries) + 1}",
@@ -115,10 +110,60 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
                     purpose_quote=purpose,
                 )
             )
+    if not any(HEADING.search(page.text) for page in pages):
+        # Papers without a recognised medicine-list table (bullets, "D/C meds"): each confirmed
+        # medicine's own source line, found word for word in its page, is its entry.
+        entries = _entries_from_source_lines(profile.medicines, pages, markers)
+        status_count = len(entries)
     # Partial coverage is not enough to answer "each" or enumerate all new medicines.
     if len(entries) != len(profile.medicines) or len(entries) != status_count or not entries:
         raise ToolError("The complete original medicine list could not be verified.")
     return MedicineEntries(passages=entries)
+
+
+# A status only when the line itself says it; otherwise none is claimed.
+LINE_STATUS = (
+    ("PAUSED", re.compile(r"\b(?:hold|held|pause[d]?)\b", re.I)),
+    ("STOPPED", re.compile(r"\b(?:stop|stopped|discontinue[d]?)\b", re.I)),
+    ("NEW", re.compile(r"\b(?:new|start)\b", re.I)),
+)
+
+
+def _entries_from_source_lines(medicines, pages, markers) -> list[MedicineEntry]:
+    flat_pages = {page.number: " ".join(page.text.split()) for page in pages}
+    entries = []
+    for medicine in medicines:
+        quote = " ".join((medicine.source_quote or "").split())
+        page_text = flat_pages.get(medicine.source_page, "")
+        start = page_text.casefold().find(quote.casefold()) if quote else -1
+        if start < 0:
+            continue  # not found word for word: the count check refuses the list
+        row = page_text[start : start + len(quote)]
+        if mentions_any(row, markers):
+            continue  # an edited or removed detail is never brought back as evidence
+        status = next((name for name, words in LINE_STATUS if words.search(row)), None)
+        entries.append(
+            MedicineEntry(
+                id=f"D{2000 + len(entries) + 1}",
+                name=medicine.name_as_written,
+                page=medicine.source_page,
+                section="Original medicine-list entry",
+                text=row,
+                original_document=True,
+                status=status,
+                purpose_quote=_purpose(row),
+            )
+        )
+    return entries
+
+
+def _purpose(flat: str) -> str | None:
+    for sentence in re.split(r"(?<=[.!?])\s+", flat):
+        if re.search(r"\b(?:as needed|is used|is prescribed) for\b", sentence, re.I):
+            if not re.search(r"\b(?:not|never|avoid|don't|don’t)\b", sentence, re.I):
+                return flat
+            break
+    return None
 
 
 READ_ORIGINAL_MEDICINE_ENTRIES = Tool(
