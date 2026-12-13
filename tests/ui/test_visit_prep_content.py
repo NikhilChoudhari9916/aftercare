@@ -65,3 +65,50 @@ def test_the_theme_applies_the_visit_prep_styles():
     from ui import theme
 
     assert "CSS + VISIT_PREP_CSS" in inspect.getsource(theme.apply_theme)
+
+
+def test_the_page_is_four_steps_in_visit_order():
+    from ui.content import VISIT_PREP_STEPS
+
+    titles = [title for title, _ in VISIT_PREP_STEPS]
+    assert titles == [
+        "Check your visits",
+        "Note what happened",
+        "Write your questions",
+        "Bring it with you",
+    ]
+
+
+def test_the_symptom_and_dose_step_uses_the_same_kinds_and_order():
+    from ui.content import HAPPENED_KINDS
+
+    # Same labels and order, so the per-position button colors still match.
+    assert list(HAPPENED_KINDS) == list(REPORT_KINDS)[: len(HAPPENED_KINDS)]
+    assert all(HAPPENED_KINDS[kind] == REPORT_KINDS[kind] for kind in HAPPENED_KINDS)
+
+
+def test_the_symptom_hint_asks_what_a_clinician_needs():
+    from ui.content import SYMPTOM_HINT
+
+    # NHS "What to ask your doctor": when it started, how bad it is, what helps.
+    for words in ("when it started", "how bad", "better or worse"):
+        assert words in SYMPTOM_HINT
+
+
+def test_suggested_questions_start_with_ask_me_3_and_give_no_advice():
+    from ui.content import SUGGESTED_QUESTIONS, SUGGESTED_SOURCE
+
+    assert SUGGESTED_QUESTIONS[:3] == (
+        "What is my main problem?",
+        "What do I need to do?",
+        "Why is it important for me to do this?",
+    )
+    assert all(question.endswith("?") for question in SUGGESTED_QUESTIONS)
+    assert "Ask Me 3" in SUGGESTED_SOURCE
+
+
+def test_the_step_layout_and_print_rules_exist():
+    from ui.theme import VISIT_PREP_CSS
+
+    for rule in (".ac-steps", ".ac-step-number", ".ac-form-box", ".ac-summary-row", "@media print"):
+        assert rule in VISIT_PREP_CSS

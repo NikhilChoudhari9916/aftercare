@@ -122,6 +122,11 @@ TEXT_PAIRS = {
     "your plan box": (ACCENT_DARK, ACCENT_SOFT),
     "check your report box": (INK, NOTE),
     "forget button": (DANGER_DARK, SURFACE),
+    "visit prep step number": ("#FFFFFF", INK),
+    "visit prep step hint": (INK_MUTED, SURFACE),
+    "visit prep step hint on hover": (INK_MUTED, TINT),
+    "visit prep form label on its fill": (INK, TINT),
+    "visits count tile": (INK_MUTED, TINT),
 }
 
 ROOT = f"""
@@ -674,6 +679,40 @@ VISIT_PREP_CSS = """
 .q-btn.ac-btn.ac-btn-forget:hover { background: var(--danger-soft); }
 .ac-vp-actions { gap: 4px; flex-wrap: wrap; }
 .ac-chip.is-wrap { white-space: normal; flex: 0 1 auto; }
+.ac-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
+@media (max-width: 760px) { .ac-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ac-step-link {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none;
+}
+.ac-step-link:hover, .ac-step-link:focus-visible { border-color: var(--line-strong); background: var(--tint); }
+.ac-step-number {
+  width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #FFFFFF;
+  display: grid; place-items: center; font-weight: 700; flex: none;
+}
+.ac-step-title { font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
+.ac-step-sub { font-size: 0.8rem; color: var(--ink-muted); line-height: 1.2; }
+.ac-step-card { scroll-margin-top: 80px; }
+.ac-step-head { display: flex; align-items: center; gap: 12px; }
+.ac-step-head .ac-step-number { width: 36px; height: 36px; font-size: 1.05rem; }
+.ac-step-note { color: var(--ink-muted); }
+.ac-form-box { background: var(--tint); border-radius: 16px; padding: 16px; box-sizing: border-box; scroll-margin-top: 80px; }
+.ac-form-box .q-field--outlined .q-field__control { background: var(--surface); }
+.ac-report-list { border-left: 4px solid var(--line-strong); padding-left: 14px; box-sizing: border-box; }
+.ac-vp-suggestions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.ac-step-card .q-btn { max-width: 100%; }
+.ac-step-card .q-btn .q-btn__content { flex-wrap: nowrap; }
+.ac-step-card .q-btn .block { white-space: normal; text-align: left; }
+.ac-summary-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
+@media (max-width: 760px) { .ac-summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ac-summary-tile { border-radius: 14px; padding: 12px; gap: 2px; }
+.ac-summary-count { font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
+.ac-summary-label { font-size: 0.85rem; font-weight: 600; line-height: 1.2; }
+@media print {
+  .q-header, .q-drawer, .q-footer, .ac-no-print { display: none !important; }
+  .q-page-container { padding: 0 !important; }
+  .ac-card { break-inside: avoid; border-color: #999999; }
+}
 """ + "".join(
     f"""
 .ac-kind-toggle .q-btn:nth-child({index}) .q-btn__content::before {{ content: "{REPORT_ICONS[kind]}"; color: {strong}; }}

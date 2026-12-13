@@ -539,6 +539,56 @@ REVIEW_REPORT = "Review report"
 CLEAR_FORM = "Clear form"
 CHECK_REPORT_TITLE = "Check your report"
 CONFIRM_SAVE = "Save report"
+
+# Visit prep as four steps, after common patient guidance: write down what happened since you got
+# home (when it started, how bad it is, what helps), write your two or three most important
+# questions, and bring the list (NHS "What to ask your doctor"; AHRQ QuestionBuilder).
+VISIT_PREP_TITLE = "Get ready for your next visit"
+VISIT_PREP_LEAD = (
+    "Use this page before an appointment. Note what has happened since you got home and the "
+    "questions you want to ask, then bring it with you. AfterCare does not send it to anyone."
+)
+VISIT_PREP_STEPS = (
+    ("Check your visits", "From your papers"),
+    ("Note what happened", "Symptoms and doses"),
+    ("Write your questions", "For your care team"),
+    ("Bring it with you", "Print or show on your phone"),
+)
+STEP_VISITS_TITLE = "Your visits"
+STEP_VISITS_NOTE = (
+    "These come word for word from your papers. Check the date, place and what to bring."
+)
+STEP_HAPPENED_TITLE = "What has happened since you got home"
+STEP_HAPPENED_NOTE = (
+    "Your care team will want to know how you have been. Add a symptom, or a medicine you took or "
+    "missed. These are your own notes: they do not change your medicine instructions or reminders."
+)
+HAPPENED_KINDS = {"SYMPTOM": "A symptom", "DOSE": "A medicine I took or missed"}
+SYMPTOM_LABEL = "Describe the symptom"
+SYMPTOM_HINT = "Say when it started, how bad it is, and what makes it better or worse."
+STEP_QUESTIONS_TITLE = "Questions to ask"
+STEP_QUESTIONS_NOTE = (
+    "Write your two or three most important questions first. Tap a suggestion to start with it, "
+    "then change the words if you like."
+)
+QUESTION_LABEL = "Your question"
+# Ask Me 3 (Institute for Healthcare Improvement) plus two common follow-up questions.
+SUGGESTED_QUESTIONS = (
+    "What is my main problem?",
+    "What do I need to do?",
+    "Why is it important for me to do this?",
+    "How and when will I get my test results?",
+    "Who should I call if I have questions after this visit?",
+)
+SUGGESTED_SOURCE = (
+    "The first three are the Ask Me 3 questions from the Institute for Healthcare Improvement."
+)
+STEP_BRING_TITLE = "Bring this to your visit"
+STEP_BRING_NOTE = (
+    "Print this page or show it on your phone. Bring your discharge papers and all your medicine "
+    "bottles too."
+)
+PRINT_PAGE = "Print or save as PDF"
 TEST_FAILED = "The email could not be sent. Check the email settings, then try again."
 REMOVE_AIDE = "Remove access"
 CANCEL_INVITE = "Cancel invitation"
