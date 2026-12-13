@@ -346,6 +346,27 @@ def _first_message(question: str, tier: Tier, reading: str = "") -> str:
     )
 
 
+DIAGNOSIS_QUERY = (
+    "why you were in the hospital principal diagnosis discharge diagnosis reason for admission"
+)
+
+
+def _with_diagnosis(message: dict[str, Any], passages: list[dict[str, Any]]) -> dict[str, Any]:
+    """The diet agent's first message, with the papers' passages that may state the diagnosis."""
+    if not passages:
+        return message
+    found = "\n".join(
+        f"[{p['id']}] (page {p['page']}, {p['section']}): {p['text']}" for p in passages
+    )
+    note = (
+        "<app_note>App note, not from the patient: the app searched the papers for why the "
+        "patient was in hospital. Use a passage only if it states the diagnosis or the reason "
+        "for the stay, and cite its ID.\n"
+        f"{_defang(found)}</app_note>"
+    )
+    return {**message, "content": f"{message['content']}\n\n{note}"}
+
+
 def build_question_graph(
     deps: QuestionDeps,
     *,
@@ -1015,6 +1036,11 @@ def build_question_graph(
     def agent(state: QuestionState) -> dict[str, Any]:
         if deps.clock() - state["started"] > settings.agent_timeout_seconds:
             return {"stop": "timeout"}
+        update: dict[str, Any] = {}
+        if _agent_route(state) == "DIET" and len(state["messages"]) == 1:
+            # The diet agent's advice depends on the diagnosis (ADR-0079), and its own searches
+            # often found only the diet lines, so code looks it up once before the first turn.
+            update["messages"] = [_with_diagnosis(state["messages"][0], _diagnosis_passages(state))]
         system = fill_prompt(
             templates[_agent_route(state)],
             patient_profile=_defang(deps.profile_text),
@@ -1025,13 +1051,20 @@ def build_question_graph(
             reply = deps.llm.complete(
                 model=settings.model_main,
                 system=system,
-                messages=state["messages"],
+                messages=update.get("messages", state["messages"]),
                 tools=registry_for(state).specs(),
                 max_tokens=settings.answer_max_tokens,
             )
         except LLMError as error:
-            return {"stop": "model_error", "fallback_detail": error.detail}
-        return {"last_reply": reply}
+            return {"stop": "model_error", "fallback_detail": error.detail, **update}
+        return {"last_reply": reply, **update}
+
+    def _diagnosis_passages(state: QuestionState) -> list[dict[str, Any]]:
+        result = state["sources"].add_tool_result(
+            "search_patient_document",
+            run_tool(state, "search_patient_document", {"query": DIAGNOSIS_QUERY}),
+        )
+        return result.get("data", {}).get("passages", []) if result.get("ok") else []
 
     def after_agent(state: QuestionState) -> str:
         if state.get("stop"):

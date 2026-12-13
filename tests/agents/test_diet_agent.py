@@ -260,3 +260,21 @@ def test_a_one_part_diet_plan_goes_straight_to_the_diet_agent():
     assert llm.planner_calls() and not [
         c for c in llm.calls if c.get("schema") is Route
     ]  # the planner's reading was enough
+
+
+def test_code_looks_up_the_diagnosis_once_and_gives_it_to_the_diet_agent_first():
+    llm = scripted(
+        routes=[route("DIET", QUESTION, None)],
+        replies=[call("read_diet_guidance"), say(GOOD_DIET)],
+    )
+
+    result = run_question(diet_deps(llm), QUESTION)
+
+    assert result.outcome == "answered", result.failed_checks
+    calls = agent_calls(llm)
+    first = calls[0]["messages"][0]["content"]
+    assert "searched the papers for why the patient was in hospital" in first
+    assert "[D1]" in first
+    # Only once: the second turn carries the same first message, not a second lookup.
+    assert calls[1]["messages"][0]["content"] == first
+    assert first.count("searched the papers for why") == 1
