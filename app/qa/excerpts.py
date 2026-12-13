@@ -404,6 +404,35 @@ def _lead(text: str, tier: Tier, profile: ConfirmedProfile) -> str:
     return f"{care_team_lead(profile)}\n\n{text}" if tier == Tier.CARE_TEAM else text
 
 
+def instruction_sentences(question: str, text: str, section: str) -> str:
+    """Narrow a multi-topic home-instruction excerpt only at complete sentence boundaries.
+
+    Keep the whole passage for medicines, warnings, ambiguous punctuation or dependent
+    references. Never shorten a selected sentence's 'unless', 'while' or 'only after' clause.
+    The full retrieved passage remains the evidence, so the UI can show its context.
+    """
+    if "instruction" not in section.casefold():
+        return text
+    if re.search(r"\b(?:this|these|those|it|they|them|above|below|except)\b", text, re.I):
+        return text
+    if re.search(r"\S[ \t]{2,}\S|\b(?:hospital course|medicine list)\b", text, re.I):
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", text.strip())
+    if any(not sentence.endswith((".", "!", "?")) for sentence in sentences):
+        return text
+    words = (
+        set(tokens(question))
+        - FALLBACK_FILLER_WORDS
+        - {"take", "can", "should", "do", "does", "use", "help", "have", "after", "before"}
+    )
+    selected = [sentence for sentence in sentences if words & set(tokens(sentence))]
+    # For a multi-part question keep at least two complete matching sentences.
+    minimum = 2 if re.search(r"\band\b", question, re.I) else 1
+    if len(selected) < minimum or len(selected) == len(sentences):
+        return text
+    return "\n\n".join(selected)
+
+
 def verified_fallback(
     *,
     question: str,
@@ -479,6 +508,13 @@ def verified_fallback(
     _, cid = max(candidates, key=lambda item: item[0])
     text = sources.texts[cid]
     evidence = Evidence(id=cid, page=int(sources.meta[cid]["page"]), text=text)
+    narrowed = instruction_sentences(question, text, str(sources.meta[cid].get("section", "")))
+    if tier in (Tier.GENERAL, Tier.CARE_TEAM) and ask != PURPOSE_ASK and narrowed != text:
+        return ExcerptAnswer(
+            _lead(f"Original instructions from your papers:\n\n{narrowed} [{cid}]", tier, profile),
+            [cid],
+            evidence=[evidence],
+        )
     limitation = "I couldn't verify a fuller answer."
     if re.search(r"\bwhy\b", question, re.I) and re.search(
         r"\b(?:chang\w*|different|increas\w*|decreas\w*)\b", question, re.I

@@ -11,6 +11,7 @@ from app.extraction.injection_scan import PATTERNS
 from app.extraction.schema import ExtractedFollowUp
 from app.models import DocumentPage, ProfileChange, ProfileItem, ProfileVersion
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
+from app.summary.schedule import parse_follow_up_date
 
 TABLE_HEADER = re.compile(r"(?im)^[ \t]*What[ \t]{2,}When[ \t]{2,}Where[^\n]*\n")
 TABLE_END = re.compile(
@@ -28,6 +29,8 @@ class OriginalVisit:
     what: str
     text: str
     page: int
+    display_text: str | None = None
+    clarification: str | None = None
 
 
 def _matches(quote: str, text: str) -> list[re.Match]:
@@ -75,6 +78,44 @@ def _table_rows(text: str, items: dict[str, ExtractedFollowUp]) -> dict[str, str
         if row.endswith((".", "!", "?")) and len(row) <= MAX_VISIT_CHARS:
             rows[key] = row
     return rows
+
+
+def _table_display(raw: str) -> str | None:
+    """Join wrapped cells by column, retaining the immutable raw row for evidence checks."""
+    lines = raw.splitlines()
+    chunks = list(re.finditer(r"\S.*?(?=[ \t]{2,}|$)", lines[0]))
+    if len(chunks) != 3:
+        return None
+    starts = [c.start() for c in chunks]
+    columns = [[], [], []]
+    for line in lines:
+        for chunk in re.finditer(r"\S.*?(?=[ \t]{2,}|$)", line):
+            column = min(range(3), key=lambda i: abs(chunk.start() - starts[i]))
+            columns[column].append(chunk.group().strip())
+    return "\n".join(" ".join(cell) for cell in columns if cell)
+
+
+def _bullet_visit(text: str, start: int, stop: int) -> str | None:
+    bullets = list(re.finditer(r"(?m)^[ \t]*[•-][ \t]+", text))
+    for index, bullet in enumerate(bullets):
+        end = bullets[index + 1].start() if index + 1 < len(bullets) else len(text)
+        boundary = re.search(r"\n[ \t]*\n", text[bullet.end() : end])
+        if boundary:
+            end = bullet.end() + boundary.start()
+        if bullet.end() <= start and stop <= end:
+            # Only follow-up sections, never hospital history or incidental bullets.
+            before = text[: bullet.start()]
+            headings = list(
+                re.finditer(
+                    r"(?im)^[ \t]*(?:F/U|Followup|Follow-up|Follow-up appointments)[ \t]*$", before
+                )
+            )
+            if headings and not re.search(
+                r"(?im)^[ \t]*(?:Contacts|Instructions|Hospital course|Billing)[ \t]*$",
+                before[headings[-1].end() :],
+            ):
+                return text[bullet.end() : end].strip()
+    return None
 
 
 def original_visits(db: Session, patient_id: str, profile: ConfirmedProfile) -> list[OriginalVisit]:
@@ -145,6 +186,9 @@ def original_visits(db: Session, patient_id: str, profile: ConfirmedProfile) -> 
                     start = before[-1].end() if before else 0
                     stop = after.start() if after else len(text)
                     candidate = text[start:stop].strip()
+                    candidate = re.sub(r"(?i)^Follow[- ]?up(?: appointments)?\s*\n", "", candidate)
+                    candidate = re.split(r"(?im)^Electronically signed\b", candidate)[0].strip()
+                    bullet = _bullet_visit(text, match.start(), match.end())
                     # A clipped table line cannot masquerade as a complete prose instruction.
                     if (
                         candidate.endswith((".", "!", "?"))
@@ -152,11 +196,22 @@ def original_visits(db: Session, patient_id: str, profile: ConfirmedProfile) -> 
                         and not re.search(r"\S[ \t]{2,}\S|\bhospital course\b", candidate, re.I)
                     ):
                         quote = candidate
+                    if bullet and len(bullet) <= MAX_PROSE_VISIT_CHARS:
+                        quote = bullet
             if (
                 quote
                 and len(quote) <= MAX_VISIT_CHARS
                 and not mentions_any(quote, markers)
                 and not any(pattern.search(quote) for pattern in PATTERNS.values())
             ):
-                result.append(OriginalVisit(key, item.what, quote, page))
+                display = _table_display(quote) if table else None
+                clarification = None
+                flat = " ".join(quote.split())
+                if (
+                    re.search(r"\bcall\b.*\bschedul", flat, re.I)
+                    and re.search(r"\bwithin \d+ (?:days?|wks?|weeks?)\b", flat, re.I)
+                    and parse_follow_up_date(flat) is None
+                ):
+                    clarification = "Your papers give no exact appointment date; call to schedule."
+                result.append(OriginalVisit(key, item.what, quote, page, display, clarification))
     return result

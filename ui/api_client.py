@@ -93,6 +93,7 @@ class DraftItem(BaseModel):
     confirmed: bool
     course: str | None = None  # "ended" or "needs_last_day" (medicines only)
     course_days: int | None = None  # the course's length when it has no last day (ADR-0078)
+    instruction_quote: str | None = None
 
 
 class InjectionFlag(BaseModel):
@@ -177,6 +178,8 @@ class MedicineLine(BaseModel):
     other_names: list[str]
     dose: str | None
     how_often: str
+    instruction_quote: str | None = None
+    timing_note: str | None = None
     status: str
     end_date: str | None
     source_page: int
@@ -200,6 +203,7 @@ class FollowUpLine(BaseModel):
     when: str
     with_whom: str | None
     kind: str = "no_date"  # booked_time, date_only, window, or no_date (what the papers gave)
+    review_note: str | None = None
     papers_date: str | None = None
     papers_time: str | None = None
     status: str | None = None  # BOOKED or NOT_BOOKED once the patient has saved a plan
@@ -288,6 +292,8 @@ class PaperVisit(BaseModel):
     item_id: str
     text: str
     page: int
+    display_text: str | None = None
+    clarification: str | None = None
 
 
 class ChosenVisit(BaseModel):

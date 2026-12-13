@@ -72,7 +72,9 @@ async def visit_prep_page(request: Request) -> None:
             if not prep.paper_visits:
                 ui.label("No visit details could be verified in your current papers.")
             for visit in prep.paper_visits:
-                ui.label(visit.text).classes("whitespace-pre-wrap")
+                ui.label(visit.display_text or visit.text).classes("whitespace-pre-wrap")
+                if visit.clarification:
+                    ui.label(visit.clarification).classes("ac-small")
                 ui.label(f"From your papers, page {visit.page}").classes("ac-small")
             for visit in prep.visit_choices:
                 choice = visit.choice
