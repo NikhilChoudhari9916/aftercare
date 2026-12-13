@@ -13,9 +13,15 @@ from app.safety.rules import Tier
 from app.summary.profile import ConfirmedProfile
 from app.tools.paper_medicines import MedicineEntries, MedicineEntry
 
-MedicineQuestion = Literal["new", "purposes", "list"]
+MedicineQuestion = Literal["new", "stopped", "purposes", "list"]
 # The reading of a question (`ask`) and the list reply it asks for.
-LIST_INTENTS: dict[str, MedicineQuestion] = {"LIST": "list", "NEW": "new", "PURPOSE": "purposes"}
+LIST_INTENTS: dict[str, MedicineQuestion] = {
+    "LIST": "list",
+    "NEW": "new",
+    "STOPPED": "stopped",
+    "PURPOSE": "purposes",
+}
+STOPPED_STATUSES = ("STOPPED", "PAUSED")
 
 
 def asked_entries(
@@ -50,6 +56,18 @@ def answer_medicine_list(
             )
         lines.append("Your uploaded medicine list explicitly marks these medicines NEW:")
         lines += [f"- **{e.name}** — marked **NEW**. [{e.id}]" for e in selected]
+    elif intent == "stopped":
+        selected = selected_entries(entries, intent)
+        if not selected:
+            return "\n\n".join(
+                [
+                    *lines,
+                    "I couldn't verify any entry in your medicine list that says to stop or "
+                    "hold a medicine.",
+                ]
+            )
+        lines.append("Your papers say to stop or hold these medicines. Their own words:")
+        lines += [f"- **{e.name}**: “{e.text}” [{e.id}]" for e in selected]
     elif intent == "list":
         lines.append("Your uploaded medicine list includes these medicines:")
         for entry in entries.passages:
@@ -73,6 +91,8 @@ def selected_entries(entries: MedicineEntries, intent: MedicineQuestion) -> list
     """The rows a list question asks about: the NEW ones, or every row."""
     if intent == "new":
         return [e for e in entries.passages if e.status == "NEW"]
+    if intent == "stopped":
+        return [e for e in entries.passages if e.status in STOPPED_STATUSES]
     return list(entries.passages)
 
 
