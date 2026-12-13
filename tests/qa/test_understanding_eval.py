@@ -54,7 +54,10 @@ def test_the_reading_is_scored_after_codes_checks():
         "ask": True,
         "focus": True,
         "unclear": True,
+        "route": True,  # no route expected, so it is not scored
     }
+    expected_diet = {"ask": "PURPOSE", "focus": None, "unclear": True, "route": "DIET"}
+    assert not score(expected_diet, reading)["route"]
 
 
 def test_a_plan_is_read_from_its_medicine_parts():

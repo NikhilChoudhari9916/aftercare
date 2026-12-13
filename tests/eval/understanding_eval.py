@@ -102,6 +102,9 @@ def score(expect: dict, reading: Reading) -> dict[str, bool]:
         # When the app asks which medicine is meant, no focus is used, so focus is not scored.
         "focus": expect["unclear"] or reading.focus == expect["focus"],
         "unclear": unclear_ok,
+        # A case may also name the route it must take (a medicine-and-food question stays
+        # MEDICINE); cases without one are not scored on it.
+        "route": expect.get("route") in (None, reading.route),
     }
 
 
@@ -163,7 +166,7 @@ def summary(rows: list[dict]) -> str:
     lines = [f"readings: {len(rows)}, model errors: {len(rows) - len(done)}"]
     if not done:
         return "\n".join(lines)
-    for check in ("ask", "focus", "unclear"):
+    for check in ("ask", "focus", "unclear", "route"):
         right = sum(r[f"{check}_ok"] for r in done)
         lines.append(f"{check} right: {right}/{len(done)}")
     lines.append(f"all three right: {sum(r['ok'] for r in done)}/{len(done)}")
@@ -174,7 +177,9 @@ def summary(rows: list[dict]) -> str:
             lines.append(f"  expected {ask}: {by_expected[(ask, True)]}/{total} read right")
     wrong = [r for r in rows if not r.get("ok")]
     for r in wrong:
-        got = r.get("error") or f"ask={r['ask']} focus={r['focus']} unclear={r['unclear']}"
+        got = r.get("error") or (
+            f"ask={r['ask']} focus={r['focus']} unclear={r['unclear']} route={r['route']}"
+        )
         lines.append(f"  MISS {r['id']} run {r['run']}: {got}")
     return "\n".join(lines)
 

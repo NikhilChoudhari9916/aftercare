@@ -153,8 +153,10 @@ class Settings(BaseModel):
     # prompts/diet_agent_system_prompt_{version}.txt; v3 reads the condition the papers name and
     # official diet advice for it (owner's request, 2026-12-12).
     diet_agent_prompt_version: str = "v3"
-    diet_router_prompt_version: str = "v6"  # router v5 (v4 plus DIET) plus the STOPPED reading
-    diet_planner_prompt_version: str = "v4"  # planner v3 (v2 plus DIET) plus STOPPED
+    diet_router_prompt_version: str = (
+        "v7"  # v6 plus food-with-medicine on MEDICINE, "these" unclear
+    )
+    diet_planner_prompt_version: str = "v5"  # v4 plus the same two rules as router v7
     # A list of foods, one cited line each; a live check gave about 140 words (2026-12-12).
     diet_answer_words: int = 180
     external_timeout_seconds: float = 5.0
