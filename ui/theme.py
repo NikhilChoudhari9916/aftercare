@@ -62,6 +62,17 @@ CHIP_COLORS = {
     "NEUTRAL": (ACCENT_SOFT, ACCENT_DARK),
 }
 
+# Visit prep: one color per kind of report the patient adds (soft fill, dark text, and a strong
+# color for the chosen button). The kind's icon and words always come with the color.
+REPORT_COLORS = {
+    "SYMPTOM": ("#ECE8FB", "#43358F", "#5B4BB7"),
+    "DOSE": (ACCENT_SOFT, ACCENT_DARK, ACCENT),
+    "QUESTION": ("#E6EEF5", "#2F4A63", "#3B6189"),
+}
+REPORT_ICONS = {"SYMPTOM": "monitor_heart", "DOSE": "medication", "QUESTION": "help_outline"}
+# A reported dose: taken in the accent, missed in amber ("something to check").
+DOSE_STATUS_COLORS = {"TAKEN": (ACCENT_SOFT, ACCENT_DARK), "MISSED": (NOTE_CHIP, NOTE_INK)}
+
 # Every pair that appears as text on a background, checked by tests/ui/test_theme.py.
 TEXT_PAIRS = {
     "body text on the page": (INK, PAGE),
@@ -94,6 +105,28 @@ TEXT_PAIRS = {
     "page text": (INK_MUTED, SURFACE),
     "progress bar count": ("#FFFFFF", INK),
     **{f"{name.lower()} chip": (fg, bg) for name, (bg, fg) in CHIP_COLORS.items()},
+    **{
+        f"{name.lower()} report on its soft fill": (fg, bg)
+        for name, (bg, fg, _) in REPORT_COLORS.items()
+    },
+    **{
+        f"chosen {name.lower()} report button": ("#FFFFFF", strong)
+        for name, (_, _, strong) in REPORT_COLORS.items()
+    },
+    **{
+        f"{name.lower()} report icon on a card": (strong, SURFACE)
+        for name, (_, _, strong) in REPORT_COLORS.items()
+    },
+    **{f"{name.lower()} dose chip": (fg, bg) for name, (bg, fg) in DOSE_STATUS_COLORS.items()},
+    "papers quote": (CITE_INK, CITE),
+    "your plan box": (ACCENT_DARK, ACCENT_SOFT),
+    "check your report box": (INK, NOTE),
+    "forget button": (DANGER_DARK, SURFACE),
+    "visit prep step number": ("#FFFFFF", INK),
+    "visit prep step hint": (INK_MUTED, SURFACE),
+    "visit prep step hint on hover": (INK_MUTED, TINT),
+    "visit prep form label on its fill": (INK, TINT),
+    "visits count tile": (INK_MUTED, TINT),
 }
 
 ROOT = f"""
@@ -613,6 +646,84 @@ a.ac-rail-link:hover { text-decoration: underline; }
 )
 
 
+# Visit prep. The three report buttons each wear their kind's color and icon (Material Icons is
+# served by NiceGUI itself); the chosen one is filled. Quasar fills it with its "primary" color, so
+# each button sets that color to its own kind's. Order follows ui.content.REPORT_KINDS.
+VISIT_PREP_CSS = """
+.ac-vp-head { display: flex; align-items: center; gap: 12px; width: 100%; }
+.ac-vp-head .ac-h2 { flex: 1 1 auto; }
+.ac-vp-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.ac-vp-icon .q-icon { font-size: 1.4rem; }
+.ac-paper-quote {
+  background: var(--cite); color: var(--cite-ink); border-left: 4px solid var(--highlight);
+  border-radius: 12px; padding: 12px 16px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px;
+}
+.ac-paper-quote .ac-paper-source { font-size: 0.85rem; font-weight: 600; color: var(--cite-ink); display: inline-flex; align-items: center; gap: 6px; }
+.ac-plan-box { background: var(--accent-soft); color: var(--accent-dark); border-radius: 12px; padding: 12px 16px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
+.ac-kind-toggle { display: flex; flex-wrap: wrap; gap: 10px; box-shadow: none; border-radius: 0; background: transparent; }
+.ac-kind-toggle .q-btn {
+  flex: 1 1 180px; min-height: 56px; border-radius: 16px !important; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font-weight: 600; font-size: 0.98rem; text-transform: none;
+}
+.ac-kind-toggle .q-btn .q-btn__content { gap: 8px; flex-wrap: nowrap; }
+.ac-kind-toggle .q-btn .q-btn__content::before { font-family: "Material Icons"; font-size: 1.35rem; font-weight: normal; line-height: 1; }
+.ac-kind-toggle .q-btn[aria-pressed="true"] { color: #FFFFFF; border-color: transparent; }
+.ac-kind-toggle .q-btn.disabled { opacity: 0.6 !important; }
+.ac-report-card { border-left-width: 6px; border-left-style: solid; }
+.ac-report-entry { border-top: 1px solid var(--line); padding-top: 12px; width: 100%; gap: 6px; }
+.ac-report-entry:first-of-type { border-top: 0; padding-top: 0; }
+.ac-report-time { font-size: 0.85rem; color: var(--ink-soft); display: inline-flex; align-items: center; gap: 6px; }
+.ac-report-text { font-size: 1rem; color: var(--ink); white-space: pre-wrap; }
+.ac-check-box { background: var(--note); color: var(--ink); border: 1px solid var(--note-line); border-radius: 16px; padding: 16px; width: 100%; box-sizing: border-box; }
+.q-btn.ac-btn.ac-btn-forget { background: transparent; color: var(--danger-dark); }
+.q-btn.ac-btn.ac-btn-forget:hover { background: var(--danger-soft); }
+.ac-vp-actions { gap: 4px; flex-wrap: wrap; }
+.ac-chip.is-wrap { white-space: normal; flex: 0 1 auto; }
+.ac-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
+@media (max-width: 760px) { .ac-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ac-step-link {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-decoration: none;
+}
+.ac-step-link:hover, .ac-step-link:focus-visible { border-color: var(--line-strong); background: var(--tint); }
+.ac-step-number {
+  width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #FFFFFF;
+  display: grid; place-items: center; font-weight: 700; flex: none;
+}
+.ac-step-title { font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
+.ac-step-sub { font-size: 0.8rem; color: var(--ink-muted); line-height: 1.2; }
+.ac-step-card { scroll-margin-top: 80px; }
+.ac-step-head { display: flex; align-items: center; gap: 12px; }
+.ac-step-head .ac-step-number { width: 36px; height: 36px; font-size: 1.05rem; }
+.ac-step-note { color: var(--ink-muted); }
+.ac-form-box { background: var(--tint); border-radius: 16px; padding: 16px; box-sizing: border-box; scroll-margin-top: 80px; }
+.ac-form-box .q-field--outlined .q-field__control { background: var(--surface); }
+.ac-report-list { border-left: 4px solid var(--line-strong); padding-left: 14px; box-sizing: border-box; }
+.ac-vp-suggestions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.ac-step-card .q-btn { max-width: 100%; }
+.ac-step-card .q-btn .q-btn__content { flex-wrap: nowrap; }
+.ac-step-card .q-btn .block { white-space: normal; text-align: left; }
+.ac-summary-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
+@media (max-width: 760px) { .ac-summary-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ac-summary-tile { border-radius: 14px; padding: 12px; gap: 2px; }
+.ac-summary-count { font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
+.ac-summary-label { font-size: 0.85rem; font-weight: 600; line-height: 1.2; }
+@media print {
+  .q-header, .q-drawer, .q-footer, .ac-no-print { display: none !important; }
+  .q-page-container { padding: 0 !important; }
+  .ac-card { break-inside: avoid; border-color: #999999; }
+}
+""" + "".join(
+    f"""
+.ac-kind-toggle .q-btn:nth-child({index}) .q-btn__content::before {{ content: "{REPORT_ICONS[kind]}"; color: {strong}; }}
+.ac-kind-toggle .q-btn:nth-child({index}) {{ --q-primary: {strong}; }}
+.ac-kind-toggle .q-btn:nth-child({index})[aria-pressed="true"] .q-btn__content::before {{ color: #FFFFFF; }}
+.ac-kind-toggle .q-btn:nth-child({index}):not([aria-pressed="true"]):hover {{ background: {soft}; }}
+"""
+    for index, (kind, (soft, _, strong)) in enumerate(REPORT_COLORS.items(), start=1)
+)
+
+
 def apply_theme() -> None:
     """Call once at the top of every page."""
     ui.colors(
@@ -625,4 +736,4 @@ def apply_theme() -> None:
         info=ACCENT,
     )
     ui.dark_mode(False)
-    ui.add_css(CSS)
+    ui.add_css(CSS + VISIT_PREP_CSS)
