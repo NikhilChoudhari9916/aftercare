@@ -568,3 +568,24 @@ def test_long_words_copied_from_the_cited_papers_do_not_count_toward_the_reading
     )
     # A long word the papers do not use still counts.
     assert Check.TOO_HARD in failed(HARD_DIAGNOSIS, retrieved={"D1": papers}, papers_words="Dx")
+
+
+def test_a_paper_rule_that_waits_for_the_surgeon_is_not_medicine_advice():
+    answer = "No baths, pools, or hot tubs until your surgeon says it is OK. [D2]"
+
+    assert Check.MEDICINE_ADVICE not in failed(answer)
+    # Calling a product safe is still advice when nobody is credited with it first.
+    assert Check.MEDICINE_ADVICE in failed("Ibuprofen is okay with your other pills. [D2]")
+
+
+def test_the_retry_for_an_untagged_sentence_says_to_keep_it_and_add_the_tag():
+    answer = (
+        "Your papers say to see your primary care provider within 7 days. "
+        "No exact date is given. [D2]"
+    )
+    result = validate_answer(
+        answer, tier=Tier.GENERAL, profile=confirmed(), retrieved=RETRIEVED, settings=SETTINGS
+    )
+
+    detail = next(f.detail for f in result.failures if f.check == Check.UNCITED_FACT)
+    assert "Keep each of these sentences and add the tag" in detail

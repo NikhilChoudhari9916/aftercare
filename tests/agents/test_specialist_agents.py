@@ -37,7 +37,7 @@ from tests.agents.test_question_graph import (
 )
 from tests.auth.helpers import make_settings
 
-SUMMARY_PROMPT = load_answer_prompt("v1", "summary")
+SUMMARY_PROMPT = load_answer_prompt("v2", "summary")  # the default since 2026-12-13
 SCHEDULE_PROMPT = load_answer_prompt("v3", "schedule")  # may cite the schedule (ADR-0076)
 VISIT_GOOD = (
     "<analysis>checked</analysis>\n"

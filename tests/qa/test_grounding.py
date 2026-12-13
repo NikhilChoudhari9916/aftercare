@@ -174,3 +174,37 @@ def test_the_fixed_not_stated_sentence_still_counts_when_its_tag_comes_before_th
 
     assert result.passed
     assert len(llm.calls) == 1  # only the real claim was reviewed, not the abstention
+
+
+WINDOW = "See your primary care provider within 7 days."
+
+
+def test_no_exact_date_is_checked_by_code_against_a_passage_with_no_date():
+    answer = (
+        "Your papers say to see your primary care provider within 7 days. [D6] "
+        "Your papers don't give an exact date. [D6]"
+    )
+    quote = WINDOW
+    result, llm = check(
+        answer, judgement=report(quote=quote, source_id="D6"), retrieved={"D6": WINDOW}
+    )
+
+    assert result.passed
+    # Only the window went to the reviewer; the fixed sentence was checked by code.
+    assert len(llm.calls) == 1
+
+
+def test_no_exact_date_is_accepted_when_other_visits_in_the_passage_have_dates():
+    passage = "Blood test October 19. Cardiology, Dr. A. Rivera, October 20. " + WINDOW
+    result, llm = check("Your papers don't give an exact date. [D6]", retrieved={"D6": passage})
+
+    assert result.passed and llm.calls == []
+
+
+def test_no_exact_date_fails_when_the_cited_passage_gives_a_date():
+    result, _ = check(
+        "Your papers don't give an exact date. [D6]",
+        retrieved={"D6": "Cardiology, Dr. A. Rivera, October 20 at 10:30 a.m."},
+    )
+
+    assert not result.passed

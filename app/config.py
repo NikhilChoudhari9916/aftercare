@@ -95,7 +95,7 @@ class Settings(BaseModel):
     # The summary and schedule agents (ADR-0063), on by default since ADR-0074 (user-directed
     # 2026-12-12): the specialist agents and the orchestrator are what the project is.
     specialist_agents: bool = True
-    summary_prompt_version: str = "v1"  # prompts/summary_agent_system_prompt_{version}.txt
+    summary_prompt_version: str = "v2"  # prompts/summary_agent_system_prompt_{version}.txt
     # prompts/schedule_agent_system_prompt_{version}.txt; v2 may answer from the patient's own
     # schedule, cited as [S1] (ADR-0076).
     schedule_prompt_version: str = "v3"  # v3: no uncited heading line; a day's list may be longer
