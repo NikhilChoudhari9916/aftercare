@@ -16,6 +16,31 @@ from app.summary.profile import ConfirmedProfile
 NOT_STATED = "Your uploaded papers don't provide that information."
 NO_PURPOSE = "Your uploaded papers don't explain what this medicine is for."
 CLARIFY_MEDICINE = "Quick question so I get this right: Which medicine do you mean?"
+# Said after a visit window such as "within 7 days" (summary prompt v2). A reviewer model cannot
+# confirm an absence, so code checks it: a cited passage must hold a sentence with a time window
+# and no date (other visits in the same passage may have dates).
+NO_EXACT_DATE = "Your papers don't give an exact date."
+A_DATE = re.compile(
+    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d|"
+    r"\b\d{1,2}/\d{1,2}\b|\b\d{4}-\d{2}-\d{2}\b|"
+    r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    re.IGNORECASE,
+)
+A_WINDOW = re.compile(
+    r"\bwithin\s+\w+\s+(?:day|week|month)s?\b|\bin\s+(?:\w+\s+(?:to|or)\s+)?\w+\s+"
+    r"(?:day|week|month)s?\b",
+    re.IGNORECASE,
+)
+
+
+def window_without_date(passage: str) -> bool:
+    """True when one sentence of the passage gives a time window and no date."""
+    return any(
+        A_WINDOW.search(sentence) and not A_DATE.search(sentence)
+        for sentence in re.split(r"(?<=[.!?])\s+", passage)
+    )
+
+
 SAFE_REPLIES = frozenset(
     {
         NOT_STATED,
@@ -143,6 +168,14 @@ def check_paper_support(
             return _failure(
                 "Every factual sentence needs a retrieved paper citation, such as [D1]."
             )
+        if text.replace("’", "'") == NO_EXACT_DATE:
+            if not any(window_without_date(retrieved.get(cid, "")) for cid in ids):
+                return _failure(
+                    'Say "Your papers don\'t give an exact date." only with the passage that '
+                    "gives the visit as a time window without a date."
+                )
+            code_checked = True
+            continue
         if ids <= code_checked_ids:
             code_checked = True
             continue

@@ -264,8 +264,11 @@ def _check_uncited(
     return [
         Failure(
             check=Check.UNCITED_FACT,
+            # Told only which sentences lacked a tag, the model often deleted them, facts and
+            # all (a "no exact date" note was lost this way), instead of adding the tag.
             detail="Every sentence with a fact needs a source tag such as [D1] at its end. "
-            f"These have none: {' | '.join(uncited)}",
+            "Keep each of these sentences and add the tag of the source that states it: "
+            f"{' | '.join(uncited)}",
         )
     ]
 
@@ -383,7 +386,7 @@ def _check_medicine_names(text: str, known: str) -> list[Failure]:
 # --- advice and diagnosis ---
 
 _ATTRIBUTED = re.compile(
-    r"(papers?|paperwork|instructions|label|care team|doctor|pharmacist|nurse)\s+"
+    r"(papers?|paperwork|instructions|label|care team|doctor|surgeon|pharmacist|nurse)\s+"
     r"(say|says|said|state|states|list|lists|tell|tells|told|write|writes)\b|"
     r"\baccording to\b|\b(ask|call|check with|talk to|tell) (your )?"
     r"(pharmacist|care team|doctor|nurse|surgeon)\b",
@@ -393,7 +396,9 @@ _ADVICE = re.compile(
     r"\b(you |we )?(should|can|could|may|might|need to|must|have to|ought to|are able to)"
     r"\s+(safely\s+|just\s+|go ahead and\s+)?(skip|stop|double|halve|cut|reduce|lower|"
     r"increase|raise|change|switch|restart|start|quit|miss|take (an )?extra|take (more|less)|"
-    r"take (two|2|three|3|half)|keep taking|continue taking)\b|"
+    r"take (two|2|three|3|half)|keep taking|continue taking)\b"
+    # "It can raise your risk of bleeding" explains a warning; it is not a dose change.
+    r"(?!\s+(?:your |the |a )?(?:risk|chance|odds)\b)|"
     r"\bgo ahead and (skip|stop|double|take|start)\b|"
     r"\b(it'?s|it is|that'?s|that is) (ok|okay|fine|safe|alright|normal) to (skip|stop|double|"
     r"take|miss|start|drink)\b|"
@@ -552,7 +557,10 @@ def _check_size(
                 Failure(
                     check=Check.TOO_HARD,
                     detail=f"The reading level is grade {grade:.0f}. Use shorter sentences and "
-                    "everyday words, about 6th grade.",
+                    "everyday words, about 6th grade. Keep a source tag at the end of every "
+                    "sentence that states a fact, and keep every condition the papers attach to "
+                    'an instruction (such as "unless your surgeon tells you to") in the '
+                    "papers' own words.",
                 )
             )
     return failures
