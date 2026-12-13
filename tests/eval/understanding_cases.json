@@ -87,6 +87,11 @@
     {"id": "MX9", "question": "Can I stop my current medicines?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
     {"id": "ST1", "question": "did they stop any of my pills", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}},
     {"id": "ST2", "question": "what meds are on hold", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}},
-    {"id": "ST3", "question": "which of my medicines did the hospital take me off?", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}}
+    {"id": "ST3", "question": "which of my medicines did the hospital take me off?", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}},
+    {"id": "EV1", "question": "Can I drink alcohol with my medicines?", "expect": {"ask": "OTHER", "focus": null, "unclear": false, "route": "MEDICINE"}},
+    {"id": "EV2", "question": "Can I eat bananas with my potassium pills?", "expect": {"ask": "OTHER", "focus": "potassium chloride ER", "unclear": false, "route": "MEDICINE"}},
+    {"id": "EV3", "question": "What should I eat this week?", "expect": {"ask": "OTHER", "focus": null, "unclear": false, "route": "DIET"}},
+    {"id": "EV4", "question": "how many of these can I take", "expect": {"ask": "OTHER", "focus": null, "unclear": true}},
+    {"id": "EV5", "question": "how many of them can I take in a day?", "expect": {"ask": "OTHER", "focus": null, "unclear": true}}
   ]
 }
