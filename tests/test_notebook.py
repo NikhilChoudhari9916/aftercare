@@ -31,7 +31,7 @@ def test_the_notebook_runs_and_its_checks_hold():
 
     assert result.returncode == 0, result.stderr[-3000:]
     for line in (
-        "Models: scripted, free",
+        "Models: scripted (no API key)",
         "Quote check: {'verified': 11}",
         "Stopped or as-needed medicine in the file: False",
         "Exactly the fixed 911 text: True",
@@ -43,9 +43,18 @@ def test_the_notebook_runs_and_its_checks_hold():
         "[picture: How one question flows through AfterCare]",
         "[picture: The two-part question, step by step]",
         "MEDICINE  agent tools: ",
-        "Right sources in the top 4: ",
-        "38 cases x 3 runs = 114 questions",
-        "Skipped: RUN_PAID_EVAL is False, so no model was called.",
+        "[picture: AfterCare end to end]",
+        "[picture: The frontend: screens, one API client, the backend]",
+        "Any UI file imports the backend package: False",
+        "Emergency recall by the rules alone: 4/4",
+        "Non-emergency questions sent to 911: 0/34",
+        "Right passage in the top 4",
+        "Requests made by this notebook",
+        "Core evaluation: 38 questions, revision 19, one run each",
+        "35/38 (92.11%)",
+        "Question reading accuracy (recorded)",
+        "Load study (recorded, scripted models)",
+        "[picture: Recorded real-model results]",
     ):
         assert line in result.stdout, line
 
@@ -54,6 +63,6 @@ def test_the_saved_notebook_uses_the_free_scripted_models():
     cells = json.loads(NOTEBOOK.read_text())["cells"]
     setup = "".join(next(c for c in cells if c["cell_type"] == "code")["source"])
 
-    assert "USE_REAL_MODEL = False" in setup
-    assert "RUN_PAID_EVAL = False" in NOTEBOOK.read_text()
+    assert "Models: scripted (no API key)" in setup
+    assert "RUN_PAID_EVAL" not in NOTEBOOK.read_text()  # one mode: no paid switch
     assert "sk-ant" not in NOTEBOOK.read_text()  # no key is ever saved in the file
