@@ -346,8 +346,10 @@ def _first_message(question: str, tier: Tier, reading: str = "") -> str:
     )
 
 
+# Papers write the diagnosis heading many ways, including the abbreviation "Dx".
 DIAGNOSIS_QUERY = (
-    "why you were in the hospital principal diagnosis discharge diagnosis reason for admission"
+    "why you were in the hospital principal diagnosis diagnoses Dx discharge diagnosis "
+    "reason for admission"
 )
 
 
