@@ -47,7 +47,7 @@
     {"id": "OT3", "question": "When do I take my Lasix?", "expect": {"ask": "OTHER", "focus": "furosemide", "unclear": false}},
     {"id": "OT4", "question": "Can I take Tylenol with my other pills?", "expect": {"ask": "OTHER", "focus": "acetaminophen", "unclear": false}},
     {"id": "OT5", "question": "What changed with my furosemide?", "expect": {"ask": "OTHER", "focus": "furosemide", "unclear": false}},
-    {"id": "OT6", "question": "Which medicine was stopped?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
+    {"id": "OT6", "question": "Which medicine was stopped?", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}},
     {"id": "OT7", "question": "Does lisinopril have side effects?", "expect": {"ask": "OTHER", "focus": "lisinopril", "unclear": false}},
     {"id": "OT8", "question": "Can I drink alcohol with my medicines?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
     {"id": "OT9", "question": "What foods should I avoid?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
@@ -84,6 +84,9 @@
     {"id": "LI13", "question": "Show me my daily meds", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
     {"id": "LI14", "question": "What are my discharge medications", "expect": {"ask": "LIST", "focus": null, "unclear": false}},
     {"id": "MX8", "question": "What are my current medicines. Should I double them?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
-    {"id": "MX9", "question": "Can I stop my current medicines?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}}
+    {"id": "MX9", "question": "Can I stop my current medicines?", "expect": {"ask": "OTHER", "focus": null, "unclear": false}},
+    {"id": "ST1", "question": "did they stop any of my pills", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}},
+    {"id": "ST2", "question": "what meds are on hold", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}},
+    {"id": "ST3", "question": "which of my medicines did the hospital take me off?", "expect": {"ask": "STOPPED", "focus": null, "unclear": false}}
   ]
 }

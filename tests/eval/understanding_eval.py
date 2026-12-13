@@ -168,7 +168,7 @@ def summary(rows: list[dict]) -> str:
         lines.append(f"{check} right: {right}/{len(done)}")
     lines.append(f"all three right: {sum(r['ok'] for r in done)}/{len(done)}")
     by_expected = Counter((r["expected_ask"], r["ask_ok"]) for r in done)
-    for ask in ("LIST", "NEW", "PURPOSE", "OTHER"):
+    for ask in ("LIST", "NEW", "STOPPED", "PURPOSE", "OTHER"):
         total = by_expected[(ask, True)] + by_expected[(ask, False)]
         if total:
             lines.append(f"  expected {ask}: {by_expected[(ask, True)]}/{total} read right")
