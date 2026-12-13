@@ -228,9 +228,10 @@ class Schedule(BaseModel):
 
 class Citation(BaseModel):
     id: str
-    kind: str  # "paper", "label", "term" or "schedule"
+    kind: str  # "paper", "label", "term", "schedule", "guidance" or "web"
     page: int | None = None
     label: str  # the words the little tag shows, such as "From your papers, page 1"
+    url: str | None = None  # an official health page's link (kind "web")
 
 
 class Evidence(BaseModel):

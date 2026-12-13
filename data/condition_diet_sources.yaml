@@ -1,0 +1,49 @@
+# Official pages with diet advice for common reasons to be in hospital (owner's request,
+# 2026-12-12). The diet agent finds the condition in the patient's own papers; code matches its
+# words below and fetches only these pages. Any other condition falls back to MedlinePlus's
+# official search service. Only the allowed sites below are ever fetched.
+#
+# Edit with care: a page must be an official government health page with diet advice for that
+# condition. Words match at the start of a word, ignoring case.
+
+allowed_sites:
+  - medlineplus.gov
+  - www.nhlbi.nih.gov
+  - www.niddk.nih.gov
+
+conditions:
+  - name: COPD
+    words: [copd, chronic obstructive, emphysema, chronic bronchitis]
+    pages:
+      - https://www.nhlbi.nih.gov/health/copd/living-with
+  - name: Heart failure
+    words: [heart failure, chf, hfref, hfpef, cardiomyopathy]
+    pages:
+      - https://www.nhlbi.nih.gov/health/heart-failure/living-with
+      - https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods
+  - name: Heart attack or coronary heart disease
+    words: [myocardial infarction, heart attack, nstemi, stemi, coronary, cad, angina]
+    pages:
+      - https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods
+  - name: High blood pressure
+    words: [hypertension, high blood pressure]
+    pages:
+      - https://www.nhlbi.nih.gov/education/dash-eating-plan
+      - https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods
+  - name: Atrial fibrillation
+    words: [atrial fibrillation, afib, a-fib]
+    pages:
+      - https://www.nhlbi.nih.gov/health/atrial-fibrillation/living-with
+      - https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods
+  - name: Diabetes
+    words: [diabetes, diabetic, hyperglycemia, dka]
+    pages:
+      - https://www.niddk.nih.gov/health-information/diabetes/overview/diet-eating-physical-activity
+  - name: Chronic kidney disease
+    words: [chronic kidney, ckd, kidney disease, renal failure, renal insufficiency]
+    pages:
+      - https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/eating-nutrition
+  - name: Pneumonia
+    words: [pneumonia]
+    pages:
+      - https://www.nhlbi.nih.gov/health/pneumonia/recovery

@@ -297,3 +297,20 @@ def test_the_glance_heading_counts_medicines_and_changes():
 
     assert glance_heading(8, 3) == "Your papers at a glance · 8 medicines · 3 changed"
     assert glance_heading(1, 0) == "Your papers at a glance · 1 medicine"
+
+
+def test_an_official_page_tag_is_its_link_opened_in_a_new_tab():
+    html = answer_html(
+        "Eat smaller meals. [W1] Your papers say X. [D1]",
+        {"W1": "Living With COPD", "D1": "From your papers, page 1"},
+        {"W1": "web", "D1": "paper"},
+        {"W1": "https://www.nhlbi.nih.gov/health/copd/living-with"},
+    )
+
+    assert (
+        '<a class="ac-cite-label" href="https://www.nhlbi.nih.gov/health/copd/living-with" '
+        'target="_blank" rel="noopener noreferrer">Living With COPD ↗</a>'
+    ) in html
+    # Anything but an https link stays a plain tag.
+    plain = answer_html("Eat. [W1]", {"W1": "Page"}, {"W1": "web"}, {"W1": "javascript:x"})
+    assert "<a " not in plain and '<span class="ac-cite-label">Page</span>' in plain

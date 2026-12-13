@@ -50,7 +50,7 @@ from app.agents.understanding import (
     grounded_focus,
 )
 from app.config import Settings
-from app.diet.checks import diet_failures, guidance_ids, release_diet
+from app.diet.checks import diet_failures, guidance_ids, release_diet, web_ids
 from app.diet.checks import label_ids as read_label_ids
 from app.diet.guidance import diet_footer, diet_list_reply
 from app.documents.changes import EDITED_ITEMS_NOTE
@@ -83,7 +83,7 @@ from app.qa.medicine_answers import (
 )
 from app.qa.prompts import diet_agent_on, fill_prompt
 from app.qa.references import REFERENCE, named_medicines, resolve_reference
-from app.qa.sources import GUIDANCE, LABEL, PAPERS, SCHEDULE, SourceBook
+from app.qa.sources import GUIDANCE, LABEL, PAPERS, SCHEDULE, WEB, SourceBook
 from app.qa.validators import (
     Check,
     Failure,
@@ -118,7 +118,12 @@ SCHEDULE_TOOLS = (
 )
 # The diet agent (ADR-0073): the papers, the sourced guidance with this patient's cautions, and a
 # medicine's label warnings. It runs only when DIET_AGENT is on.
-DIET_TOOLS = ("read_diet_guidance", "search_patient_document", "search_fda_label")
+DIET_TOOLS = (
+    "read_diet_guidance",
+    "search_patient_document",
+    "read_condition_diet",  # official diet advice for the condition the papers name
+    "search_fda_label",
+)
 AGENT_TOOLS = {
     "MEDICINE": MEDICATION_TOOLS,
     "SUMMARY": SUMMARY_TOOLS,
@@ -173,9 +178,10 @@ class Route(BaseModel):
 
 class Citation(BaseModel):
     id: str  # such as "D1"
-    kind: Literal["paper", "label", "term", "schedule", "guidance"]
+    kind: Literal["paper", "label", "term", "schedule", "guidance", "web"]
     page: int | None = None
     label: str  # the words the tag shows: "From your papers, page 1"
+    url: str | None = None  # an official health page's link (kind "web")
 
 
 class QuestionResult(BaseModel):
@@ -1179,7 +1185,9 @@ def build_question_graph(
                 schedule_ids=frozenset(
                     cid for cid, meta in sources.meta.items() if meta["kind"] == SCHEDULE
                 ),
-                guidance_ids=guidance_ids(sources) if diet else frozenset(),
+                # Official pages are judged by the model like guidance; only the code-written
+                # guidance and cautions are checked by code alone.
+                guidance_ids=(guidance_ids(sources) | web_ids(sources)) if diet else frozenset(),
                 # Lines backed only by the guidance and cautions were checked by code just above
                 # (diet_failures); lines citing the papers or a label still go to the model.
                 code_checked_ids=guidance_ids(sources) if diet else frozenset(),
@@ -1286,9 +1294,10 @@ def build_question_graph(
                 "code_written": True,
                 "failed_checks": [*state["failed_checks"], *blocked],
             }
+        official = bool(set(released.cited) & web_ids(state["sources"]))
         return {
             "outcome": "answered",
-            "reply": f"{released.text}\n\n{diet_footer(deps.profile)}",
+            "reply": f"{released.text}\n\n{diet_footer(deps.profile, official_pages=official)}",
             "code_written": False,
             "followups": choose_followups(
                 state["question"], tier=state["tier"], focus_medicine=state.get("focus_medicine")
@@ -1576,6 +1585,9 @@ def _citations(sources: SourceBook, cited: list[str]) -> list[Citation]:
         elif meta["kind"] == SCHEDULE:
             # The patient's own schedule, never styled as their papers (ADR-0076).
             found.append(Citation(id=cid, kind="schedule", label="From your schedule"))
+        elif meta["kind"] == WEB:
+            # An official health page for the patient's condition, with its link.
+            found.append(Citation(id=cid, kind="web", label=meta["title"], url=meta["url"]))
         elif meta["kind"] == GUIDANCE:
             # General guidance, never styled as the patient's own papers (ADR-0073).
             label = (

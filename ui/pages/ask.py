@@ -59,6 +59,7 @@ from ui.content import (
     care_team_contacts,
     citation_kinds,
     citation_labels,
+    citation_urls,
     clock_label,
     glance_heading,
     medicine_card_chip,
@@ -236,6 +237,7 @@ class AskWorkspace:
                     answer.answer,
                     citation_labels(answer.citations),
                     citation_kinds(answer.citations),
+                    citation_urls(answer.citations),
                 ),
                 sanitize=False,
             ).classes("ac-answer")

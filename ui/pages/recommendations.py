@@ -28,6 +28,7 @@ from ui.content import (
     answer_html,
     citation_kinds,
     citation_labels,
+    citation_urls,
     recommendation_text,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
@@ -108,6 +109,7 @@ def _dietary_choices(token: str | None, patient_id: str) -> None:
                             answer.answer,
                             citation_labels(answer.citations),
                             citation_kinds(answer.citations),
+                            citation_urls(answer.citations),
                         ),
                         sanitize=False,
                     ).classes("ac-answer")

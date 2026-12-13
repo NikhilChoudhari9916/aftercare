@@ -1019,12 +1019,13 @@ RECOMMENDATIONS_EMPTY = "Your papers do not list any food or drink limits."
 # The diet agent (ADR-0073): its own section on Recommendations, below the papers' own limits.
 DIET_GUIDANCE_TITLE = "Dietary choices"
 DIET_GUIDANCE_LEAD = (
-    "The diet agent reads your papers, your medicines and general healthy-eating guidance, and "
-    "suggests foods to include and what to ask your care team about first."
+    "The diet agent finds why you were in hospital in your papers, reads official diet advice "
+    "for it (NIH and MedlinePlus), and checks it against your limits, allergies and medicines. "
+    "Every line links to its source."
 )
 DIET_SHOW_BUTTON = "Show my dietary choices"
 DIET_AGAIN_BUTTON = "Ask again"
-DIET_WORKING = "The diet agent is reading your papers, your medicines and the guidance…"
+DIET_WORKING = "The diet agent is reading your papers and official advice for your condition…"
 DIET_UNAVAILABLE = (
     "The diet agent could not answer just now. Please try again in a minute. Your papers' own "
     "food and drink limits are above."
@@ -1236,7 +1237,7 @@ ASK_EXAMPLES = (
     "Which medicine is new?",
     "When is my next visit?",
 )
-ANSWER_TAG = re.compile(r"\[([DLTSG]\d+)\]")
+ANSWER_TAG = re.compile(r"\[([DLTSGW]\d+)\]")
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 
 
@@ -1261,7 +1262,12 @@ def citation_labels(citations: list) -> dict[str, str]:
 EDITED_NOTE_START = "You changed some details from your papers."
 
 
-def answer_html(text: str, labels: dict[str, str], kinds: dict[str, str] | None = None) -> str:
+def answer_html(
+    text: str,
+    labels: dict[str, str],
+    kinds: dict[str, str] | None = None,
+    urls: dict[str, str] | None = None,
+) -> str:
     """The answer as safe HTML: everything is escaped first, then **bold** and [D1] tags are made.
 
     Paragraphs (split at blank lines) become <p>; runs of "- " lines become one list, so a
@@ -1279,6 +1285,13 @@ def answer_html(text: str, labels: dict[str, str], kinds: dict[str, str] | None 
         if not label:
             return ""
         kind = (kinds or {}).get(source_id)
+        url = (urls or {}).get(source_id) or ""
+        if kind == "web" and url.startswith("https://"):
+            # An official health page: the tag is its link, opened in a new tab.
+            return (
+                f'<a class="ac-cite-label" href="{escape(url, quote=True)}" target="_blank" '
+                f'rel="noopener noreferrer">{escape(label)} ↗</a>'
+            )
         if kind is not None and kind != "paper":
             # A drug label, a term definition, the patient's own schedule or general diet
             # guidance never looks like the patient's papers (ADR-0048, ADR-0073, ADR-0076).
@@ -1387,6 +1400,11 @@ def spoken_text(text: str) -> str:
 
 def source_title(page: int | None) -> str:
     return f"From your papers, page {page}" if page else "From your papers"
+
+
+def citation_urls(citations: list) -> dict[str, str]:
+    """Source ID -> link, for official health pages only."""
+    return {c.id: c.url for c in citations if getattr(c, "url", None)}
 
 
 def citation_kinds(citations: list) -> dict[str, str]:

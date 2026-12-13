@@ -15,6 +15,7 @@ LABEL = "label"
 SCHEDULE = "schedule"
 SCHEDULE_SOURCE_ID = "S1"
 GUIDANCE = "guidance"  # general diet guidance and this patient's diet cautions (ADR-0073)
+WEB = "web"  # an official health page's own diet sentences for the patient's condition
 
 
 class SourceBook:
@@ -24,6 +25,7 @@ class SourceBook:
         self.evidence: list[str] = []  # other text that may justify a time, such as the schedule
         self._label_ids: dict[str, str] = {}
         self._guidance_ids: dict[str, str] = {}  # item or caution key -> G#
+        self._web_ids: dict[str, str] = {}  # official page URL -> W#
         self.paper_search_completed = False
 
     def _guidance_id(self, key: str) -> str:
@@ -92,6 +94,21 @@ class SourceBook:
                 labels.append({**item, "id": label_id})
             return {**result, "data": {**data, "labels": labels}}
 
+        if name == "read_condition_diet":
+            # Each official page is one source, cited as [W#], with its title and link.
+            pages = []
+            for page in data.get("pages", []):
+                wid = self._web_ids.setdefault(page["url"], f"W{len(self._web_ids) + 1}")
+                self.texts[wid] = page["text"]
+                self.meta[wid] = {
+                    "kind": WEB,
+                    "page": None,
+                    "title": page["title"],
+                    "url": page["url"],
+                }
+                pages.append({**page, "id": wid})
+            return {**result, "data": {**data, "pages": pages}}
+
         if name == "get_schedule" and data.get("summary"):
             # Code wrote every word, so the schedule is a source an answer may cite (ADR-0076).
             self.texts[SCHEDULE_SOURCE_ID] = data["summary"]
@@ -124,6 +141,7 @@ class SourceBook:
                     "page": None,
                     "caution": caution["kind"],
                     "foods": list(caution["foods"]),
+                    "words": list(caution.get("words", [])),
                     "source": "Your confirmed papers and medicine list",
                 }
                 foods = [self._guidance_id(f"item:{food}") for food in caution["foods"]]
