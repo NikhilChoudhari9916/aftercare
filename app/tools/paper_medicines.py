@@ -110,9 +110,10 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
                     purpose_quote=purpose,
                 )
             )
-    if not any(HEADING.search(page.text) for page in pages):
-        # Papers without a recognised medicine-list table (bullets, "D/C meds"): each confirmed
-        # medicine's own source line, found word for word in its page, is its entry.
+    if status_count == 0:
+        # Papers without a recognised medicine-list table (bullets, "D/C meds", no status
+        # column): each confirmed medicine's own line, word for word from its page, is its entry.
+        # Where status rows exist, the strict count above still catches a missed medicine.
         entries = _entries_from_source_lines(profile.medicines, pages, markers)
         status_count = len(entries)
     # Partial coverage is not enough to answer "each" or enumerate all new medicines.
@@ -131,14 +132,20 @@ LINE_STATUS = (
 
 def _entries_from_source_lines(medicines, pages, markers) -> list[MedicineEntry]:
     flat_pages = {page.number: " ".join(page.text.split()) for page in pages}
+    raw_pages = {page.number: page.text for page in pages}
     entries = []
     for medicine in medicines:
         quote = " ".join((medicine.source_quote or "").split())
         page_text = flat_pages.get(medicine.source_page, "")
         start = page_text.casefold().find(quote.casefold()) if quote else -1
-        if start < 0:
-            continue  # not found word for word: the count check refuses the list
-        row = page_text[start : start + len(quote)]
+        if start >= 0:
+            row = page_text[start : start + len(quote)]
+        else:
+            # An edited item's quote is withheld from tools; its page still has the papers'
+            # own line, the one that starts with its name.
+            row = _line_starting_with(raw_pages.get(medicine.source_page, ""), medicine)
+            if row is None:
+                continue  # not found word for word: the count check refuses the list
         if mentions_any(row, markers):
             continue  # an edited or removed detail is never brought back as evidence
         status = next((name for name, words in LINE_STATUS if words.search(row)), None)
@@ -155,6 +162,17 @@ def _entries_from_source_lines(medicines, pages, markers) -> list[MedicineEntry]
             )
         )
     return entries
+
+
+def _line_starting_with(page_text: str, medicine) -> str | None:
+    names = [medicine.name_as_written, *getattr(medicine, "other_names", [])]
+    for segment in re.split(r"[\n•]", page_text):
+        line = " ".join(segment.split())
+        for name in names:
+            pattern = r"\(?" + r"\s+".join(map(re.escape, name.split())) + r"(?![\w-])"
+            if name and re.match(pattern, line, re.I):
+                return line
+    return None
 
 
 def _purpose(flat: str) -> str | None:

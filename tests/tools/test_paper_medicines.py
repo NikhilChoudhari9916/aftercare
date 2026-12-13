@@ -40,3 +40,13 @@ def test_a_line_not_in_the_papers_word_for_word_gives_no_entry():
     )
 
     assert entries == []
+
+
+def test_a_medicine_whose_quote_is_withheld_after_an_edit_uses_its_own_line_on_the_page():
+    edited = SimpleNamespace(
+        name_as_written="Prednisone", other_names=[], source_quote="", source_page=1
+    )
+
+    entries = _entries_from_source_lines([edited], [PAGE], markers=[])
+
+    assert [e.text for e in entries] == ["Prednisone 40 mg PO daily x 5 more days"]

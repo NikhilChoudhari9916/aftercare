@@ -5,6 +5,7 @@ reading of it (ADR-0070); its wordings are measured live in tests/eval/understan
 """
 
 import json
+import re
 
 import pytest
 from sqlmodel import select
@@ -191,8 +192,10 @@ def test_an_unrecognized_layout_is_refused_when_a_medicines_line_is_not_in_the_p
 ):
     page = _unrecognize_the_table(db, confirmed_patient)
     # Metoprolol's source line in the sample is "Take 1 tablet by mouth once daily in the
-    # evening."; change it so that line is no longer in the papers.
-    page.text = page.text.replace("once daily in the evening", "once daily at noon")
+    # evening."; take that line and the medicine's names out of the papers.
+    page.text = re.sub(r"(?i)metoprolol|toprol", "something", page.text).replace(
+        "once daily in the evening", "once daily at noon"
+    )
     db.add(page)
     db.commit()
 
