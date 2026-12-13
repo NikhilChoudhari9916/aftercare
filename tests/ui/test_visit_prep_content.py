@@ -36,3 +36,32 @@ def test_the_date_box_explains_blank_and_earlier_times():
     assert "blank" in WHEN_HINT and "just now" in WHEN_HINT
     assert "earlier" in WHEN_HINT
     assert "time zone" in WHEN_HINT
+
+
+def test_every_report_kind_has_its_own_color_and_icon():
+    from ui.theme import REPORT_COLORS, REPORT_ICONS, VISIT_PREP_CSS
+
+    assert set(REPORT_COLORS) == set(REPORT_KINDS) == set(REPORT_ICONS)
+    strong = [colors[2] for colors in REPORT_COLORS.values()]
+    assert len(set(strong)) == len(strong)  # three kinds, three colors
+    # The buttons follow REPORT_KINDS order, one rule per position.
+    for index, kind in enumerate(REPORT_KINDS, start=1):
+        assert (
+            f'nth-child({index}) .q-btn__content::before {{ content: "{REPORT_ICONS[kind]}"'
+            in VISIT_PREP_CSS
+        )
+        assert f"nth-child({index}) {{ --q-primary: {REPORT_COLORS[kind][2]}; }}" in VISIT_PREP_CSS
+
+
+def test_taken_and_missed_doses_have_chip_colors():
+    from ui.theme import DOSE_STATUS_COLORS
+
+    assert set(DOSE_STATUS_COLORS) == {"TAKEN", "MISSED"}
+
+
+def test_the_theme_applies_the_visit_prep_styles():
+    import inspect
+
+    from ui import theme
+
+    assert "CSS + VISIT_PREP_CSS" in inspect.getsource(theme.apply_theme)

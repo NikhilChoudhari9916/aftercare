@@ -24,9 +24,31 @@ from ui.content import (
     local_time_html,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
+from ui.theme import DOSE_STATUS_COLORS, INK_MUTED, LABEL_LINE, REPORT_COLORS, REPORT_ICONS, TINT
 
 KINDS = REPORT_KINDS
 PATHS = {"SYMPTOM": "symptoms", "DOSE": "doses", "QUESTION": "questions"}
+DOSE_WORDS = {"TAKEN": "Taken", "MISSED": "Missed"}
+
+
+def card_head(title: str, icon: str, colors: tuple[str, str]) -> None:
+    """A card title with a small colored icon; the title says what the color means."""
+    soft, ink = colors
+    with ui.element("div").classes("ac-vp-head"):
+        with ui.element("div").classes("ac-vp-icon").style(f"background:{soft};color:{ink}"):
+            ui.icon(icon)
+        ui.label(title).classes("ac-h2")
+
+
+def small_chip(
+    words: str, colors: tuple[str, str], icon: str | None = None, *, wrap: bool = False
+) -> None:
+    soft, ink = colors
+    classes = "ac-chip is-wrap" if wrap else "ac-chip"
+    with ui.element("span").classes(classes).style(f"background:{soft};color:{ink}"):
+        if icon:
+            ui.icon(icon).classes("text-base")
+        ui.label(words)
 
 
 @ui.page("/visit-prep")
@@ -66,33 +88,45 @@ async def visit_prep_page(request: Request) -> None:
         ).classes("ac-lead")
         alert("If this might be an emergency, call 911 now.")
         for notice in prep.review_notices:
-            alert(notice)
+            # Amber, as on the Schedule page: something to check, not an emergency.
+            ui.label(notice).classes("ac-note whitespace-pre-wrap")
         with ui.column().classes("ac-card w-full gap-3"):
-            ui.label("Visit details from your papers").classes("ac-h2")
+            card_head("Visit details from your papers", "event", REPORT_COLORS["DOSE"][:2])
             if not prep.paper_visits:
                 ui.label("No visit details could be verified in your current papers.")
             for visit in prep.paper_visits:
-                ui.label(visit.display_text or visit.text).classes("whitespace-pre-wrap")
-                if visit.clarification:
-                    ui.label(visit.clarification).classes("ac-small")
-                ui.label(f"From your papers, page {visit.page}").classes("ac-small")
+                # Highlighter yellow, as everywhere in the app: these are the papers' own words.
+                with ui.element("div").classes("ac-paper-quote"):
+                    ui.label(visit.display_text or visit.text).classes("whitespace-pre-wrap")
+                    if visit.clarification:
+                        ui.label(visit.clarification).classes("ac-small")
+                    with ui.element("span").classes("ac-paper-source"):
+                        ui.icon("description").classes("text-base")
+                        ui.label(f"From your papers, page {visit.page}")
             for visit in prep.visit_choices:
                 choice = visit.choice
-                ui.label("Your visit plan — your choice, separate from your papers").classes(
-                    "font-bold"
-                )
-                ui.label(
-                    "Not booked yet"
-                    if choice.get("status") == "NOT_BOOKED"
-                    else f"Booked: {choice.get('date') or 'date not recorded'} "
-                    f"{choice.get('time') or '(time not recorded)'}"
-                )
-                if choice.get("call_on"):
-                    ui.label(f"Your reminder to call: {choice['call_on']}")
-            button("Review visit plans", href="/schedule#plan", kind="ghost")
+                with ui.element("div").classes("ac-plan-box"):
+                    ui.label("Your visit plan — your choice, separate from your papers").classes(
+                        "font-bold"
+                    )
+                    ui.label(
+                        "Not booked yet"
+                        if choice.get("status") == "NOT_BOOKED"
+                        else f"Booked: {choice.get('date') or 'date not recorded'} "
+                        f"{choice.get('time') or '(time not recorded)'}"
+                    )
+                    if choice.get("call_on"):
+                        ui.label(f"Your reminder to call: {choice['call_on']}")
+            button(
+                "Review visit plans",
+                href="/schedule#plan",
+                kind="soft",
+                icon="event_note",
+                fit=True,
+            )
 
         with ui.column().classes("ac-card w-full gap-3"):
-            ui.label("Add or correct a report").classes("ac-h2")
+            card_head("Add or correct a report", "edit_note", REPORT_COLORS["DOSE"][:2])
             ui.label(
                 "Only save what you personally report. Taken and missed entries do not "
                 "change your medicine instructions or reminders."
@@ -102,7 +136,7 @@ async def visit_prep_page(request: Request) -> None:
             kind = (
                 ui.toggle(KINDS, value="SYMPTOM")
                 .props("no-caps unelevated")
-                .classes("ac-plan-toggle")
+                .classes("ac-kind-toggle w-full")
             )
             text = ui.textarea("Your own words").props("maxlength=500").classes("w-full")
             dose_hint = ui.label(DOSE_HINT).classes("ac-small")
@@ -195,16 +229,17 @@ async def visit_prep_page(request: Request) -> None:
                 when.set_value("")
                 invalidate()
 
-            review_button = button(REVIEW_REPORT, on_click=review)
-            button(CLEAR_FORM, on_click=start_new, kind="ghost")
+            with ui.row().classes("ac-vp-actions w-full"):
+                review_button = button(REVIEW_REPORT, on_click=review, icon="fact_check", fit=True)
+                button(CLEAR_FORM, on_click=start_new, kind="ghost", icon="restart_alt", fit=True)
 
             @ui.refreshable
             def pending() -> None:
                 preview: EntryPreview | None = state["preview"]
                 if preview is None:
                     return
-                # Bordered so the check step stands out from the form above it.
-                with ui.column().classes("w-full gap-3 rounded-lg border-2 border-current p-4"):
+                # Its own colored box so the check step stands out from the form above it.
+                with ui.column().classes("ac-check-box gap-3"):
                     ui.label(CHECK_REPORT_TITLE).classes("ac-h2")
                     alert(preview.message)
                     ui.label("Nothing is saved until you confirm.").classes("font-bold")
@@ -289,51 +324,91 @@ async def visit_prep_page(request: Request) -> None:
             dialog.open()
 
         def reports(
-            title: str, entries: list[MemoryEntry], empty: str, *, current: bool = True
+            title: str,
+            entries: list[MemoryEntry],
+            empty: str,
+            *,
+            kind: str | None = None,
+            current: bool = True,
         ) -> None:
-            with ui.column().classes("ac-card w-full gap-3"):
-                ui.label(title).classes("ac-h2")
-                ui.label("Patient-reported — not verified against your papers.").classes("ac-small")
+            soft, ink, strong = REPORT_COLORS[kind] if kind else (TINT, INK_MUTED, LABEL_LINE)
+            icon = REPORT_ICONS[kind] if kind else "history"
+            with (
+                ui.column()
+                .classes("ac-card ac-report-card w-full gap-3")
+                .style(f"border-left-color:{strong}")
+            ):
+                card_head(title, icon, (soft, ink))
+                with ui.row().classes("gap-2 items-center"):
+                    if entries:
+                        count = f"{len(entries)} report" + ("" if len(entries) == 1 else "s")
+                        small_chip(count, (soft, ink))
+                    small_chip(
+                        "Patient-reported, not checked against your papers",
+                        (TINT, INK_MUTED),
+                        "person",
+                        wrap=True,
+                    )
                 if not entries:
-                    ui.label(empty)
+                    ui.label(empty).classes("ac-small")
                 for entry in entries:
-                    with ui.column().classes("w-full gap-1"):
-                        ui.label(
-                            entry.text
-                            or f"{entry.medicine_name}: reported {entry.dose_status.lower()}"
-                        )
-                        ui.html(local_time_html(entry.occurred_at), sanitize=False).classes(
-                            "ac-small"
-                        )
+                    with ui.column().classes("ac-report-entry"):
+                        with ui.element("span").classes("ac-report-time"):
+                            ui.icon("schedule").classes("text-base")
+                            ui.html(local_time_html(entry.occurred_at), sanitize=False)
+                        if entry.text:
+                            ui.label(entry.text).classes("ac-report-text")
+                        else:
+                            with ui.row().classes("gap-2 items-center"):
+                                ui.label(entry.medicine_name).classes("ac-report-text font-bold")
+                                status = (entry.dose_status or "").upper()
+                                small_chip(
+                                    f"Reported {DOSE_WORDS.get(status, status.lower()).lower()}",
+                                    DOSE_STATUS_COLORS.get(status, (TINT, INK_MUTED)),
+                                    "check_circle" if status == "TAKEN" else "error_outline",
+                                )
                         if entry.safety_tier == 1:
                             alert(
                                 "This report triggered emergency guidance when reviewed. "
                                 "If symptoms are happening now, call 911."
                             )
-                        with ui.row().classes("gap-2"):
+                        with ui.row().classes("ac-vp-actions"):
                             if current:
                                 button(
                                     "Correct report",
                                     on_click=lambda entry=entry: edit(entry),
                                     kind="ghost",
+                                    icon="edit",
+                                    fit=True,
+                                    compact=True,
                                 )
                             button(
                                 "Forget report",
                                 on_click=lambda entry=entry: confirm_forget(entry.id),
-                                kind="ghost",
+                                kind="forget",
+                                icon="delete_outline",
+                                fit=True,
+                                compact=True,
                             )
 
         reports(
             "Symptom timeline",
             prep.symptoms,
             "No symptom reports recorded. This does not mean no symptoms occurred.",
+            kind="SYMPTOM",
         )
         reports(
             "Taken and missed doses",
             prep.doses,
             "No doses recorded. This does not establish that all doses were taken.",
+            kind="DOSE",
         )
-        reports("Questions for your clinician", prep.questions, "No questions saved yet.")
+        reports(
+            "Questions for your clinician",
+            prep.questions,
+            "No questions saved yet.",
+            kind="QUESTION",
+        )
         old = [entry for entry in history if entry.profile_version_id != prep.profile_version_id]
         if old:
             reports(
@@ -342,5 +417,12 @@ async def visit_prep_page(request: Request) -> None:
                 "",
                 current=False,
             )
-        button("Forget all reports", on_click=lambda: confirm_forget(), kind="ghost")
-        button("Home", href="/", kind="ghost")
+        with ui.row().classes("ac-vp-actions w-full justify-between"):
+            button(
+                "Forget all reports",
+                on_click=lambda: confirm_forget(),
+                kind="forget",
+                icon="delete_sweep",
+                fit=True,
+            )
+            button("Home", href="/", kind="ghost", icon="home", fit=True)
