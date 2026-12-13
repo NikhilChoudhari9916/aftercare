@@ -14,7 +14,7 @@ from app.extraction.missed_lines import MissedLine
 from app.extraction.schema import ExtractedMedication, MedStatus
 from app.summary.courses import CourseState, course_state, parse_last_day
 from app.summary.profile import ConfirmedProfile
-from app.summary.schedule import is_as_needed
+from app.summary.schedule import follow_up_line, is_as_needed
 
 INTRO = (
     "This is what your discharge papers say, in plain words. "
@@ -98,7 +98,9 @@ def _distinct_timing(medicine: ExtractedMedication) -> str | None:
 
 
 def _urgent_source_only(warning) -> bool:
-    return bool(re.search(r"\b(?:self[ -]harm|suicid\w*)\b", warning.text, re.I))
+    return bool(re.search(r"\b(?:self[ -]harm|suicid\w*)\b", warning.text, re.I)) or (
+        warning.tier == "CALL_911" and not re.search(r"\b911\b", warning.source_quote)
+    )
 
 
 def _weight_instruction(text: str) -> bool:
@@ -118,7 +120,11 @@ def _urgent_words(warning) -> str:
         return "The original urgent instruction could not be verified. Please check your papers."
     # Keep the actual destination in the paper (for example a crisis line), rather than
     # inventing a care-team destination from the extraction schema's two tier labels.
-    match = re.search(r"Contact crisis line[^.]*[.]?", quote, re.I)
+    match = (
+        re.search(r"Contact crisis line[^.]*[.]?", quote, re.I)
+        if re.search(r"self[ -]harm|suicid", warning.text, re.I)
+        else None
+    )
     return "Your papers say: " + (match.group() if match else quote)
 
 
@@ -203,6 +209,8 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
     sections: list[SummarySection] = []
 
     def add(key: str, title: str, lines: list[SummaryLine]) -> None:
+        if key == "urgent_original":
+            lines = list({(line.source_page, line.text): line for line in lines}.values())
         if lines:
             sections.append(SummarySection(key=key, title=title, lines=lines))
 
@@ -246,6 +254,15 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
                 source_page=f.source_page,
             )
             for f in profile.follow_ups
+        ],
+    )
+    add(
+        "visit_dates_need_checking",
+        "Check the appointment date",
+        [
+            SummaryLine(text=line.review_note, source_page=line.source_page)
+            for f in profile.follow_ups
+            if (line := follow_up_line(f, discharge_date=profile.discharge_date)).review_note
         ],
     )
     add(

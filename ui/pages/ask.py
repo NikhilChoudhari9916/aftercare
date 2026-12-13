@@ -65,6 +65,7 @@ from ui.content import (
     medicine_card_chip,
     medicine_title,
     papers_chip_text,
+    reminder_medicine_text,
     reply_kind,
     source_title,
     spoken_text,
@@ -314,7 +315,7 @@ class AskWorkspace:
         with ui.element("div").classes("ac-schedule-mini"):
             ui.label(SCHEDULE_TODAY_TITLE).classes("font-semibold")
             for slot in daily:
-                names = ", ".join(medicine_title(m.name, m.dose) for m in slot.medicines)
+                names = "; ".join(reminder_medicine_text(m) for m in slot.medicines)
                 ui.label(f"{clock_label(slot.time)} · {slot.label}: {names}")
             ui.label(SCHEDULE_TODAY_NOTE).classes("ac-small")
 
@@ -439,8 +440,10 @@ class AskWorkspace:
                             ui.label(medicine_title(medicine.name, medicine.dose)).classes(
                                 "font-semibold"
                             )
-                            if medicine.how_often:
-                                ui.label(medicine.how_often).classes("ac-small")
+                            if medicine.instruction_quote or medicine.how_often:
+                                ui.label(medicine.instruction_quote or medicine.how_often).classes(
+                                    "ac-small"
+                                )
                         words = medicine_card_chip(medicine.status, medicine.as_needed)
                         if words:
                             chip(*words)

@@ -638,6 +638,16 @@ def _runs_on(medicine, day: date) -> bool:
         return True  # an unreadable date is shown rather than hidden
 
 
+def reminder_medicine_text(medicine) -> str:
+    name = medicine_title(medicine.name, medicine.dose)
+    instruction = medicine.instruction_quote
+    if not instruction and re.search(
+        r"\bwith (?:food|meals|water)\b|\bwhile\b", medicine.how_often, re.I
+    ):
+        instruction = medicine.how_often
+    return f"{name} — {instruction}" if instruction else name
+
+
 def week_days(schedule, today: date, count: int = 7) -> list[WeekDay]:
     """The next `count` days from the schedule code built: each time of day with the
     medicines due then, and any visit on that date. Nothing is worked out here but which
@@ -647,9 +657,7 @@ def week_days(schedule, today: date, count: int = 7) -> list[WeekDay]:
         day = today + timedelta(days=offset)
         slots = []
         for dose in sorted(schedule.daily, key=lambda d: d.time):
-            names = tuple(
-                medicine_title(m.name, m.dose) for m in dose.medicines if _runs_on(m, day)
-            )
+            names = tuple(reminder_medicine_text(m) for m in dose.medicines if _runs_on(m, day))
             if names:
                 slots.append(WeekSlot(dose.label, clock_label(dose.time), names))
         visits = tuple(
@@ -842,7 +850,7 @@ def visit_start_state(line) -> dict[str, str]:
             "time": line.time or "",
             "call_on": line.call_on or "",
         }
-    if line.kind == "no_date":
+    if line.review_note or line.kind == "no_date":
         return {"status": NOT_BOOKED, "date": "", "time": "", "call_on": ""}
     return {
         "status": BOOKED,
@@ -934,9 +942,9 @@ def medicine_facts(data: dict) -> list[tuple[str, str, bool]]:
     no_schedule = NO_SCHEDULE_FACTS.get(data.get("status"))
     if not how_often and no_schedule:
         # A stopped or paused medicine has no schedule, so a blank here is expected, not a gap.
-        return [("Dose", dose or MISSING_FACT, not dose), ("How often", no_schedule, False)]
+        return [("Strength", dose or MISSING_FACT, not dose), ("How often", no_schedule, False)]
     return [
-        ("Dose", dose or MISSING_FACT, not dose),
+        ("Strength", dose or MISSING_FACT, not dose),
         ("How often", how_often or MISSING_FACT, not how_often),
     ]
 

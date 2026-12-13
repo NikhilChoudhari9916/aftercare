@@ -58,5 +58,8 @@ def visit_fallback(
     if len(winners) != 1:
         return None  # do not choose between equally plausible appointments
     row, cid = winners[0]
-    text = f"Original visit instructions from your papers:\n\n{row.text} [{cid}]"
+    display = row.display_text or row.text
+    text = f"Original visit instructions from your papers:\n\n{display} [{cid}]"
+    if row.clarification:
+        text += f"\n\n{row.clarification} [{cid}]"
     return ExcerptAnswer(text, [cid], evidence=[Evidence(id=cid, page=row.page, text=row.text)])

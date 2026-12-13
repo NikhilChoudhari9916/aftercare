@@ -81,6 +81,25 @@ _DEFAULT_SLOTS: dict[int, list[Slot]] = {
 }
 
 
+def interval_hours(frequency: str | None, timing: str | None) -> int | None:
+    text = f"{frequency or ''} {timing or ''}".lower()
+    match = re.search(r"\b(?:every\s+|q)(\d+)\s*(?:hours?|h)\b", text)
+    # Only the intervals already recognised as fixed counts by parse_slots are handled here.
+    return int(match[1]) if match and int(match[1]) in (8, 12) else None
+
+
+def interval_times_match(times: list[str], hours: int) -> bool:
+    if not hours or 24 % hours or len(times) != 24 // hours:
+        return False
+    if any(not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", t) for t in times):
+        return False
+    minutes = sorted(int(t[:2]) * 60 + int(t[3:]) for t in times)
+    return len(set(minutes)) == len(minutes) and all(
+        (minutes[(i + 1) % len(minutes)] - value) % 1440 == hours * 60 % 1440
+        for i, value in enumerate(minutes)
+    )
+
+
 def parse_slots(frequency: str | None, timing: str | None) -> list[Slot] | None:
     """The times of day a medicine is taken, or None when the words are not clear enough."""
     text = f"{frequency or ''} {timing or ''}".lower()
@@ -102,6 +121,8 @@ class MedicineLine(BaseModel):
     other_names: list[str]
     dose: str | None
     how_often: str  # as the papers wrote it
+    instruction_quote: str | None = None
+    timing_note: str | None = None
     status: MedStatus
     end_date: date | None
     source_page: int
@@ -129,6 +150,7 @@ class FollowUpLine(BaseModel):
     with_whom: str | None
     # What the papers gave: booked_time, date_only, window (two times), or no_date.
     kind: str
+    review_note: str | None = None
     papers_date: Day | None
     papers_time: str | None
     # What the patient chose (None until they save a plan), and what the calendar will use.
@@ -205,6 +227,9 @@ _MONTHS = {
 _ISO_DATE = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 _US_DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 _WORD_DATE = re.compile(r"\b([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b", re.IGNORECASE)
+_CLOCK_24 = re.compile(
+    r"(?:@\s*|\bat\s+(?=\d{4}\b))([01]\d|2[0-3]):?([0-5]\d)\b(?!\s*[ap]\.?m)", re.I
+)
 _CLOCK = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b\.?", re.IGNORECASE)
 
 
@@ -234,7 +259,10 @@ def parse_follow_up_time(text: str) -> time | None:
     Two times ("any time 7 a.m. to 4 p.m.") are a window, not an appointment, so no time is picked.
     """
     matches = list(_CLOCK.finditer(text))
-    if len(matches) != 1:
+    military = list(_CLOCK_24.finditer(text))
+    if not matches and len(military) == 1:
+        return time(int(military[0][1]), int(military[0][2]))
+    if len(matches) != 1 or military:
         return None
     match = matches[0]
     hour, minute = int(match[1]), int(match[2] or 0)
@@ -248,7 +276,7 @@ def parse_follow_up_time(text: str) -> time | None:
 
 
 def count_clock_times(text: str) -> int:
-    return len(list(_CLOCK.finditer(text)))
+    return len(list(_CLOCK.finditer(text))) + len(list(_CLOCK_24.finditer(text)))
 
 
 def visit_kind(day: date | None, clock_times: int) -> str:
@@ -260,7 +288,10 @@ def visit_kind(day: date | None, clock_times: int) -> str:
 
 
 def follow_up_line(
-    follow_up: ExtractedFollowUp, item_id: str = "", choice: VisitChoice | None = None
+    follow_up: ExtractedFollowUp,
+    item_id: str = "",
+    choice: VisitChoice | None = None,
+    discharge_date: date | None = None,
 ) -> FollowUpLine:
     papers_day = parse_follow_up_date(follow_up.when)
     papers_clock = parse_follow_up_time(follow_up.when) if papers_day else None
@@ -275,8 +306,24 @@ def follow_up_line(
     else:
         status, day, clock, call_on = choice.status, None, None, choice.call_on
         in_calendar = call_on is not None
+    conflict = bool(papers_day and discharge_date and papers_day < discharge_date)
+    review_note = None
+    if conflict:
+        review_note = (
+            "The follow-up date in your papers is before your discharge date. "
+            "Please check your documents or call your care team to clarify it. "
+            "This appointment is left out of the calendar until a corrected booking is saved."
+        )
+        if choice is None or (day is not None and day < discharge_date):
+            day, clock, in_calendar = None, None, False
+        elif choice.status == VisitStatus.BOOKED:
+            review_note = (
+                "The follow-up date in your papers is before discharge. "
+                "Your saved booking is used instead; please confirm it with your care team."
+            )
     return FollowUpLine(
         item_id=item_id,
+        review_note=review_note,
         what=follow_up.what,
         when=follow_up.when,
         with_whom=follow_up.with_whom,
@@ -332,14 +379,33 @@ def build_schedule(
             needs_last_day.append(line)
         else:
             slots = parse_slots(medicine.frequency, medicine.timing)
-            suggested = [SLOT_TIMES[slot].strftime("%H:%M") for slot in slots or []]
+            interval = interval_hours(medicine.frequency, medicine.timing)
+            suggested = (
+                []
+                if interval is not None
+                else [SLOT_TIMES[slot].strftime("%H:%M") for slot in slots or []]
+            )
             chosen = plan.medicines.get(item_id)
             times = suggested if chosen is None else chosen
+            timing_note = None
+            if interval is not None:
+                timing_note = (
+                    f"Your papers say every {interval} hours. Choose times that preserve that "
+                    "interval; ask your pharmacist or care team if you need help."
+                )
+                if not interval_times_match(times, interval):
+                    times = []  # also withhold an older, unevenly spaced saved plan
+            needed = 24 // interval if interval and 24 % interval == 0 else None
             line = line.model_copy(
                 update={
                     "times": times,
                     "suggested_times": suggested,
-                    "times_needed": len(slots) if slots else None,
+                    "times_needed": needed
+                    if interval is not None
+                    else len(slots)
+                    if slots
+                    else None,
+                    "timing_note": timing_note,
                     "chosen": chosen is not None,
                 }
             )
@@ -363,6 +429,7 @@ def build_schedule(
             follow_up,
             _item_id(profile.follow_up_ids, index),
             plan.visits.get(_item_id(profile.follow_up_ids, index)),
+            profile.discharge_date,
         )
         for index, follow_up in enumerate(profile.follow_ups)
     ]
