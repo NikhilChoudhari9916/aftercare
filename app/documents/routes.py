@@ -37,6 +37,7 @@ from app.qa.factory import warm_patient_index
 from app.qa.index import index_patient
 from app.storage import save_pdf
 from app.summary.courses import CourseState, course_days, course_state
+from app.summary.original_medicines import original_instructions
 from app.tracing import get_trace
 from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
@@ -76,6 +77,7 @@ class ItemOut(BaseModel):
     # A course's length in days when it has no last day (ADR-0078), so the patient's first day
     # at home can give the last day.
     course_days: int | None = None
+    instruction_quote: str | None = None
 
 
 class FlagOut(BaseModel):
@@ -150,6 +152,7 @@ def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
         .where(ProfileItem.profile_version_id == version.id)
         .order_by(ProfileItem.section, ProfileItem.position)
     ).all()
+    instructions = original_instructions(db, version)
     return ExtractionOut(
         review_notices=change_notices(db, version)[0],
         version_id=version.id,
@@ -166,6 +169,7 @@ def _extraction_out(db: Session, version: ProfileVersion) -> ExtractionOut:
                 section=item.section,
                 position=item.position,
                 data=json.loads(item.data),
+                instruction_quote=instructions.get(item.id),
                 quote_status=item.quote_status,
                 confirmed=item.confirmed,
                 course=_course(item, json.loads(item.data)),

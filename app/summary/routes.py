@@ -6,19 +6,17 @@ from pydantic import BaseModel, Field
 
 from app.auth.dependencies import AppSettings, CurrentUser, DbSession, require_access
 from app.documents.deps import get_llm_or_503
-from app.extraction.injection_scan import PATTERNS
 from app.llm import LLM
-from app.models import PatientAccess, Role
+from app.models import PatientAccess, ProfileVersion, Role
 from app.qa.abbreviation_answers import paper_abbreviations
 from app.summary.calendar_export import TitleStyle, build_ics
+from app.summary.original_medicines import original_instructions
 from app.summary.paper_purposes import paper_purposes
 from app.summary.plan import PlanError, PlanIn, load_plan, save_plan, validate_plan
 from app.summary.profile import ConfirmedProfile, load_confirmed_profile
 from app.summary.reminder_time import interpret_time
 from app.summary.schedule import Schedule, Slot, build_schedule
 from app.summary.summary import AbbreviationNote, Summary, build_summary
-from app.tools.paper_medicines import medicine_table_entries
-from app.tools.registry import NoInput, ToolContext, ToolError
 from app.tracing import get_trace, traced_route
 from app.tracing_llm import TracingLLM
 from app.usage import MeteredLLM, UsageRecorder
@@ -38,28 +36,36 @@ def _confirmed(db: DbSession, patient_id: str) -> ConfirmedProfile:
     return profile
 
 
+def _schedule(db, patient_id, profile, plan) -> Schedule:
+    schedule = build_schedule(profile, plan, date.today())
+    quotes = original_instructions(db, db.get(ProfileVersion, profile.version_id))
+    for line in [
+        *schedule.plan_medicines,
+        *schedule.as_needed,
+        *schedule.stopped,
+        *schedule.paused,
+        *schedule.finished,
+        *schedule.needs_last_day,
+    ]:
+        line.instruction_quote = quotes.get(line.item_id)
+    # Pydantic may copy nested models, so enrich each returned list explicitly.
+    for dose in schedule.daily:
+        for line in dose.medicines:
+            line.instruction_quote = quotes.get(line.item_id)
+    for line in schedule.needs_timing:
+        line.instruction_quote = quotes.get(line.item_id)
+    return schedule
+
+
 @router.get("/patients/{patient_id}/summary", response_model=Summary)
 @traced_route("summary")
 def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
     profile = _confirmed(db, patient_id)
     summary = build_summary(profile, date.today())
-    try:
-        entries = medicine_table_entries(
-            ToolContext(db=db, patient_id=patient_id), NoInput()
-        ).passages
-    except ToolError:
-        entries = []
+    quotes = original_instructions(db, db.get(ProfileVersion, profile.version_id))
     if _confirmed(db, patient_id).version_id == profile.version_id:
-        for card, medicine in zip(summary.medicines, profile.medicines, strict=True):
-            names = {name.casefold() for name in (medicine.name_as_written, *medicine.other_names)}
-            matched = [
-                entry
-                for entry in entries
-                if entry.name.casefold() in names
-                and not any(pattern.search(entry.text) for pattern in PATTERNS.values())
-            ]
-            if len(matched) == 1:
-                card.instruction_quote = matched[0].text
+        for card, key in zip(summary.medicines, profile.medicine_ids, strict=True):
+            card.instruction_quote = quotes.get(key)
     summary.medicine_purposes = paper_purposes(db, patient_id)
     summary.abbreviation_notes = [
         AbbreviationNote(**entry) for entry in paper_abbreviations(db, patient_id)
@@ -71,7 +77,7 @@ def get_summary(patient_id: str, _access: OwnerOnly, db: DbSession) -> Summary:
 @traced_route("schedule")
 def get_schedule(patient_id: str, _access: Reader, db: DbSession) -> Schedule:
     profile = _confirmed(db, patient_id)
-    return build_schedule(profile, load_plan(db, patient_id, profile), date.today())
+    return _schedule(db, patient_id, profile, load_plan(db, patient_id, profile))
 
 
 @router.put("/patients/{patient_id}/plan", response_model=Schedule)
@@ -84,7 +90,7 @@ def put_plan(patient_id: str, plan: PlanIn, _access: OwnerOnly, db: DbSession) -
     except PlanError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     save_plan(db, patient_id, profile, checked)
-    return build_schedule(profile, checked, date.today())
+    return _schedule(db, patient_id, profile, checked)
 
 
 class ReminderTimeIn(BaseModel):
@@ -139,7 +145,7 @@ def get_calendar(
             "before downloading reminders for a profile with changes needing review.",
         )
     ics = build_ics(
-        build_schedule(profile, load_plan(db, patient_id, profile), date.today()),
+        _schedule(db, patient_id, profile, load_plan(db, patient_id, profile)),
         patient_id,
         today=date.today(),
         now=datetime.now(UTC),

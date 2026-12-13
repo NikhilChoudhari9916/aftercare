@@ -319,3 +319,19 @@ def test_rejected_model_drafts_get_the_focused_original_appointment_through_ask(
     assert "10:30" in body["answer"] and "all medicine bottles" in body["answer"]
     assert "Daily weight log" not in body["answer"] and "Double your dose" not in body["answer"]
     assert len(body["answer"].split()) < 60 and body["evidence"]
+
+
+def test_patient1_table_cells_are_joined_without_changing_the_evidence(client, walkthrough, db):
+    p = load_confirmed_profile(db, walkthrough)
+    rows = original_visits(db, walkthrough, p)
+    cardiology = next(row for row in rows if "Cardiology" in row.what)
+    assert "10:30 a.m." in cardiology.display_text
+    assert "Bring your weight log and all medicine bottles." in cardiology.display_text
+    assert "Bring\na.m." not in cardiology.display_text
+    primary = next(row for row in rows if "Primary" in row.what)
+    assert "(555) 010-0160" in primary.display_text
+    assert "no exact appointment date; call to schedule" in primary.clarification
+    page = db.exec(
+        select(DocumentPage).where(DocumentPage.patient_id == walkthrough, DocumentPage.number == 3)
+    ).one()
+    assert cardiology.text in page.text and primary.text in page.text

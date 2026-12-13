@@ -88,7 +88,10 @@ def _other_row(line: MedicineLine, kind: str, words: str, detail: str | None) ->
             name = ui.label(medicine_title(line.name, line.dose)).classes("font-semibold")
             if kind == "STOPPED":
                 name.style("text-decoration:line-through")
-            for text in filter(None, (detail, also_called(line.other_names))):
+            for text in filter(
+                None,
+                (line.instruction_quote, line.timing_note, detail, also_called(line.other_names)),
+            ):
                 ui.label(text).classes("ac-small")
             ui.label(f"From your papers, page {line.source_page}").classes("ac-small")
         chip(words, kind)
@@ -113,6 +116,8 @@ def _visit_card(visit) -> None:
                 else:
                     chip("Add this one yourself", "CHANGED")
             ui.label(visit_when_text(visit)).classes("ac-small")
+            if visit.review_note:
+                ui.label(visit.review_note).classes("ac-note")
             ui.label(
                 "Your choice" if visit.chosen else f"From your papers, page {visit.source_page}"
             ).classes("ac-small")

@@ -17,7 +17,7 @@ from app.models import MedicinePlan, VisitPlan, VisitStatus, utc_now
 from app.summary.choices import Day, Plan, VisitChoice
 from app.summary.courses import course_ended, has_length_without_last_day
 from app.summary.profile import ConfirmedProfile
-from app.summary.schedule import is_as_needed, parse_slots
+from app.summary.schedule import interval_hours, interval_times_match, is_as_needed, parse_slots
 
 MAX_TIMES_PER_MEDICINE = 6
 EARLIEST_YEAR, LATEST_YEAR = 2000, 2100
@@ -48,6 +48,9 @@ class PlanIn(BaseModel):
 
 def times_needed(medicine) -> int | None:
     """How many times a day the papers clearly ask for, or None when the patient decides."""
+    interval = interval_hours(medicine.frequency, medicine.timing)
+    if interval is not None:
+        return 24 // interval if interval and 24 % interval == 0 else None
     slots = parse_slots(medicine.frequency, medicine.timing)
     return len(slots) if slots else None
 
@@ -105,6 +108,12 @@ def validate_plan(profile: ConfirmedProfile, plan: PlanIn, *, today: date) -> Pl
             raise PlanError(f"{name}: your papers say {phrase} a day, so please pick {needed}.")
         if len(times) > MAX_TIMES_PER_MEDICINE:
             raise PlanError(f"{name}: please pick at most {MAX_TIMES_PER_MEDICINE} times.")
+        interval = interval_hours(medicine.frequency, medicine.timing)
+        if interval is not None and not interval_times_match(times, interval):
+            raise PlanError(
+                f"{name}: your papers say every {interval} hours. Pick evenly spaced times "
+                "or ask your pharmacist or care team to help with the timing."
+            )
         medicines[entry.item_id] = times
 
     visits: dict[str, VisitChoice] = {}
@@ -114,6 +123,11 @@ def validate_plan(profile: ConfirmedProfile, plan: PlanIn, *, today: date) -> Pl
         if entry.status == VisitStatus.BOOKED:
             if entry.date is None:
                 raise PlanError(f"{what}: please pick the date of the visit.")
+            _check_day(entry.date, what)
+            if profile.discharge_date and entry.date < profile.discharge_date:
+                raise PlanError(
+                    f"{what}: the visit cannot be before discharge. Check with your care team."
+                )
             if entry.call_on is not None:
                 raise PlanError(f"{what}: a booked visit does not need a reminder to call.")
             choice = VisitChoice(

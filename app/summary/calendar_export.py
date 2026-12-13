@@ -84,7 +84,12 @@ def _medicine_events(
                     f"{SLOT_NAMES[dose_time.slot]}: "
                     + ", ".join(_medicine_text(line) for line in lines),
                 )
-                event.add("description", "Check your AfterCare schedule for details.")
+                event.add(
+                    "description",
+                    "\n\n".join(
+                        f"{line.name}: {line.instruction_quote or line.how_often}" for line in lines
+                    ),
+                )
             else:
                 event.add("summary", f"{SLOT_NAMES[dose_time.slot]} medicines")
                 event.add("description", "Open AfterCare to see which medicines.")
@@ -182,7 +187,7 @@ def build_ics(
                         follow_up, index, patient_id, titles, now, schedule.version
                     )
                 )
-        elif follow_up.date is not None:
+        elif follow_up.date is not None and follow_up.in_calendar:
             calendar.add_component(
                 _follow_up_event(follow_up, index, patient_id, titles, now, schedule.version)
             )
