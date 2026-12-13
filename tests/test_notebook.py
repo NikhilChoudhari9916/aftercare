@@ -43,6 +43,9 @@ def test_the_notebook_runs_and_its_checks_hold():
         "[picture: How one question flows through AfterCare]",
         "[picture: The two-part question, step by step]",
         "MEDICINE  agent tools: ",
+        "Right sources in the top 4: ",
+        "38 cases x 3 runs = 114 questions",
+        "Skipped: RUN_PAID_EVAL is False, so no model was called.",
     ):
         assert line in result.stdout, line
 
@@ -52,4 +55,5 @@ def test_the_saved_notebook_uses_the_free_scripted_models():
     setup = "".join(next(c for c in cells if c["cell_type"] == "code")["source"])
 
     assert "USE_REAL_MODEL = False" in setup
+    assert "RUN_PAID_EVAL = False" in NOTEBOOK.read_text()
     assert "sk-ant" not in NOTEBOOK.read_text()  # no key is ever saved in the file
