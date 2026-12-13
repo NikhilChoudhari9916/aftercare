@@ -269,3 +269,15 @@ def test_router_v2_offers_the_summary_route():
 def test_an_unknown_agent_prompt_is_refused():
     with pytest.raises(ValueError):
         load_answer_prompt("v1", "diet")
+
+
+def test_the_summary_agent_is_given_the_papers_diagnosis_passages_before_its_first_turn():
+    llm = scripted(
+        routes=[route("SUMMARY", "explain my condition", None)],
+        replies=[use_tool(), say(VISIT_GOOD)],
+    )
+
+    run_question(specialist_deps(llm, on=True), "explain my condition")
+
+    first = agent_calls(llm)[0]["messages"][0]["content"]
+    assert "searched the papers for why the patient was in hospital" in first
