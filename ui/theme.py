@@ -459,6 +459,17 @@ a.ac-call-team .ac-call-icon { width: 34px; height: 34px; border-radius: 50%; ba
 .ac-answer p { margin: 0 0 12px; }
 .ac-answer > :last-child { margin-bottom: 0; }
 .ac-answer-list { margin: 0 0 12px; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 8px; }
+.ac-diet-box { background: var(--accent-soft); border: 1px solid var(--accent); border-left-width: 5px; border-radius: 16px; padding: 18px 22px; }
+.ac-diet-box .ac-diet-lead { font-weight: 600; margin: 0 0 10px; }
+.ac-diet-list { margin: 0 0 12px; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 6px; }
+.ac-diet-list li::marker { color: var(--accent); }
+.ac-diet-mark { font-size: 0.7rem; color: var(--accent-dark); font-weight: 700; margin-left: 3px; }
+.ac-diet-notes p { margin: 0 0 8px; font-size: 0.9rem; color: var(--ink-soft); }
+.ac-diet-sources { border-top: 1px solid var(--accent); margin-top: 12px; padding-top: 10px; font-size: 0.8rem; color: var(--ink-soft); }
+.ac-diet-sources p { margin: 0 0 4px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.ac-diet-sources ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-diet-num { display: inline-block; min-width: 18px; font-weight: 700; color: var(--accent-dark); }
+.ac-diet-sources a { color: var(--accent-dark); text-decoration: underline; }
 .ac-answer .ac-answer-note { background: var(--note); color: var(--note-text); border: 1px solid var(--note-line); border-radius: 14px; padding: 12px 16px; font-size: 0.95rem; }
 .ac-cite, .ac-cite-label {
   display: inline-flex; align-items: center; padding: 0 8px; margin: 0 2px; border-radius: 6px;
