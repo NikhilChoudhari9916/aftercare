@@ -1380,6 +1380,63 @@ def answer_html(
     return "".join(parts)
 
 
+def diet_answer_html(
+    text: str,
+    labels: dict[str, str],
+    kinds: dict[str, str] | None = None,
+    urls: dict[str, str] | None = None,
+) -> str:
+    """The diet agent's answer as a green box: one bullet per suggestion with small numbered
+    markers, and the sources once each in a numbered list at the bottom (official pages stay
+    live links). Every word is escaped first; a tag with no known label is dropped."""
+    numbers: dict[str, int] = {}
+
+    def marks(line: str) -> str:
+        found = []
+        for source_id in ANSWER_TAG.findall(line):
+            if labels.get(source_id) and source_id not in found:
+                found.append(source_id)
+                numbers.setdefault(source_id, len(numbers) + 1)
+        return "".join(f'<sup class="ac-diet-mark">{numbers[s]}</sup>' for s in found)
+
+    def words(line: str) -> str:
+        bare = ANSWER_TAG.sub("", line).strip().removeprefix("- ").strip()
+        return _BOLD.sub(r"<b>\1</b>", escape(bare))
+
+    lead: list[str] = []
+    items: list[str] = []
+    notes: list[str] = []
+    for line in (raw.strip() for raw in text.split("\n")):
+        if not line:
+            continue
+        if not ANSWER_TAG.search(line):
+            notes.append(f"<p>{words(line)}</p>")  # the code-written limits line and note
+        elif line.startswith("Your papers list") and not items:
+            # The condition the papers name heads the box; every other line is a pointer.
+            lead.append(f'<p class="ac-diet-lead">{words(line)}{marks(line)}</p>')
+        else:
+            items.append(f"<li>{words(line)}{marks(line)}</li>")
+    sources = []
+    for source_id, number in numbers.items():
+        label = escape(labels[source_id])
+        url = (urls or {}).get(source_id) or ""
+        if (kinds or {}).get(source_id) == "web" and url.startswith("https://"):
+            label = (
+                f'<a href="{escape(url, quote=True)}" target="_blank" '
+                f'rel="noopener noreferrer">{label} ↗</a>'
+            )
+        sources.append(f'<li><span class="ac-diet-num">{number}</span>{label}</li>')
+    parts = ['<div class="ac-diet-box">', *lead]
+    if items:
+        parts.append('<ul class="ac-diet-list">' + "".join(items) + "</ul>")
+    parts += [f'<div class="ac-diet-notes">{"".join(notes)}</div>'] if notes else []
+    if sources:
+        parts.append(
+            '<div class="ac-diet-sources"><p>Sources</p><ol>' + "".join(sources) + "</ol></div>"
+        )
+    return "".join([*parts, "</div>"])
+
+
 def _list_html(items: list[str]) -> str:
     return '<ul class="ac-answer-list">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 

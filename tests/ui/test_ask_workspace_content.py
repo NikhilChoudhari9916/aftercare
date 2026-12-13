@@ -314,3 +314,38 @@ def test_an_official_page_tag_is_its_link_opened_in_a_new_tab():
     # Anything but an https link stays a plain tag.
     plain = answer_html("Eat. [W1]", {"W1": "Page"}, {"W1": "web"}, {"W1": "javascript:x"})
     assert "<a " not in plain and '<span class="ac-cite-label">Page</span>' in plain
+
+
+def test_the_diet_answer_is_pointers_in_a_green_box_with_sources_at_the_bottom():
+    from ui.content import diet_answer_html
+
+    text = (
+        'Your papers list: "Acute heart failure." [D1]\n'
+        "Limit sodium to less than 2,000 mg per day. [D2]\n"
+        "- Include vegetables such as broccoli. [W1]\n"
+        "- Include fish high in omega-3. [W1]\n"
+        "- Ask your care team first about foods high in potassium. [G1][D9]\n\n"
+        "This is general guidance, not from your papers."
+    )
+    labels = {
+        "D1": "From your papers, page 1",
+        "D2": "From your papers, page 2",
+        "W1": "Heart-Healthy Foods",
+        "G1": "Diet caution",
+    }
+    kinds = {"D1": "paper", "D2": "paper", "W1": "web", "G1": "guidance"}
+    urls = {"W1": "https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods"}
+
+    html = diet_answer_html(text, labels, kinds, urls)
+
+    assert html.startswith('<div class="ac-diet-box">')
+    assert '<p class="ac-diet-lead">Your papers list: &quot;Acute heart failure.&quot;' in html
+    # Every suggestion is a pointer; sources appear once each, numbered, at the bottom.
+    assert html.count("<li>") == 4 + 4
+    assert html.count("Heart-Healthy Foods") == 1
+    assert 'href="https://www.nhlbi.nih.gov/health/heart-healthy-living/healthy-foods"' in html
+    assert 'target="_blank" rel="noopener noreferrer"' in html
+    assert html.index("ac-diet-list") < html.index("ac-diet-sources")
+    # No bare source code reaches the patient, and an unknown tag is dropped.
+    assert "[W1]" not in html and "[D9]" not in html
+    assert "This is general guidance" in html

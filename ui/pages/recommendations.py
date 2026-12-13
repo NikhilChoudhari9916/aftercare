@@ -25,10 +25,10 @@ from ui.content import (
     RECOMMENDATIONS_EMPTY,
     RECOMMENDATIONS_LEAD,
     RECOMMENDATIONS_TITLE,
-    answer_html,
     citation_kinds,
     citation_labels,
     citation_urls,
+    diet_answer_html,
     recommendation_text,
 )
 from ui.layout import show_not_confirmed, show_server_down, signed_in_owner
@@ -105,7 +105,7 @@ def _dietary_choices(token: str | None, patient_id: str) -> None:
                 result.clear()
                 with result:
                     ui.html(
-                        answer_html(
+                        diet_answer_html(
                             answer.answer,
                             citation_labels(answer.citations),
                             citation_kinds(answer.citations),
