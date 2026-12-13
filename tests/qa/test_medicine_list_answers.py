@@ -5,6 +5,7 @@ reading of it (ADR-0070); its wordings are measured live in tests/eval/understan
 """
 
 import json
+import re
 
 import pytest
 from sqlmodel import select
@@ -162,15 +163,42 @@ def test_an_incomplete_extraction_cannot_claim_to_list_every_new_medicine(db, co
     assert not rows(db, confirmed_patient)["ok"]
 
 
-def test_unrecognized_table_format_uses_the_regular_path(db, confirmed_patient):
+def _unrecognize_the_table(db, patient_id) -> DocumentPage:
     page = db.exec(
-        select(DocumentPage).where(
-            DocumentPage.patient_id == confirmed_patient, DocumentPage.number == 1
-        )
+        select(DocumentPage).where(DocumentPage.patient_id == patient_id, DocumentPage.number == 1)
     ).one()
     page.text = page.text.replace("Your medicine list", "Unrecognized format")
     db.add(page)
     db.commit()
+    return page
+
+
+def test_an_unrecognized_layout_lists_each_medicines_own_line_from_the_papers(
+    db, confirmed_patient
+):
+    page = _unrecognize_the_table(db, confirmed_patient)
+
+    result = rows(db, confirmed_patient)
+
+    assert result["ok"]
+    entries = result["data"]["passages"]
+    assert len(entries) == 6
+    flat = " ".join(page.text.split()).casefold()
+    assert all(e["text"].casefold() in flat and e["original_document"] for e in entries)
+
+
+def test_an_unrecognized_layout_is_refused_when_a_medicines_line_is_not_in_the_papers(
+    db, confirmed_patient
+):
+    page = _unrecognize_the_table(db, confirmed_patient)
+    # Metoprolol's source line in the sample is "Take 1 tablet by mouth once daily in the
+    # evening."; take that line and the medicine's names out of the papers.
+    page.text = re.sub(r"(?i)metoprolol|toprol", "something", page.text).replace(
+        "once daily in the evening", "once daily at noon"
+    )
+    db.add(page)
+    db.commit()
+
     assert not rows(db, confirmed_patient)["ok"]
 
 

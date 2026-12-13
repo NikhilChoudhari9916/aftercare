@@ -18,6 +18,12 @@ STATUS = re.compile(
 )
 
 
+TABLE_SECTION = "Original medicine-list entry"  # a complete row of the papers' table
+# Only the medicine's own line (no table to verify): enough for Ask's list, never shown as the
+# complete original instruction (ADR-0072) or used as a verified row for a status (ADR-0071).
+LINE_SECTION = "Medicine line from the papers"
+
+
 class MedicineEntry(Passage):
     name: str
     status: str | None
@@ -95,30 +101,101 @@ def medicine_entries(context: ToolContext, _arguments: NoInput) -> MedicineEntri
                 # bring it back as evidence; a partial list is refused below like any other.
                 continue
             flat = " ".join(row.split())
-            purpose = None
-            for sentence in re.split(r"(?<=[.!?])\s+", flat):
-                if re.search(r"\b(?:as needed|is used|is prescribed) for\b", sentence, re.I):
-                    if not re.search(r"\b(?:not|never|avoid|don't|don’t)\b", sentence, re.I):
-                        # Keep the whole row, including dose limits and warnings, rather than
-                        # cutting away a negation or qualification around a purpose phrase.
-                        purpose = flat
-                    break
+            # The whole row is the purpose quote, keeping dose limits and warnings, rather than
+            # cutting away a negation or qualification around a purpose phrase.
+            purpose = _purpose(flat)
             entries.append(
                 MedicineEntry(
                     id=f"D{2000 + len(entries) + 1}",
                     name=name,
                     page=page.number,
-                    section="Original medicine-list entry",
+                    section=TABLE_SECTION,
                     text=flat,
                     original_document=True,
                     status=status.group(1).split(":")[0].upper(),
                     purpose_quote=purpose,
                 )
             )
+    if status_count == 0:
+        # Papers without a recognised medicine-list table (bullets, "D/C meds", no status
+        # column): each confirmed medicine's own line, word for word from its page, is its entry.
+        # Where status rows exist, the strict count above still catches a missed medicine.
+        entries = _entries_from_source_lines(profile.medicines, pages, markers)
+        status_count = len(entries)
     # Partial coverage is not enough to answer "each" or enumerate all new medicines.
     if len(entries) != len(profile.medicines) or len(entries) != status_count or not entries:
         raise ToolError("The complete original medicine list could not be verified.")
     return MedicineEntries(passages=entries)
+
+
+# A status only when the line itself says it; otherwise none is claimed.
+LINE_STATUS = (
+    ("PAUSED", re.compile(r"\b(?:hold|held|pause[d]?)\b", re.I)),
+    ("STOPPED", re.compile(r"\b(?:stop|stopped|discontinue[d]?)\b", re.I)),
+    ("NEW", re.compile(r"\b(?:new|start)\b", re.I)),
+)
+
+
+def _entries_from_source_lines(medicines, pages, markers) -> list[MedicineEntry]:
+    flat_pages = {page.number: " ".join(page.text.split()) for page in pages}
+    raw_pages = {page.number: page.text for page in pages}
+    entries = []
+    for medicine in medicines:
+        quote = " ".join((medicine.source_quote or "").split())
+        page_text = flat_pages.get(medicine.source_page, "")
+        start = page_text.casefold().find(quote.casefold()) if quote else -1
+        if start >= 0:
+            row = page_text[start : start + len(quote)]
+        else:
+            # An edited item's quote is withheld from tools; its page still has the papers'
+            # own line, the one that starts with its name.
+            row = _line_starting_with(raw_pages.get(medicine.source_page, ""), medicine)
+            if row is None:
+                continue  # not found word for word: the count check refuses the list
+        if mentions_any(row, markers):
+            continue  # an edited or removed detail is never brought back as evidence
+        status = next((name for name, words in LINE_STATUS if words.search(row)), None)
+        entries.append(
+            MedicineEntry(
+                id=f"D{2000 + len(entries) + 1}",
+                name=medicine.name_as_written,
+                page=medicine.source_page,
+                section=LINE_SECTION,
+                text=row,
+                original_document=True,
+                status=status,
+                purpose_quote=_purpose(row),
+            )
+        )
+    return entries
+
+
+def _line_starting_with(page_text: str, medicine) -> str | None:
+    names = [medicine.name_as_written, *getattr(medicine, "other_names", [])]
+    for segment in re.split(r"[\n•]", page_text):
+        line = " ".join(segment.split())
+        for name in names:
+            pattern = r"\(?" + r"\s+".join(map(re.escape, name.split())) + r"(?![\w-])"
+            if name and re.match(pattern, line, re.I):
+                return line
+    return None
+
+
+def _purpose(flat: str) -> str | None:
+    for sentence in re.split(r"(?<=[.!?])\s+", flat):
+        if re.search(r"\b(?:as needed|is used|is prescribed) for\b", sentence, re.I):
+            if not re.search(r"\b(?:not|never|avoid|don't|don’t)\b", sentence, re.I):
+                return flat
+            break
+    return None
+
+
+def medicine_table_entries(context: ToolContext, arguments: NoInput) -> MedicineEntries:
+    """Complete table rows only, for screens that show a row as the full original instruction."""
+    entries = medicine_entries(context, arguments)
+    if any(entry.section != TABLE_SECTION for entry in entries.passages):
+        raise ToolError("The papers have no verified medicine table.")
+    return entries
 
 
 READ_ORIGINAL_MEDICINE_ENTRIES = Tool(
