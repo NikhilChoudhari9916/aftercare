@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.extraction.missed_lines import MissedLine
 from app.extraction.schema import ExtractedMedication, MedStatus
 from app.summary.courses import CourseState, course_state, parse_last_day
+from app.summary.original_warnings import CALL_911_CUE
 from app.summary.profile import ConfirmedProfile
 from app.summary.schedule import follow_up_line, is_as_needed
 
@@ -99,7 +100,8 @@ def _distinct_timing(medicine: ExtractedMedication) -> str | None:
 
 def _urgent_source_only(warning) -> bool:
     return bool(re.search(r"\b(?:self[ -]harm|suicid\w*)\b", warning.text, re.I)) or (
-        warning.tier == "CALL_911" and not re.search(r"\b911\b", warning.source_quote)
+        warning.tier == "CALL_911"
+        and not CALL_911_CUE.match(" ".join(warning.source_quote.split()))
     )
 
 
@@ -209,7 +211,7 @@ def build_summary(profile: ConfirmedProfile, today: date | None = None) -> Summa
     sections: list[SummarySection] = []
 
     def add(key: str, title: str, lines: list[SummaryLine]) -> None:
-        if key == "urgent_original":
+        if key in ("urgent_original", "call_911"):
             lines = list({(line.source_page, line.text): line for line in lines}.values())
         if lines:
             sections.append(SummarySection(key=key, title=title, lines=lines))

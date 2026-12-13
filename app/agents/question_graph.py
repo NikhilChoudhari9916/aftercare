@@ -668,10 +668,10 @@ def build_question_graph(
                 entries, intent, state["tier"], lead=care_team_lead(deps.profile)
             ),
             "followups": [],
-            "cited": [
-                e.id
-                for e in entries.passages
-                if intent in ("purposes", "list") or e.status == "NEW"
+            "cited": [e.id for e in selected_entries(entries, intent)],
+            "evidence": [
+                Evidence(id=e.id, page=e.page, text=e.text)
+                for e in selected_entries(entries, intent)
             ],
             "sources": sources,
             "tool_names": [tool.name],
@@ -971,6 +971,10 @@ def build_question_graph(
                 )
 
         route = decision.route
+        if decision.ask == "STOPPED" and route == "SUMMARY":
+            # Preserve the model's explicit medicine-status reading instead of discarding it
+            # as OTHER below. No question keywords or treatment decision are inferred here.
+            route = "MEDICINE"
         if route == "SUMMARY" and not settings.specialist_agents:
             route = "MEDICINE"  # the medication agent answered these before ADR-0063
         if route == "DIET" and "DIET" not in agent_routes:
@@ -1013,6 +1017,10 @@ def build_question_graph(
     def after_router(state: QuestionState) -> str:
         if state["unclear_medicine"]:
             return "clarify_reference"
+        if list_intent(state) == "stopped" and deps.tools.db is not None:
+            # An explicit stop/hold-list intent needs the papers' own conditions, not a
+            # generated draft. Missing evidence still goes through the normal safe path.
+            return "paper_list"
         if (
             settings.answer_release == "excerpts"
             and state["route"] == "MEDICINE"
