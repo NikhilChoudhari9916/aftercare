@@ -1063,10 +1063,13 @@ def build_question_graph(
         return {"last_reply": reply, **update}
 
     def _diagnosis_passages(state: QuestionState) -> list[dict[str, Any]]:
-        result = state["sources"].add_tool_result(
-            "search_patient_document",
-            run_tool(state, "search_patient_document", {"query": DIAGNOSIS_QUERY}),
-        )
+        # The agent step runs unlocked so parts can call the model at once; this search uses
+        # the database, so it takes the parts' lock like every other tool step.
+        with db_lock():
+            result = state["sources"].add_tool_result(
+                "search_patient_document",
+                run_tool(state, "search_patient_document", {"query": DIAGNOSIS_QUERY}),
+            )
         return result.get("data", {}).get("passages", []) if result.get("ok") else []
 
     def after_agent(state: QuestionState) -> str:
